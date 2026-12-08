@@ -10,7 +10,7 @@ const decoded = decodeText(readFileSync(REAL_BOOK));
 const built = buildBlocks(decoded.text);
 const texts = built.blocks.map((block) => blockTextOf(built.text, block));
 
-const QUERIES = ['血', '气血', '金手指', '爽点'];
+const QUERIES = ['血', '气血', '金手指'];
 
 interface Result {
   tokenizer: string;

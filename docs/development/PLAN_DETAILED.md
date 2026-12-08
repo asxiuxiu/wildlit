@@ -115,7 +115,7 @@ node packages/server/dist/main.js & inkframe anchors verify --book 极道天魔
 | 7 | 读到第 200 章关闭再开 | 回到原位置 |
 | 8 | 检查 `corpus/` 原文件 | 未被修改 |
 | 9 | **重切后用 `anchors verify` 复核** | 锚点通过率 100% |
-| 10 | **搜索「爽点」** | 命中合理，首屏 ≤ 150 ms |
+| 10 | **搜索「金手指」与「血」** | 命中合理，首屏 ≤ 150 ms |
 
 ### 4.5 风险
 

@@ -81,7 +81,7 @@
 
 **驱动**：`better-sqlite3`，同步 API 在 core 进程里最简单。需要 `@electron/rebuild` 一次。驱动包在 `SqliteDriver` 接口后，将来 Electron 内置 Node 24 后可换 `node:sqlite`，无需改仓储层。
 
-**中文分词问题（S0 必须先解决）**：FTS5 的 `unicode61` 会把连续汉字当成单个 token，导致「爽点」搜不到。两条路：
+**中文分词问题（S0 必须先解决）**：FTS5 的 `unicode61` 会把连续汉字当成单个 token，导致「金手指」这类 3 字词搜不到。两条路：
 
 - `tokenize='trigram'`：原生支持 CJK 子串匹配，但索引体积约为正文 3 倍，且查询需 ≥3 字；
 - 入库前用 jieba 预分词 + `unicode61`：索引小，但需要维护词典，且高亮映射要自己做。
@@ -238,8 +238,9 @@ pnpm workspace；vitest 跑单测与集成；Playwright 跑 Electron 端到端�
 | 「金手指」3 字 | 1 条 | 0 条 |
 | 「气血」2 字 | 0 条（需 LIKE 降级） | 1 条（整 token 偶然命中） |
 | 「血」1 字 | 0 条（需 LIKE 降级） | 5 条（整 token 偶然命中） |
-| 「爽点」 | 0 条（书中不存在） | 0 条 |
 | 查询延迟 | 0.1–0.2 ms | 0.1 ms |
+
+查询样本只取字面串（1/2/3 字各一）。分析概念（爽点、期待、伏笔）不是检索词，由 S2 的 Agent 读原文建节点，不参与本表对比——S0 的搜索只做原文定位。
 
 **jieba 列未测**：`nodejieba` 需要原生编译，违反 README 2.4 的依赖规则；纯 JS 的 `segmentit` 没有 license 字段，不能作为候选。未分词的 unicode61 对任意子串召回接近 0，已足以排除「词典分词 + unicode61」中不引入分词器的形态；如果将来引入分词器，需要补测这一列。
 
