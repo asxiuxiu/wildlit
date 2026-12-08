@@ -1,7 +1,7 @@
 # 墨构 INKFRAME · 分阶段详细计划
 
-- **版本**：v1.1
-- **日期**：2026-12-08
+- **版本**：v1.2
+- **日期**：2026-12-09
 - **依据**：`docs/PRD.md` v1.1、`docs/DEVELOPMENT_PLAN.md` v1.1、`docs/development/TECH_DECISIONS.md`、`docs/development/ARCHITECTURE.md`、`docs/development/stages/`
 - **性质**：把原计划的 S0–S8 从「能做什么」细化为「改哪些结构、拆哪些任务、怎么验」。原计划的三条执行原则（切片推进、阶段即停、真实模型优先）不变。
 
@@ -71,7 +71,7 @@ v1.0 评审时提出七处冲突，已按下表结论回写 PRD v1.1。实施以
 | `DEC-002` | 按章阅读、全文搜索、书签、阅读位置、排版设置 | 本轮做阅读 + 位置 + 排版；搜索放 S0.5（与 FTS spike 合并）；书签见 C1 |
 | `DEC-003` | 原文不可变，重切只改归属 | `content` 表零 UPDATE；重切只写 `chapter` |
 | `DEC-004` | 稳定锚点、引文校验、失配提示、重新定位 | S0 只做锚点数据结构 + 解析算法 + 校验 CLI；界面提示在 S3 |
-| `DEC-005` | 书库主操作 | 书库卡片三动作：继续分析 / 新建分析 / 阅读。S0 时后两个指向阅读 |
+| `DEC-005` | 书库主操作 | 新底座为分组书列表：继续阅读 / 重新切分 / 移除；S2 后增加继续分析与新建分析。陪伴摘要和最近工作只读真实数据 |
 
 **边界**：不做 AI、不做图谱、不做练习、不做书签、不做导出。
 
@@ -84,7 +84,7 @@ v1.0 评审时提出七处冲突，已按下表结论回写 PRD v1.1。实施以
 5. FTS spike：trigram vs unicode61（jieba 列因依赖越界不测），在真实书上测建索引耗时/体积与 1/2/3 字字面查询召回、延迟，结论追加进 `TECH_DECISIONS.md` D4。分析概念不做检索样本（见 `stages/S2.md` 第十三章）。
 6. `server`：token 握手、`/v1/health`、books/chapters/blocks/search 五组路由。
 7. Electron 壳：拉起 core、读握手、注入 preload、单窗口 + 崩溃重启提示。
-8. 渲染层：工作台骨架（可拖拽四区）、章节树、阅读器虚拟列表、排版设置。
+8. 渲染层：按 `INTERACTION_SPEC.md` v2.0 重建 52px 顶栏、56px 五项导航、28px 状态栏与柔和面板；书库主列表 + 真实陪伴摘要；导入三栏确认；阅读目录 + 正文 + 常驻排版上下文，窄屏转抽屉。
 9. `inkframe anchors verify --book <id>`：抽样 200 个锚点重解析，输出通过率。
 10. 测试：合成 5 章小书（UTF-8 + GB18030 各一）；锚点属性测试（随机重切 1000 次断言全 resolved）。
 
@@ -193,7 +193,7 @@ node packages/server/dist/main.js & inkframe anchors verify --book 极道天魔
 5. 证据闸门：`create_node` 前置 `locateQuote`，失败即拒。
 6. `server`：`POST /v1/runs`、SSE `/events`、`cancel`、`scope-decision`、`tool-calls`。
 7. CLI：`inkframe run --book <id> --lens golden3 --chapters 1-3`，实时打印工具调用。
-8. 最小运行面板：进度、当前工具、调用列表、取消按钮、范围确认弹窗。
+8. 最小运行面板：复用新 UI 底座的可收起运行坞，展示真实进度、当前工具、调用列表、预算、取消按钮和范围确认弹窗；陪伴状态只订阅真实运行事件。
 9. 测试：录制回放（cassette）保证循环确定性；真实模型走查单独记录。
 
 ### 6.3 验收
@@ -245,7 +245,7 @@ node packages/server/dist/main.js & inkframe anchors verify --book 极道天魔
 3. `GraphCanvas` 适配接口 + React Flow 实现；elkjs worker；坐标写 `view_state`。
 4. 阅读器 `goto` / `back(undoToken)` 与高亮 overlay。
 5. 检查器面板：类型、摘要、状态、证据列表、来源运行、关联练习占位。
-6. 状态渲染组件（六种视觉，含 `potentially_stale` 折角）。
+6. 状态渲染组件：来源、审阅、有效性三轴独立，使用文字 + 形状/图标 + 语义色；角色主题不改变状态含义。
 7. 五态反馈组件统一化。
 8. 测试：投影函数单测；Playwright 覆盖「切换视图→节点不变」「跳转→返回」。
 
@@ -260,7 +260,7 @@ node packages/server/dist/main.js & inkframe anchors verify --book 极道天魔
 | 5 | 多证据节点 | 可逐个前后切换，显示各证据支持什么 |
 | 6 | 查看状态 | 能分辨 AI 草稿/已确认/待重读/有争议/可能过期 |
 | 7 | 手工改库制造失配 | 显示「待定位」+ 快照，不伪造跳转 |
-| 8 | 切深色、200% 缩放、窄屏 | 无横向溢出，对比度达标 |
+| 8 | 切浅色/深色、切换陪伴氛围、200% 缩放、窄屏 | 工作现场不重置，无横向溢出，对比度达标，装饰不遮挡内容 |
 | 9 | 只用键盘 | 可切视图、选节点、跳原文、返回 |
 
 **判断标准**：第 3、4 条证明「图谱不是截图」；第 8、9 条是风格与可达性门槛。
@@ -425,7 +425,7 @@ node packages/server/dist/main.js & inkframe anchors verify --book 极道天魔
 1. 备份/恢复（恢复到隔离目录，校验 `integrity_check` + `assertChapterCoverage`）。
 2. 导出器：`export.json`（结构）+ 可选 `export.md`（人读），字段白名单。
 3. 诊断日志：环形缓冲 + 手动导出。
-4. 设置七页。
+4. 设置七页；外观页将角色、明暗、氛围、动态和阅读纸张色分开，切换偏好不重置工作现场。
 
 ### 12.3 验收
 
@@ -449,6 +449,7 @@ node packages/server/dist/main.js & inkframe anchors verify --book 极道天魔
 4. **契约先行**：`packages/shared` 的 zod schema 先于实现提交，前后端同时对着它写。
 5. **越界即停**：发现需要改 PRD 语义，先改 PRD 再改代码（原计划 §4.4）。
 6. **性能预算进 CI**：S0 起把导入、搜索、章节切换三项做成基准测试，超标即红。
+7. **UI 契约唯一**：所有阶段使用 `INTERACTION_SPEC.md` v2.0 与 `INKFRAME_App_References`；先查 manifest 和对应明暗 SVG，再实现真实对象。不得复制原型演示数据，不得另造导航、状态或运行视觉语义。
 
 ---
 

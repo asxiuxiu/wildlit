@@ -1,0 +1,779 @@
+{
+  "meta": {
+    "product": "INKFRAME 墨构",
+    "version": "1.0.0",
+    "canonicalCompanion": "mochi",
+    "dimensions": {
+      "width": 1440,
+      "height": 900
+    },
+    "pageCount": 32,
+    "imageCount": 64,
+    "modes": [
+      "light",
+      "dark"
+    ],
+    "coverage": [
+      "S0",
+      "S1",
+      "S2",
+      "S3",
+      "S4",
+      "S5",
+      "S6",
+      "S7",
+      "S8",
+      "P1",
+      "P2"
+    ],
+    "note": "SVG 为高保真设计参考，不是正式产品的数据实现。"
+  },
+  "screens": [
+    {
+      "id": "S0-01",
+      "stage": "S0",
+      "title": "书库与继续分析",
+      "reqs": [
+        "DEC-001",
+        "DEC-005"
+      ],
+      "layout": "书库表格 + 最近分析 + 陪伴摘要",
+      "interaction": "导入 TXT；继续分析；新建分析；进入阅读。",
+      "components": [
+        "BookTable",
+        "RecentRunList",
+        "CompanionSummary"
+      ],
+      "files": {
+        "light": "screens/light/S0-01.svg",
+        "dark": "screens/dark/S0-01.svg"
+      }
+    },
+    {
+      "id": "S0-02",
+      "stage": "S0",
+      "title": "TXT 导入与章节确认",
+      "reqs": [
+        "DEC-001",
+        "DEC-003",
+        "DEC-004"
+      ],
+      "layout": "章节树 + 只读正文预览 + 检测信息",
+      "interaction": "拆分、合并、重命名只改变章节归属，确认前可撤销。",
+      "components": [
+        "ImportSteps",
+        "ChapterTree",
+        "SourcePreview"
+      ],
+      "files": {
+        "light": "screens/light/S0-02.svg",
+        "dark": "screens/dark/S0-02.svg"
+      }
+    },
+    {
+      "id": "S0-03",
+      "stage": "S0",
+      "title": "按章阅读与独立排版",
+      "reqs": [
+        "DEC-002",
+        "DEC-003"
+      ],
+      "layout": "章节目录 + 680px 阅读栏 + 排版设置",
+      "interaction": "调整字号、行高、宽度、纸张色；保存阅读位置。",
+      "components": [
+        "Reader",
+        "ChapterDrawer",
+        "TypographySettings"
+      ],
+      "files": {
+        "light": "screens/light/S0-03.svg",
+        "dark": "screens/dark/S0-03.svg"
+      }
+    },
+    {
+      "id": "S1-04",
+      "stage": "S1",
+      "title": "模型来源与连接测试",
+      "reqs": [
+        "MODEL-001",
+        "MODEL-002",
+        "MODEL-003",
+        "MODEL-005",
+        "MODEL-006",
+        "MODEL-007"
+      ],
+      "layout": "设置导航 + 来源列表 + 来源详情",
+      "interaction": "测试连接显示真实模型；密钥掩码；可配置主模型和备用模型。",
+      "components": [
+        "ProviderList",
+        "SecretField",
+        "ConnectionResult",
+        "ModelSelect"
+      ],
+      "files": {
+        "light": "screens/light/S1-04.svg",
+        "dark": "screens/dark/S1-04.svg"
+      }
+    },
+    {
+      "id": "S1-05",
+      "stage": "S1",
+      "title": "供应商预设与自定义来源",
+      "reqs": [
+        "MODEL-001",
+        "MODEL-002",
+        "MODEL-008",
+        "MODEL-009",
+        "MODEL-010"
+      ],
+      "layout": "双栏配置对话框",
+      "interaction": "预设只填自己的 Key；自定义来源可手填协议、地址、模型与认证。",
+      "components": [
+        "PresetPicker",
+        "ProviderForm",
+        "ConnectionTest"
+      ],
+      "files": {
+        "light": "screens/light/S1-05.svg",
+        "dark": "screens/dark/S1-05.svg"
+      }
+    },
+    {
+      "id": "S2-06",
+      "stage": "S2",
+      "title": "分析范围与发送确认",
+      "reqs": [
+        "DEC-010",
+        "DEC-011",
+        "DEC-012",
+        "DEC-013",
+        "DEC-016",
+        "MODEL-004",
+        "AI-004",
+        "AI-005"
+      ],
+      "layout": "范围、镜头、模型与发送清单确认对话框",
+      "interaction": "显示章节、字符数和必要上下文；已有结果可复用；确认后才发送。",
+      "components": [
+        "ScopePicker",
+        "LensPicker",
+        "PayloadSummary"
+      ],
+      "files": {
+        "light": "screens/light/S2-06.svg",
+        "dark": "screens/dark/S2-06.svg"
+      }
+    },
+    {
+      "id": "S2-07",
+      "stage": "S2",
+      "title": "Agent 实时拆书工作台",
+      "reqs": [
+        "HARNESS-001",
+        "HARNESS-002",
+        "HARNESS-003",
+        "HARNESS-004",
+        "HARNESS-005",
+        "HARNESS-007",
+        "RUN-001",
+        "RUN-002",
+        "RUN-003",
+        "RUN-004",
+        "RUN-005",
+        "RUN-006"
+      ],
+      "layout": "索引 + 即时图谱 + 节点检查器 + 运行时间线",
+      "interaction": "节点随工具调用即时出现；预算、暂停、取消和证据状态始终可见。",
+      "components": [
+        "LiveGraph",
+        "RunTimeline",
+        "BudgetBar",
+        "NodeInspector",
+        "CompanionRunState"
+      ],
+      "files": {
+        "light": "screens/light/S2-07.svg",
+        "dark": "screens/dark/S2-07.svg"
+      }
+    },
+    {
+      "id": "S2-08",
+      "stage": "S2",
+      "title": "扩大范围阻塞确认",
+      "reqs": [
+        "HARNESS-011",
+        "RUN-007"
+      ],
+      "layout": "运行背景 + 阻塞式范围确认",
+      "interaction": "写明原因、新增章节和字符数；未确认前不继续；拒绝后保持原范围。",
+      "components": [
+        "ScopeExpansionDialog",
+        "BlockedRunNotice"
+      ],
+      "files": {
+        "light": "screens/light/S2-08.svg",
+        "dark": "screens/dark/S2-08.svg"
+      }
+    },
+    {
+      "id": "S3-09",
+      "stage": "S3",
+      "title": "场景流程图谱与节点检查器",
+      "reqs": [
+        "GRAPH-002",
+        "GRAPH-008",
+        "GRAPH-010",
+        "GRAPH-011",
+        "GRAPH-012",
+        "GRAPH-015",
+        "GRAPH-017",
+        "DEC-046"
+      ],
+      "layout": "可寻址节点画布 + 三轴状态检查器",
+      "interaction": "选中节点；查看来源、证据、讨论和关联练习；切换视图不改变语义。",
+      "components": [
+        "SceneFlow",
+        "NodeCard",
+        "ThreeAxisState",
+        "InspectorTabs"
+      ],
+      "files": {
+        "light": "screens/light/S3-09.svg",
+        "dark": "screens/dark/S3-09.svg"
+      }
+    },
+    {
+      "id": "S3-10",
+      "stage": "S3",
+      "title": "结构树与列表批量检查",
+      "reqs": [
+        "GRAPH-001",
+        "GRAPH-006",
+        "GRAPH-008",
+        "GRAPH-013",
+        "GRAPH-016"
+      ],
+      "layout": "层级树 + 可筛选排序表格",
+      "interaction": "树和列表共享选中 ID；支持展开、筛选、批量检查和状态文字。",
+      "components": [
+        "StructureTree",
+        "DataTable",
+        "FilterBar"
+      ],
+      "files": {
+        "light": "screens/light/S3-10.svg",
+        "dark": "screens/dark/S3-10.svg"
+      }
+    },
+    {
+      "id": "S3-11",
+      "stage": "S3",
+      "title": "证据跳转原文与焦点返回",
+      "reqs": [
+        "GRAPH-020",
+        "GRAPH-021",
+        "GRAPH-024",
+        "GRAPH-025",
+        "DEC-032"
+      ],
+      "layout": "返回条 + 高亮原文 + 多证据上下文",
+      "interaction": "准确高亮证据；逐个查看；返回恢复图谱焦点、筛选、缩放和滚动。",
+      "components": [
+        "ReturnBar",
+        "EvidenceHighlight",
+        "EvidencePager"
+      ],
+      "files": {
+        "light": "screens/light/S3-11.svg",
+        "dark": "screens/dark/S3-11.svg"
+      }
+    },
+    {
+      "id": "S3-12",
+      "stage": "S3",
+      "title": "证据失配与重新定位",
+      "reqs": [
+        "DEC-033",
+        "DEC-034",
+        "GRAPH-026"
+      ],
+      "layout": "来源快照与差异对话框",
+      "interaction": "不伪造跳转；保留原始引文；显示失配原因和重新定位入口。",
+      "components": [
+        "EvidenceMismatch",
+        "SourceSnapshot",
+        "RelocateAction"
+      ],
+      "files": {
+        "light": "screens/light/S3-12.svg",
+        "dark": "screens/dark/S3-12.svg"
+      }
+    },
+    {
+      "id": "S4-13",
+      "stage": "S4",
+      "title": "节点上下文讨论",
+      "reqs": [
+        "DEC-040",
+        "DEC-041",
+        "DEC-044",
+        "DEC-045"
+      ],
+      "layout": "节点上下文 + 用户/AI 分源消息 + 固定输入区",
+      "interaction": "围绕当前节点提问；引用证据；IME 安全；讨论不改写用户结论。",
+      "components": [
+        "ContextHeader",
+        "DiscussionThread",
+        "EvidenceInline",
+        "Composer"
+      ],
+      "files": {
+        "light": "screens/light/S4-13.svg",
+        "dark": "screens/dark/S4-13.svg"
+      }
+    },
+    {
+      "id": "S4-14",
+      "stage": "S4",
+      "title": "用户结论、候选解释与失效",
+      "reqs": [
+        "DEC-024",
+        "DEC-042",
+        "DEC-043",
+        "DEC-046",
+        "DEC-047"
+      ],
+      "layout": "候选解释列表 + 用户结论编辑 + 修订记录",
+      "interaction": "保留多个解释；用户结论独立保存；下层变化只标记上层可能过期。",
+      "components": [
+        "CandidateList",
+        "UserConclusionEditor",
+        "RevisionHistory",
+        "StaleNotice"
+      ],
+      "files": {
+        "light": "screens/light/S4-14.svg",
+        "dark": "screens/dark/S4-14.svg"
+      }
+    },
+    {
+      "id": "S5-15",
+      "stage": "S5",
+      "title": "练习定义与来源确认",
+      "reqs": [
+        "PRAC-001",
+        "PRAC-002",
+        "PRAC-030",
+        "PRAC-031",
+        "PRAC-034"
+      ],
+      "layout": "来源证据 + 可编辑定义 + 确认摘要",
+      "interaction": "建议练习仅主动触发；用户确认目标、材料、限制和反馈关注点后开始。",
+      "components": [
+        "PracticeSource",
+        "GoalEditor",
+        "ConstraintEditor",
+        "FeedbackFocus"
+      ],
+      "files": {
+        "light": "screens/light/S5-15.svg",
+        "dark": "screens/dark/S5-15.svg"
+      }
+    },
+    {
+      "id": "S5-16",
+      "stage": "S5",
+      "title": "结构化开篇练习 · 空白作答",
+      "reqs": [
+        "PRAC-011",
+        "PRAC-032",
+        "PRAC-033",
+        "PRAC-045",
+        "PRAC-052"
+      ],
+      "layout": "练习定义 + 空字段结构编辑器 + 反馈空态",
+      "interaction": "作答区不预填 AI 内容；自动保存；冻结提交后才有反馈。",
+      "components": [
+        "OpeningStructureForm",
+        "LocalSaveState",
+        "EmptyFeedback"
+      ],
+      "files": {
+        "light": "screens/light/S5-16.svg",
+        "dark": "screens/dark/S5-16.svg"
+      }
+    },
+    {
+      "id": "S5-17",
+      "stage": "S5",
+      "title": "练习反馈与具体定位",
+      "reqs": [
+        "PRAC-060",
+        "PRAC-061",
+        "PRAC-062",
+        "PRAC-063",
+        "PRAC-064",
+        "PRAC-065",
+        "PRAC-066",
+        "PRAC-067",
+        "PRAC-068"
+      ],
+      "layout": "用户产物 + 三类反馈 + 字段定位",
+      "interaction": "硬性条件、结构观察、主观效果分组；无总分；不生成可粘贴成品。",
+      "components": [
+        "UserArtifact",
+        "ConstraintFeedback",
+        "StructureFeedback",
+        "SubjectiveFeedback"
+      ],
+      "files": {
+        "light": "screens/light/S5-17.svg",
+        "dark": "screens/dark/S5-17.svg"
+      }
+    },
+    {
+      "id": "S6-18",
+      "stage": "S6",
+      "title": "重写与双版本比较",
+      "reqs": [
+        "PRAC-053",
+        "PRAC-054",
+        "PRAC-070",
+        "PRAC-071",
+        "PRAC-072"
+      ],
+      "layout": "版本轨 + 双栏产物 + 结构变化清单",
+      "interaction": "按稳定 ID 比较新增、删除、修改和移动；基于任一版本生成新草稿。",
+      "components": [
+        "VersionRail",
+        "DiffColumns",
+        "FieldChangeList"
+      ],
+      "files": {
+        "light": "screens/light/S6-18.svg",
+        "dark": "screens/dark/S6-18.svg"
+      }
+    },
+    {
+      "id": "S6-19",
+      "stage": "S6",
+      "title": "冻结快照与异常恢复",
+      "reqs": [
+        "PRAC-053",
+        "PRAC-071",
+        "PRAC-073",
+        "PRAC-074"
+      ],
+      "layout": "恢复提示 + 冻结版本详情 + 版本操作",
+      "interaction": "恢复不擅自覆盖当前草稿；冻结保存完整快照；复盘不阻断重写。",
+      "components": [
+        "RecoveryBanner",
+        "FrozenSnapshot",
+        "VersionActions"
+      ],
+      "files": {
+        "light": "screens/light/S6-19.svg",
+        "dark": "screens/dark/S6-19.svg"
+      }
+    },
+    {
+      "id": "S7-20",
+      "stage": "S7",
+      "title": "方法库与来源筛选",
+      "reqs": [
+        "METH-001",
+        "METH-002",
+        "METH-003",
+        "SET-001"
+      ],
+      "layout": "方法筛选 + 方法列表 + 来源摘要",
+      "interaction": "按书、练习和适用条件筛选；方法来自结论、讨论和复盘。",
+      "components": [
+        "MethodFilters",
+        "MethodList",
+        "SourceSummary"
+      ],
+      "files": {
+        "light": "screens/light/S7-20.svg",
+        "dark": "screens/dark/S7-20.svg"
+      }
+    },
+    {
+      "id": "S7-21",
+      "stage": "S7",
+      "title": "方法详情与 AI 建议草稿",
+      "reqs": [
+        "METH-002",
+        "METH-003",
+        "METH-004",
+        "METH-006"
+      ],
+      "layout": "方法详情 + 证据案例 + 未保存 AI 建议",
+      "interaction": "AI 建议必须编辑并显式保存；从方法发起新分析或练习。",
+      "components": [
+        "MethodDetail",
+        "ConditionList",
+        "EvidenceCases",
+        "AIDraftNotice"
+      ],
+      "files": {
+        "light": "screens/light/S7-21.svg",
+        "dark": "screens/dark/S7-21.svg"
+      }
+    },
+    {
+      "id": "S8-22",
+      "stage": "S8",
+      "title": "记录、历史与恢复点",
+      "reqs": [
+        "SET-001",
+        "SET-003",
+        "SET-008",
+        "PRAC-073"
+      ],
+      "layout": "最近工作 + 历史筛选 + 恢复点列表",
+      "interaction": "实用最近工作列表；延迟复测仅手动；查看分析与练习历史。",
+      "components": [
+        "RecentWork",
+        "HistoryFilters",
+        "RecoveryPoints"
+      ],
+      "files": {
+        "light": "screens/light/S8-22.svg",
+        "dark": "screens/dark/S8-22.svg"
+      }
+    },
+    {
+      "id": "S8-23",
+      "stage": "S8",
+      "title": "工作区备份与隔离恢复",
+      "reqs": [
+        "SET-004",
+        "SET-005"
+      ],
+      "layout": "数据设置 + 备份恢复任务 + 本地安全说明",
+      "interaction": "备份全部用户实体；恢复到隔离副本；长任务显示进度与失败反馈。",
+      "components": [
+        "BackupTasks",
+        "RestoreTarget",
+        "LocalSafetyPanel"
+      ],
+      "files": {
+        "light": "screens/light/S8-23.svg",
+        "dark": "screens/dark/S8-23.svg"
+      }
+    },
+    {
+      "id": "S8-24",
+      "stage": "S8",
+      "title": "导出与隐私检查",
+      "reqs": [
+        "SET-005",
+        "SET-006",
+        "SET-007"
+      ],
+      "layout": "导出包含项/排除项 + 诊断设置",
+      "interaction": "导出前检查敏感信息；诊断仅事件、版本和错误码；不自动上传。",
+      "components": [
+        "ExportManifest",
+        "PrivacyExclusions",
+        "DiagnosticSettings"
+      ],
+      "files": {
+        "light": "screens/light/S8-24.svg",
+        "dark": "screens/dark/S8-24.svg"
+      }
+    },
+    {
+      "id": "P1-25",
+      "stage": "P1",
+      "title": "爽点链与期待证据",
+      "reqs": [
+        "LENS-020",
+        "LENS-021",
+        "LENS-022",
+        "LENS-023",
+        "LENS-024",
+        "GRAPH-003",
+        "PRAC-013",
+        "PRAC-046"
+      ],
+      "layout": "跨章爽点链 + 证据带 + 阶段检查器",
+      "interaction": "查看铺垫、延迟、升级、兑现和新期待；多证据按剧情顺序排列。",
+      "components": [
+        "PayoffChain",
+        "ExpectationBand",
+        "ChainInspector"
+      ],
+      "files": {
+        "light": "screens/light/P1-25.svg",
+        "dark": "screens/dark/P1-25.svg"
+      }
+    },
+    {
+      "id": "P1-26",
+      "stage": "P1",
+      "title": "人物关系与剧情时间线",
+      "reqs": [
+        "LENS-030",
+        "LENS-031",
+        "LENS-032",
+        "LENS-033",
+        "GRAPH-004",
+        "GRAPH-005"
+      ],
+      "layout": "人物关系图 + 阶段过滤 + 跨章时间线",
+      "interaction": "按剧情阶段过滤关系变化；人物弧光关联触发事件和证据。",
+      "components": [
+        "CharacterGraph",
+        "StageFilter",
+        "StoryTimeline",
+        "CharacterCard"
+      ],
+      "files": {
+        "light": "screens/light/P1-26.svg",
+        "dark": "screens/dark/P1-26.svg"
+      }
+    },
+    {
+      "id": "P1-27",
+      "stage": "P1",
+      "title": "镜头库与自定义镜头版本",
+      "reqs": [
+        "LENS-080",
+        "LENS-081",
+        "LENS-082",
+        "LENS-083",
+        "LENS-084",
+        "LENS-085",
+        "LENS-086",
+        "LENS-087"
+      ],
+      "layout": "镜头库 + 受控编辑器 + 输出/练习映射",
+      "interaction": "内置只读可复制；编辑生成新版本；不支持任意脚本、SQL 或 HTML。",
+      "components": [
+        "LensLibrary",
+        "LensEditor",
+        "VersionSelect",
+        "PracticeMapping"
+      ],
+      "files": {
+        "light": "screens/light/P1-27.svg",
+        "dark": "screens/dark/P1-27.svg"
+      }
+    },
+    {
+      "id": "P1-28",
+      "stage": "P1",
+      "title": "长篇聚合与局部失效",
+      "reqs": [
+        "DEC-020",
+        "DEC-021",
+        "DEC-022",
+        "DEC-023",
+        "DEC-024",
+        "DEC-025",
+        "DEC-026",
+        "LENS-004"
+      ],
+      "layout": "层级结构 + 阶段聚合 + 影响范围与成本",
+      "interaction": "上层追溯下层证据；只重跑受影响范围；整书概括不是默认任务。",
+      "components": [
+        "HierarchyMap",
+        "AggregationRun",
+        "StaleImpactPanel"
+      ],
+      "files": {
+        "light": "screens/light/P1-28.svg",
+        "dark": "screens/dark/P1-28.svg"
+      }
+    },
+    {
+      "id": "P1-29",
+      "stage": "P1",
+      "title": "MCP 工具与外部权限",
+      "reqs": [
+        "HARNESS-008",
+        "HARNESS-009",
+        "HARNESS-010"
+      ],
+      "layout": "外部连接设置 + 工具权限表 + 同构结果说明",
+      "interaction": "默认只读；写入逐项授权；外部与应用内结果同构；工具扩展不改旧语义。",
+      "components": [
+        "McpEndpoint",
+        "ToolPermissionTable",
+        "ClientSessionList"
+      ],
+      "files": {
+        "light": "screens/light/P1-29.svg",
+        "dark": "screens/dark/P1-29.svg"
+      }
+    },
+    {
+      "id": "P1-30",
+      "stage": "P1",
+      "title": "自定义练习模板",
+      "reqs": [
+        "PRAC-080",
+        "PRAC-081",
+        "PRAC-082",
+        "PRAC-083",
+        "PRAC-084"
+      ],
+      "layout": "模板列表 + 受控字段编辑 + 版本与预览",
+      "interaction": "字段类型受控；复制和编辑生成新版本；删除模板不影响历史练习。",
+      "components": [
+        "TemplateList",
+        "ControlledFieldEditor",
+        "TemplatePreview",
+        "TemplateVersions"
+      ],
+      "files": {
+        "light": "screens/light/P1-30.svg",
+        "dark": "screens/dark/P1-30.svg"
+      }
+    },
+    {
+      "id": "P2-31",
+      "stage": "P2",
+      "title": "跨书方法比较",
+      "reqs": [
+        "METH-003",
+        "METH-005",
+        "LENS-016"
+      ],
+      "layout": "同一问题下的双书机制对照",
+      "interaction": "比较机制、证据与成立条件；不生成绝对好坏排行榜。",
+      "components": [
+        "BookComparison",
+        "MechanismColumns",
+        "SharedMethod"
+      ],
+      "files": {
+        "light": "screens/light/P2-31.svg",
+        "dark": "screens/dark/P2-31.svg"
+      }
+    },
+    {
+      "id": "P2-32",
+      "stage": "P2",
+      "title": "情绪节奏与成长记录",
+      "reqs": [
+        "GRAPH-007",
+        "SET-002",
+        "SET-003"
+      ],
+      "layout": "证据化节奏带 + 实际工作记录",
+      "interaction": "数据可靠时才展示；不使用虚假精确分数或雷达图；延迟复测为手动。",
+      "components": [
+        "QualitativeRhythm",
+        "EvidenceSegments",
+        "GrowthActivityList"
+      ],
+      "files": {
+        "light": "screens/light/P2-32.svg",
+        "dark": "screens/dark/P2-32.svg"
+      }
+    }
+  ]
+}

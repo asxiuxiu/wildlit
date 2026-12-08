@@ -145,7 +145,9 @@ LensSpec = {
 
 ### D9 · 前端栈
 
-React 19 + Vite + TanStack Query（把本地服务当远端服务对待，缓存与失效逻辑免费）+ Zustand（纯 UI 状态）+ Tailwind（配一套 CSS 变量 token 落实 PRD 第十二章的中性灰阶与 1 px 分隔）。
+React 19 + Vite + TanStack Query（把本地服务当远端服务对待，缓存与失效逻辑免费）+ Zustand（纯 UI 状态）+ Tailwind（工具类可按需使用，视觉以语义 CSS 变量为准）。
+
+D18 · UI 令牌与陪伴主题（2026-12-09）：直接复用 `INKFRAME_App_References/tokens/inkframe.tokens.css` 与 `inkframe.companion-themes.css`，默认 `mochi + light`。角色、明暗、氛围、减少动态分别写根元素属性；主题切换不重挂 React 工作区。陪伴组件只订阅真实事件，可 quiet/隐藏插画，不保存业务状态。页面结构以 manifest 和对应 SVG 为准，禁止把原型演示数据接入正式 UI。
 
 不用 Next.js：没有 SSR 场景，路由只有工作台切页。
 不用 Redux：服务状态和 UI 状态分开管更省事。

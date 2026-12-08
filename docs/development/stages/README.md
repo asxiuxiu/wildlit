@@ -112,3 +112,4 @@ React Flow、elkjs、zod、TanStack Query、Zustand、Tailwind、react-resizable
 - **卡住就停下来写问题**：如果规格有歧义，先在本阶段 md 里记「待裁决」，不要自行发明语义。
 - **性能先量后调**：S0 起就有基准脚本，超标时看数字，不靠感觉。
 - **UI 先做五态再做正常态之外的细节**：加载/空/错误/取消/过期五态是验收项，不是收尾工作。
+- **UI 底座以 v2.0 契约为准**：五项对象导航、52px 顶栏、56px 导航轨、28px 状态栏、角色与明暗独立；页面对照 `INKFRAME_App_References/screens.manifest.json` 和对应 SVG，禁止复制演示数据。

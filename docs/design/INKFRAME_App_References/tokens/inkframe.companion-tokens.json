@@ -1,0 +1,611 @@
+{
+  "meta": {
+    "name": "INKFRAME Companion Universe",
+    "version": "0.2.0",
+    "axes": [
+      "companion",
+      "mode",
+      "ambience",
+      "motion"
+    ],
+    "count": {
+      "companions": 8,
+      "modes": 2,
+      "themes": 16
+    }
+  },
+  "companions": {
+    "mochi": {
+      "meta": {
+        "name": "墨团自习室",
+        "companion": "墨团",
+        "archetype": "墨色小猫团",
+        "mood": "温柔 · 可靠",
+        "positioning": "工具与陪伴平衡",
+        "short": "软乎但不幼稚",
+        "recommended": true,
+        "motif": "画笔尾巴"
+      },
+      "shape": {
+        "panelRadius": "14px",
+        "controlRadius": "8px",
+        "nodeRadius": "14px",
+        "flatOffset": true
+      },
+      "art": {
+        "light": {
+          "body": "#484550",
+          "face": "#FFF4E5",
+          "eye": "#302E38",
+          "cheek": "#EDA7A2",
+          "extra": "#8B80E3"
+        },
+        "dark": {
+          "body": "#6B6472",
+          "face": "#F2E4D3",
+          "eye": "#302E38",
+          "cheek": "#E6A5AA",
+          "extra": "#B9AEFF"
+        }
+      },
+      "modes": {
+        "light": {
+          "app": "#F5F2ED",
+          "panel": "#FFFCF8",
+          "raised": "#FFFFFF",
+          "subtle": "#F9F5F0",
+          "text": "#302E38",
+          "text2": "#625D6B",
+          "text3": "#746E7B",
+          "border": "#DED8D2",
+          "border2": "#C9C1BC",
+          "accent": "#6256C8",
+          "accent2": "#5044B2",
+          "soft": "#ECE8FF",
+          "onAccent": "#FFFFFF",
+          "success": "#2F7655",
+          "warning": "#8A5A15",
+          "danger": "#A84650",
+          "evidence": "#F5E8C9"
+        },
+        "dark": {
+          "app": "#211F24",
+          "panel": "#29262E",
+          "raised": "#322F38",
+          "subtle": "#252229",
+          "text": "#F0EBF2",
+          "text2": "#C4BCC8",
+          "text3": "#A9A0B1",
+          "border": "#4A424F",
+          "border2": "#665B6D",
+          "accent": "#B9AEFF",
+          "accent2": "#D0C7FF",
+          "soft": "#3C3557",
+          "onAccent": "#2B234A",
+          "success": "#8FD3AF",
+          "warning": "#E4BB78",
+          "danger": "#EDA1AA",
+          "evidence": "#4B412E"
+        }
+      }
+    },
+    "sakura": {
+      "meta": {
+        "name": "纸狐书房",
+        "companion": "小笺",
+        "archetype": "奶油书签狐",
+        "mood": "灵动 · 文艺",
+        "positioning": "阅读与手账感",
+        "short": "鲜明二次元伙伴",
+        "recommended": false,
+        "motif": "书签尾巴"
+      },
+      "shape": {
+        "panelRadius": "12px",
+        "controlRadius": "7px",
+        "nodeRadius": "12px 12px 12px 4px",
+        "flatOffset": false
+      },
+      "art": {
+        "light": {
+          "body": "#EFC3A4",
+          "face": "#FFF3E4",
+          "eye": "#51383B",
+          "cheek": "#E99BA2",
+          "extra": "#C96779"
+        },
+        "dark": {
+          "body": "#DFAF98",
+          "face": "#F8E5D5",
+          "eye": "#51383B",
+          "cheek": "#E5A0AC",
+          "extra": "#F0A5B8"
+        }
+      },
+      "modes": {
+        "light": {
+          "app": "#F8EFEB",
+          "panel": "#FFF9F5",
+          "raised": "#FFFFFF",
+          "subtle": "#FBF1EC",
+          "text": "#48363A",
+          "text2": "#74565B",
+          "text3": "#7B6065",
+          "border": "#E7D2CC",
+          "border2": "#D7BBB5",
+          "accent": "#A9445F",
+          "accent2": "#91364E",
+          "soft": "#F8E1E5",
+          "onAccent": "#FFFFFF",
+          "success": "#397054",
+          "warning": "#875614",
+          "danger": "#A13D48",
+          "evidence": "#F4E6C7"
+        },
+        "dark": {
+          "app": "#251C20",
+          "panel": "#302328",
+          "raised": "#3A2B31",
+          "subtle": "#291F23",
+          "text": "#F6ECEF",
+          "text2": "#D0B7BD",
+          "text3": "#B89CA3",
+          "border": "#573D45",
+          "border2": "#76525C",
+          "accent": "#F0A5B8",
+          "accent2": "#FFC0CE",
+          "soft": "#4A2E39",
+          "onAccent": "#4A2030",
+          "success": "#9AD4B4",
+          "warning": "#E8BC77",
+          "danger": "#F0A1A9",
+          "evidence": "#4D4130"
+        }
+      }
+    },
+    "hoshi": {
+      "meta": {
+        "name": "星猫夜写",
+        "companion": "小星",
+        "archetype": "星尾夜猫",
+        "mood": "安静 · 梦幻",
+        "positioning": "夜读与灵感陪伴",
+        "short": "晨光与夜色都适合",
+        "recommended": false,
+        "motif": "星星尾巴"
+      },
+      "shape": {
+        "panelRadius": "16px",
+        "controlRadius": "10px",
+        "nodeRadius": "16px",
+        "flatOffset": false
+      },
+      "art": {
+        "light": {
+          "body": "#565270",
+          "face": "#736B96",
+          "eye": "#F4EFFF",
+          "cheek": "#D695C2",
+          "extra": "#D1A93E"
+        },
+        "dark": {
+          "body": "#41405E",
+          "face": "#5A5578",
+          "eye": "#E5DEFF",
+          "cheek": "#D695C2",
+          "extra": "#F1D188"
+        }
+      },
+      "modes": {
+        "light": {
+          "app": "#F3F3FA",
+          "panel": "#FBFBFF",
+          "raised": "#FFFFFF",
+          "subtle": "#F6F5FC",
+          "text": "#303047",
+          "text2": "#5D5C78",
+          "text3": "#706E88",
+          "border": "#DCDCEB",
+          "border2": "#C1BFD9",
+          "accent": "#6B5DB5",
+          "accent2": "#594BA0",
+          "soft": "#E9E5FA",
+          "onAccent": "#FFFFFF",
+          "success": "#34745A",
+          "warning": "#805814",
+          "danger": "#A34B5B",
+          "evidence": "#F2E6C4"
+        },
+        "dark": {
+          "app": "#171726",
+          "panel": "#222238",
+          "raised": "#2A2942",
+          "subtle": "#1D1D31",
+          "text": "#EEEFFC",
+          "text2": "#B9B8D1",
+          "text3": "#9C9AB8",
+          "border": "#44425F",
+          "border2": "#5B587A",
+          "accent": "#C4B5FD",
+          "accent2": "#D6CBFF",
+          "soft": "#373154",
+          "onAccent": "#292243",
+          "success": "#8BD7B0",
+          "warning": "#F0C778",
+          "danger": "#F0A0AA",
+          "evidence": "#49402D"
+        }
+      }
+    },
+    "sprout": {
+      "meta": {
+        "name": "芽芽学习桌",
+        "companion": "芽芽",
+        "archetype": "嫩芽小鸡",
+        "mood": "开朗 · 生机",
+        "positioning": "练习与学习伙伴",
+        "short": "明亮但不催促",
+        "recommended": false,
+        "motif": "双叶新芽"
+      },
+      "shape": {
+        "panelRadius": "16px",
+        "controlRadius": "10px",
+        "nodeRadius": "18px 12px 18px 12px",
+        "flatOffset": true
+      },
+      "art": {
+        "light": {
+          "body": "#F1D37D",
+          "face": "#FFF0BC",
+          "eye": "#33453B",
+          "cheek": "#EBA582",
+          "extra": "#6DA17C"
+        },
+        "dark": {
+          "body": "#E5C873",
+          "face": "#F4E2A9",
+          "eye": "#33453B",
+          "cheek": "#E2A07F",
+          "extra": "#9AD5B9"
+        }
+      },
+      "modes": {
+        "light": {
+          "app": "#F1F5EB",
+          "panel": "#FCFDF8",
+          "raised": "#FFFFFF",
+          "subtle": "#F5F8F0",
+          "text": "#2E4037",
+          "text2": "#586D62",
+          "text3": "#5F7469",
+          "border": "#CFDCCE",
+          "border2": "#B5C8B4",
+          "accent": "#3F7D6A",
+          "accent2": "#326A59",
+          "soft": "#E1F0E6",
+          "onAccent": "#FFFFFF",
+          "success": "#367353",
+          "warning": "#805514",
+          "danger": "#A14848",
+          "evidence": "#F5E9BE"
+        },
+        "dark": {
+          "app": "#18221D",
+          "panel": "#202D26",
+          "raised": "#29382F",
+          "subtle": "#1C2721",
+          "text": "#EBF3ED",
+          "text2": "#B5C9BC",
+          "text3": "#97AE9E",
+          "border": "#3D5145",
+          "border2": "#577060",
+          "accent": "#9AD5B9",
+          "accent2": "#BCE7D2",
+          "soft": "#2B4638",
+          "onAccent": "#17382A",
+          "success": "#93D5AF",
+          "warning": "#E5BC71",
+          "danger": "#EAA0A0",
+          "evidence": "#49452D"
+        }
+      }
+    },
+    "rin": {
+      "meta": {
+        "name": "凛光工作站",
+        "companion": "凛",
+        "archetype": "雪原小帅狼",
+        "mood": "清冷 · 利落",
+        "positioning": "专注与精准判断",
+        "short": "帅气也可以很可靠",
+        "recommended": false,
+        "motif": "冰晶围巾"
+      },
+      "shape": {
+        "panelRadius": "8px",
+        "controlRadius": "5px",
+        "nodeRadius": "4px 12px 4px 12px",
+        "flatOffset": false
+      },
+      "art": {
+        "light": {
+          "body": "#A9BBC5",
+          "face": "#E9F2F5",
+          "eye": "#263B48",
+          "cheek": "#9EB8C7",
+          "extra": "#5D96B8"
+        },
+        "dark": {
+          "body": "#829BA8",
+          "face": "#D8E8EE",
+          "eye": "#263B48",
+          "cheek": "#8CAABD",
+          "extra": "#8FCBE8"
+        }
+      },
+      "modes": {
+        "light": {
+          "app": "#F0F4F6",
+          "panel": "#FAFCFD",
+          "raised": "#FFFFFF",
+          "subtle": "#F4F7F9",
+          "text": "#24333D",
+          "text2": "#50646F",
+          "text3": "#5C717C",
+          "border": "#D1DDE2",
+          "border2": "#AEBFC8",
+          "accent": "#376C8C",
+          "accent2": "#2B5A76",
+          "soft": "#E1EEF4",
+          "onAccent": "#FFFFFF",
+          "success": "#31715A",
+          "warning": "#835812",
+          "danger": "#A3444D",
+          "evidence": "#F2E7C9"
+        },
+        "dark": {
+          "app": "#111A22",
+          "panel": "#18232C",
+          "raised": "#202E38",
+          "subtle": "#141F27",
+          "text": "#EAF3F7",
+          "text2": "#B1C7D1",
+          "text3": "#91AAB5",
+          "border": "#344955",
+          "border2": "#4E6875",
+          "accent": "#8FCBE8",
+          "accent2": "#B5E0F4",
+          "soft": "#253F50",
+          "onAccent": "#153243",
+          "success": "#8CD3B2",
+          "warning": "#E6BD75",
+          "danger": "#EDA0AA",
+          "evidence": "#454331"
+        }
+      }
+    },
+    "cocoa": {
+      "meta": {
+        "name": "可可咖啡屋",
+        "companion": "可可",
+        "archetype": "咖啡暖熊",
+        "mood": "安心 · 松弛",
+        "positioning": "长文与深夜陪伴",
+        "short": "像一杯温热可可",
+        "recommended": false,
+        "motif": "杯子热气"
+      },
+      "shape": {
+        "panelRadius": "16px",
+        "controlRadius": "10px",
+        "nodeRadius": "16px",
+        "flatOffset": true
+      },
+      "art": {
+        "light": {
+          "body": "#A97857",
+          "face": "#E8C7A5",
+          "eye": "#40342E",
+          "cheek": "#D8997D",
+          "extra": "#8B5B3E"
+        },
+        "dark": {
+          "body": "#B88A69",
+          "face": "#E5C4A6",
+          "eye": "#40342E",
+          "cheek": "#DDA188",
+          "extra": "#E0B184"
+        }
+      },
+      "modes": {
+        "light": {
+          "app": "#F5EFE8",
+          "panel": "#FFFAF4",
+          "raised": "#FFFFFF",
+          "subtle": "#F9F3EB",
+          "text": "#40342E",
+          "text2": "#705D52",
+          "text3": "#7C685C",
+          "border": "#E2D4C7",
+          "border2": "#CBB6A4",
+          "accent": "#8B5B3E",
+          "accent2": "#73482F",
+          "soft": "#F1E1D2",
+          "onAccent": "#FFFFFF",
+          "success": "#407053",
+          "warning": "#835312",
+          "danger": "#A14848",
+          "evidence": "#F3E3B9"
+        },
+        "dark": {
+          "app": "#211B18",
+          "panel": "#2B231F",
+          "raised": "#352B25",
+          "subtle": "#261F1B",
+          "text": "#F4EAE1",
+          "text2": "#D1BAA9",
+          "text3": "#B69F8E",
+          "border": "#514138",
+          "border2": "#6F5849",
+          "accent": "#E0B184",
+          "accent2": "#F0C9A3",
+          "soft": "#49372B",
+          "onAccent": "#3D281B",
+          "success": "#A4D1AF",
+          "warning": "#E7BC76",
+          "danger": "#EDA4A4",
+          "evidence": "#4B412C"
+        }
+      }
+    },
+    "dada": {
+      "meta": {
+        "name": "嗒嗒电波站",
+        "companion": "嗒嗒",
+        "archetype": "电波机器人",
+        "mood": "机灵 · 帅萌",
+        "positioning": "探索与工具反馈",
+        "short": "有电气感的小伙伴",
+        "recommended": false,
+        "motif": "闪电天线"
+      },
+      "shape": {
+        "panelRadius": "10px",
+        "controlRadius": "6px",
+        "nodeRadius": "10px 10px 4px 10px",
+        "flatOffset": true
+      },
+      "art": {
+        "light": {
+          "body": "#D8E6E8",
+          "face": "#243A40",
+          "eye": "#64C8DA",
+          "cheek": "#F0C75E",
+          "extra": "#4EA1B5"
+        },
+        "dark": {
+          "body": "#B9CED2",
+          "face": "#203238",
+          "eye": "#83D4E2",
+          "cheek": "#F0C75E",
+          "extra": "#83D4E2"
+        }
+      },
+      "modes": {
+        "light": {
+          "app": "#EFF5F6",
+          "panel": "#FAFDFD",
+          "raised": "#FFFFFF",
+          "subtle": "#F3F8F8",
+          "text": "#243A40",
+          "text2": "#516A70",
+          "text3": "#5F767C",
+          "border": "#CCDDE0",
+          "border2": "#ABC3C8",
+          "accent": "#2F6F85",
+          "accent2": "#255B6D",
+          "soft": "#DFF0F2",
+          "onAccent": "#FFFFFF",
+          "success": "#30745B",
+          "warning": "#825712",
+          "danger": "#A44750",
+          "evidence": "#F4E7B9"
+        },
+        "dark": {
+          "app": "#111B1F",
+          "panel": "#18262B",
+          "raised": "#203238",
+          "subtle": "#142126",
+          "text": "#E8F4F5",
+          "text2": "#AFC9CD",
+          "text3": "#90ACB2",
+          "border": "#334B52",
+          "border2": "#4B6972",
+          "accent": "#83D4E2",
+          "accent2": "#ACE7F0",
+          "soft": "#23414A",
+          "onAccent": "#17343D",
+          "success": "#8DD7B5",
+          "warning": "#EAC574",
+          "danger": "#EDA4AC",
+          "evidence": "#45452E"
+        }
+      }
+    },
+    "mian": {
+      "meta": {
+        "name": "绵绵云朵室",
+        "companion": "绵绵",
+        "archetype": "云朵小羊",
+        "mood": "柔软 · 慢节奏",
+        "positioning": "低刺激阅读陪伴",
+        "short": "可以慢慢来",
+        "recommended": false,
+        "motif": "云朵绒毛"
+      },
+      "shape": {
+        "panelRadius": "18px",
+        "controlRadius": "12px",
+        "nodeRadius": "20px",
+        "flatOffset": false
+      },
+      "art": {
+        "light": {
+          "body": "#E7E9F3",
+          "face": "#C7A991",
+          "eye": "#353746",
+          "cheek": "#E5B8C9",
+          "extra": "#8B99C8"
+        },
+        "dark": {
+          "body": "#C9CDDF",
+          "face": "#BFA28D",
+          "eye": "#353746",
+          "cheek": "#D8AFC0",
+          "extra": "#B9C3F0"
+        }
+      },
+      "modes": {
+        "light": {
+          "app": "#F4F5F8",
+          "panel": "#FCFCFF",
+          "raised": "#FFFFFF",
+          "subtle": "#F7F7FB",
+          "text": "#353746",
+          "text2": "#64667B",
+          "text3": "#707287",
+          "border": "#DCDEE8",
+          "border2": "#C2C5D5",
+          "accent": "#5A6A9B",
+          "accent2": "#4B5B86",
+          "soft": "#E8EBF6",
+          "onAccent": "#FFFFFF",
+          "success": "#43735D",
+          "warning": "#855B18",
+          "danger": "#A55060",
+          "evidence": "#F1E7C9"
+        },
+        "dark": {
+          "app": "#1B1C29",
+          "panel": "#242635",
+          "raised": "#2D3042",
+          "subtle": "#202230",
+          "text": "#EEEFF7",
+          "text2": "#BFC2D5",
+          "text3": "#A3A6BC",
+          "border": "#41455A",
+          "border2": "#5C617B",
+          "accent": "#B9C3F0",
+          "accent2": "#D4DBFA",
+          "soft": "#353A55",
+          "onAccent": "#292E4A",
+          "success": "#A1D4B5",
+          "warning": "#E5C17F",
+          "danger": "#EDA8B4",
+          "evidence": "#46422F"
+        }
+      }
+    }
+  }
+}

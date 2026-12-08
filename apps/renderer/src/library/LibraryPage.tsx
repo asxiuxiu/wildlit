@@ -4,6 +4,7 @@ import type { BookSummary } from '@inkframe/shared';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { api } from '../lib/api';
 import { useUi } from '../store';
+import { Mochi } from '../workbench/Mochi';
 import { BookRow } from './BookRow';
 
 export function LibraryPage() {
@@ -11,88 +12,25 @@ export function LibraryPage() {
   const setCurrentChapter = useUi((state) => state.setCurrentChapter);
   const queryClient = useQueryClient();
   const [removing, setRemoving] = useState<BookSummary | null>(null);
-
   const books = useQuery({ queryKey: ['books'], queryFn: api.listBooks });
-
-  const remove = useMutation({
-    mutationFn: (bookId: string) => api.removeBook(bookId),
-    onSuccess: async () => {
-      setRemoving(null);
-      await queryClient.invalidateQueries({ queryKey: ['books'] });
-    },
-  });
-
-  const open = (book: BookSummary): void => {
-    setCurrentChapter(book.readPosition?.chapterOrdinal ?? 1);
-    setView({ kind: 'reader', bookId: book.id });
-  };
+  const remove = useMutation({ mutationFn: (bookId: string) => api.removeBook(bookId), onSuccess: async () => { setRemoving(null); await queryClient.invalidateQueries({ queryKey: ['books'] }); } });
+  const open = (book: BookSummary): void => { setCurrentChapter(book.readPosition?.chapterOrdinal ?? 1); setView({ kind: 'reader', bookId: book.id }); };
+  const recent = books.data?.find((book) => book.readPosition) ?? books.data?.[0];
 
   return (
-    <div className="page">
-      <div className="page-head">
-        <span className="page-title">书库</span>
-        <button
-          type="button"
-          className="btn btn-primary"
-          data-testid="import-book"
-          onClick={() => setView({ kind: 'import' })}
-        >
-          导入书籍
-        </button>
+    <div className="page library-page">
+      <div className="page-heading"><div><h1>书库</h1><p>从最近的一本书、一个章节或一条方法继续。</p></div><button type="button" className="btn btn-primary" data-testid="import-book" onClick={() => setView({ kind: 'import' })}>导入 TXT</button></div>
+      <div className="library-layout">
+        <section className="panel library-books" aria-label="参考书">
+          <div className="panel-head"><span>参考书</span><span className="meta">{books.data?.length ?? 0} 本 · 本地</span></div>
+          {books.isLoading ? <div className="list-skeleton">{Array.from({ length: 6 }).map((_, index) => <div key={index} className="skeleton" style={{ width: `${50 + ((index * 11) % 40)}%` }} />)}</div> : books.isError ? <div className="empty"><h2>书库加载失败</h2><p className="mono meta">{(books.error as Error).message}</p><button type="button" className="btn" onClick={() => books.refetch()}>重试</button></div> : (books.data?.length ?? 0) === 0 ? <div className="empty library-empty"><Mochi compact /><h2>还没有导入的书</h2><p>支持 TXT。章节识别后可拆分、合并、重命名，正文不会被改动。</p><button type="button" className="btn btn-primary" data-testid="choose-file" onClick={() => setView({ kind: 'import' })}>导入 TXT</button></div> : <div className="book-list">{books.data!.map((book) => <BookRow key={book.id} book={book} onOpen={() => open(book)} onReslice={() => setView({ kind: 'reslice', bookId: book.id })} onRemove={() => setRemoving(book)} />)}</div>}
+        </section>
+        <div className="library-aside">
+          <section className="panel companion-summary"><div className="panel-head"><span>墨团 · 陪伴摘要</span><span className="status-text">本地</span></div><div className="companion-summary-body"><Mochi /><p>{recent?.readPosition ? `上次读到《${recent.title}》第 ${recent.readPosition.chapterOrdinal} 章。` : recent ? `《${recent.title}》已准备好，可以从第 1 章开始。` : '导入一本参考书后，我会在这里陪你继续。'}</p>{recent ? <button type="button" className="btn" onClick={() => open(recent)}>{recent.readPosition ? '继续阅读' : '开始阅读'}</button> : null}</div></section>
+          <section className="panel recent-panel"><div className="panel-head"><span>最近工作</span></div><div className="recent-content">{recent ? <button type="button" className="recent-book" onClick={() => open(recent)}><span>{recent.title}</span><span className="meta">{recent.readPosition ? `阅读 · 第 ${recent.readPosition.chapterOrdinal} 章` : '尚未开始阅读'}</span></button> : <p className="quiet-note">还没有本地工作记录。</p>}<div className="empty-record"><span>分析记录</span><p>尚无分析记录。S2 拆书能力开放后，真实运行会显示在这里。</p></div></div></section>
+        </div>
       </div>
-
-      {books.isLoading ? (
-        <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {Array.from({ length: 8 }).map((_, index) => (
-            <div key={index} className="skeleton" style={{ width: `${50 + ((index * 11) % 40)}%` }} />
-          ))}
-        </div>
-      ) : books.isError ? (
-        <div className="empty">
-          <div style={{ color: 'var(--danger)' }}>书库加载失败</div>
-          <div className="mono meta">{(books.error as Error).message}</div>
-          <button type="button" className="btn" onClick={() => books.refetch()}>
-            重试
-          </button>
-        </div>
-      ) : (books.data?.length ?? 0) === 0 ? (
-        <div className="empty">
-          <h2>还没有导入的书</h2>
-          <div>支持 TXT。章节识别后可自行拆分、合并、重命名，正文不会被改动。</div>
-          <button
-            type="button"
-            className="btn btn-primary"
-            data-testid="choose-file"
-            onClick={() => setView({ kind: 'import' })}
-          >
-            选择文件
-          </button>
-        </div>
-      ) : (
-        <div className="book-list">
-          {books.data!.map((book) => (
-            <BookRow
-              key={book.id}
-              book={book}
-              onOpen={() => open(book)}
-              onReslice={() => setView({ kind: 'reslice', bookId: book.id })}
-              onRemove={() => setRemoving(book)}
-            />
-          ))}
-        </div>
-      )}
-
-      {removing ? (
-        <ConfirmDialog
-          title="移除这本书"
-          message={`《${removing.title}》的正文、章节与阅读位置会一起删除；源文件不会被改动。此操作不可撤销。`}
-          confirmLabel="移除"
-          danger
-          busy={remove.isPending}
-          onCancel={() => setRemoving(null)}
-          onConfirm={() => remove.mutate(removing.id)}
-        />
-      ) : null}
+      {removing ? <ConfirmDialog title="移除这本书" message={`《${removing.title}》的正文、章节与阅读位置会一起删除；源文件不会被改动。此操作不可撤销。`} confirmLabel="移除这本书" danger busy={remove.isPending} onCancel={() => setRemoving(null)} onConfirm={() => remove.mutate(removing.id)} /> : null}
     </div>
   );
 }

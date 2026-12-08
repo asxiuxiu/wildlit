@@ -6,7 +6,7 @@ const DEFAULT_TYPOGRAPHY: Typography = {
   fontSize: 18,
   lineHeight: 1.8,
   widthChars: 46,
-  paper: 'dark',
+  paper: 'sepia',
 };
 
 export function useSettings() {
@@ -38,7 +38,7 @@ export function useSettings() {
     },
   });
 
-  const settings: Settings = query.data ?? { typography: DEFAULT_TYPOGRAPHY, theme: 'dark' };
+  const settings: Settings = query.data ?? { typography: DEFAULT_TYPOGRAPHY, theme: 'light' };
 
   return {
     settings,

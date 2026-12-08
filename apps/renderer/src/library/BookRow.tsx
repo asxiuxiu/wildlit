@@ -1,44 +1,13 @@
 import type { BookSummary } from '@inkframe/shared';
 import { formatCount, relativeTime } from '../lib/format';
 
-interface BookRowProps {
-  book: BookSummary;
-  onOpen: () => void;
-  onReslice: () => void;
-  onRemove: () => void;
-}
-
-export function BookRow({ book, onOpen, onReslice, onRemove }: BookRowProps) {
+export function BookRow({ book, onOpen, onReslice, onRemove }: { book: BookSummary; onOpen: () => void; onReslice: () => void; onRemove: () => void }) {
   const position = book.readPosition;
-  const readLine = position
-    ? `读到 第 ${position.chapterOrdinal} 章 · ${relativeTime(position.updatedAt)}`
-    : '还没开始读';
-
   return (
-    <div className="book-row">
-      <div style={{ minWidth: 0 }}>
-        <div className="book-title">{book.title}</div>
-        <div className="book-meta">
-          <span>
-            {book.chapterCount} 章 · {formatCount(book.charCount)}字 · {book.charset.toUpperCase()}
-          </span>
-          <span>{readLine}</span>
-          {book.sourceMissing ? <span style={{ color: 'var(--warn)' }}>源文件已不可访问</span> : null}
-        </div>
-      </div>
-      <div className="book-actions">
-        <span className="secondary-actions row">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onReslice}>
-            重新切分
-          </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onRemove}>
-            移除
-          </button>
-        </span>
-        <button type="button" className="btn btn-primary" onClick={onOpen}>
-          {position ? '继续阅读' : '开始阅读'}
-        </button>
-      </div>
-    </div>
+    <article className="book-row" data-current={Boolean(position)}>
+      <div className="book-mark" aria-hidden="true"><span>{book.title.slice(0, 1)}</span><i /><i /><i /></div>
+      <div className="book-info"><h2>{book.title}</h2><p>{book.chapterCount.toLocaleString('zh-CN')} 章 · {formatCount(book.charCount)}字 · {book.charset.toUpperCase()}</p><p className="book-position">{position ? `读到第 ${position.chapterOrdinal} 章 · ${relativeTime(position.updatedAt)}` : '章节已确认 · 还没开始读'}</p>{book.sourceMissing ? <p className="warning-text">源文件已不可访问，已导入正文仍可阅读</p> : null}</div>
+      <div className="book-actions"><div className="secondary-actions"><button type="button" className="btn btn-ghost btn-sm" onClick={onReslice}>重新切分</button><button type="button" className="btn btn-ghost btn-sm" onClick={onRemove}>移除</button></div><button type="button" className="btn btn-primary" onClick={onOpen}>{position ? '继续阅读' : '开始阅读'}</button></div>
+    </article>
   );
 }

@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
-import { useSettings } from '../lib/useSettings';
 import { useUi } from '../store';
 import { ParagraphList } from './ParagraphList';
 import { SearchPanel } from './SearchPanel';
-import { TypographyPopover } from './TypographyPopover';
 
 export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdinal?: number }) {
   const setCurrentChapter = useUi((state) => state.setCurrentChapter);
@@ -14,9 +12,10 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
   const clearJump = useUi((state) => state.clearJump);
   const searchOpen = useUi((state) => state.searchOpen);
   const setSearchOpen = useUi((state) => state.setSearchOpen);
+  const toggleInspector = useUi((state) => state.toggleInspector);
+  const inspectorCollapsed = useUi((state) => state.inspectorCollapsed);
   const requestJump = useUi((state) => state.requestJump);
 
-  const { settings, update } = useSettings();
   const scrollRef = useRef<HTMLDivElement>(null);
   const pendingScroll = useRef<number | null>(null);
   const lastSaved = useRef('');
@@ -24,8 +23,8 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
 
   const [ordinal, setOrdinal] = useState<number | null>(initialOrdinal ?? null);
   const [flashBlock, setFlashBlock] = useState<number | null>(null);
-  const [popoverOpen, setPopoverOpen] = useState(false);
   const [restored, setRestored] = useState(false);
+  const [restoreMessage, setRestoreMessage] = useState<string | null>(null);
 
   const books = useQuery({ queryKey: ['books'], queryFn: api.listBooks });
   const book = books.data?.find((item) => item.id === bookId);
@@ -54,6 +53,7 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
     setOrdinal(target);
     if (saved && saved.chapterOrdinal === target) {
       pendingScroll.current = saved.blockId;
+      setRestoreMessage(`已回到第 ${target} 章 · 上次位置`);
     }
   }, [ordinal, chaptersQuery.data, positionQuery.data, initialOrdinal]);
 
@@ -145,6 +145,12 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
   };
 
   useEffect(() => {
+    if (!restoreMessage) return;
+    const timer = window.setTimeout(() => setRestoreMessage(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [restoreMessage]);
+
+  useEffect(() => {
     if (!restored) return;
     const timer = window.setTimeout(persistPosition, 400);
     return () => window.clearTimeout(timer);
@@ -210,7 +216,7 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
         event.preventDefault();
         moveBlock(-1);
       } else if (event.key === 'Escape') {
-        setPopoverOpen(false);
+        setSearchOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -219,46 +225,16 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
 
   return (
     <div className="reader">
-      <div className="reader-head" style={{ position: 'relative' }}>
-        <span className="meta" style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {book?.title ?? ''}
-        </span>
-        <h1 data-testid="chapter-title">{chapter?.title ?? '正在载入…'}</h1>
-        <span style={{ flex: 1 }} />
-        <button
-          type="button"
-          className="btn btn-sm btn-ghost"
-          onClick={() => goChapter((ordinal ?? 1) - 1)}
-          disabled={ordinal === null || ordinal <= 1}
-          aria-label="上一章"
-        >
-          ← 上一章
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm btn-ghost"
-          onClick={() => goChapter((ordinal ?? 1) + 1)}
-          disabled={ordinal === null || ordinal >= chapters.length}
-          aria-label="下一章"
-        >
-          下一章 →
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm"
-          onClick={() => setPopoverOpen((open) => !open)}
-          aria-expanded={popoverOpen}
-        >
-          字号
-        </button>
-        {popoverOpen ? (
-          <TypographyPopover
-            typography={settings.typography}
-            onChange={(next) => update({ typography: next })}
-            onClose={() => setPopoverOpen(false)}
-          />
-        ) : null}
+      <div className="reader-head">
+        <button type="button" className="btn btn-sm reader-panel-toggle" onClick={() => useUi.getState().toggleSidebar()} aria-label="切换章节目录">目录</button>
+        <div className="reader-heading"><span className="meta">第 {chapter?.ordinal ?? '…'} 章 / 共 {chapters.length || '…'} 章</span><h1 data-testid="chapter-title">{chapter?.title ?? '正在载入…'}</h1></div>
+        <div className="reader-chapter-actions">
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => goChapter((ordinal ?? 1) - 1)} disabled={ordinal === null || ordinal <= 1} aria-label="上一章">← <span>上一章</span></button>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => goChapter((ordinal ?? 1) + 1)} disabled={ordinal === null || ordinal >= chapters.length} aria-label="下一章"><span>下一章</span> →</button>
+        </div>
+        <button type="button" className="btn btn-sm reader-typography-button" onClick={() => { if (window.innerWidth >= 960) toggleInspector(); }} aria-expanded={!inspectorCollapsed}>排版</button>
       </div>
+      {restoreMessage ? <div className="restore-notice" role="status">{restoreMessage}</div> : null}
 
       <div
         className="reader-scroll"
@@ -314,7 +290,7 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
                   }}
                   disabled={chapters.length === 0}
                 >
-                  {chapter?.ordinal === chapters.length ? '已是最后一章' : '下一章 →'}
+                  {chapter?.ordinal === chapters.length ? '已是最后一章' : '阅读下一章 →'}
                 </button>
               </div>
             </div>

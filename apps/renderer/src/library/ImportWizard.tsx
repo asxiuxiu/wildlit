@@ -121,16 +121,12 @@ export function ImportWizard({
 
   return (
     <div className="wizard">
-      <div className="wizard-head">
-        <span style={{ fontWeight: 500 }}>导入书籍</span>
-        <StepPill index={1} active={step === 1} done={step > 1} label="选择与解码" />
-        <StepPill index={2} active={step === 2} done={false} label="章节预览" />
-        <StepPill index={3} active={false} done={false} label="确认" />
-        <span style={{ flex: 1 }} />
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>
-          取消
-        </button>
+      <div className="page-heading wizard-heading">
+        <div><h1>导入参考书</h1><p>{step === 1 ? '选择本地 TXT，确认编码与识别结果。' : '核对章节与原文；所有调整在确认前都可撤销。'}</p></div>
+        <span className="stage-badge">步骤 {step} / 3</span>
+        <button type="button" className="btn btn-ghost" onClick={onCancel}>取消导入</button>
       </div>
+      <div className="import-steps" aria-label="导入进度"><StepPill index={1} active={step === 1} done={step > 1} label="选择与解码" /><StepPill index={2} active={step === 2} done={false} label="章节预览" /><StepPill index={3} active={false} done={false} label="确认导入" /></div>
 
       {step === 1 ? (
         <>
@@ -143,12 +139,11 @@ export function ImportWizard({
                 ))}
               </div>
             ) : !path ? (
-              <div className="empty">
-                <h2>拖入或选择 TXT 文件</h2>
-                <div>支持 UTF-8 / UTF-16 / GB18030 / GBK，自动检测编码。</div>
-                <button type="button" className="btn btn-primary" data-testid="choose-file" onClick={choose}>
-                  选择文件
-                </button>
+              <div className="empty import-empty">
+                <div className="file-symbol" aria-hidden="true">TXT</div>
+                <h2>选择本地 TXT 文件</h2>
+                <p>支持 UTF-8 / UTF-16 / GB18030 / GBK，自动检测编码。文件只在确认后导入本机。</p>
+                <button type="button" className="btn btn-primary" data-testid="choose-file" onClick={choose}>选择 TXT 文件</button>
               </div>
             ) : error ? (
               <div style={{ padding: 16, maxWidth: 560 }}>
@@ -167,10 +162,8 @@ export function ImportWizard({
               </div>
             ) : data ? (
               <>
-                <div style={{ padding: '12px 16px 0', fontSize: 12, color: 'var(--text-3)' }}>
-                  {basename(path)}
-                </div>
-                <dl className="meta-table">
+                <div className="import-file-name">{basename(path)}</div>
+                <dl className="meta-table panel">
                   <dt>文件名</dt>
                   <dd>{basename(path)}</dd>
                   <dt>大小</dt>
@@ -220,13 +213,13 @@ export function ImportWizard({
               disabled={!data || parsing || chapters.length === 0}
               onClick={() => setStep(2)}
             >
-              下一步
+              下一步：核对章节
             </button>
           </div>
         </>
       ) : (
         <>
-          <div className="wizard-body" style={{ flexDirection: 'column' }}>
+          <div className="wizard-body chapter-editor-body">
             <ChapterEditor
               cacheKey={data?.token ?? 'none'}
               chapters={chapters}
@@ -255,7 +248,7 @@ export function ImportWizard({
               onClick={commit}
               disabled={committing}
             >
-              {committing ? '正在写入…' : '确认导入'}
+              {committing ? '正在写入…' : '确认章节并导入'}
             </button>
           </div>
         </>

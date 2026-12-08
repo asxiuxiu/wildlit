@@ -87,16 +87,28 @@ test('S0：导入合成书、拆分合并重命名、阅读与位置恢复', asy
   await expect(win.getByTestId('chapter-title')).toHaveText('第4章 改过的标题');
   await win.waitForTimeout(1200);
 
-  // 排版：字号改到 20，重开后应保持
-  await win.getByRole('button', { name: '字号' }).click();
-  const sizeSlider = win.locator('.typography-popover input[type="range"]').first();
+  // 排版：宽屏常驻右侧，字号改到 20，重开后应保持
+  await expect(win.locator('.typography-settings')).toBeVisible();
+  const sizeSlider = win.locator('.typography-settings input[type="range"]').first();
   await sizeSlider.focus();
   await win.keyboard.press('ArrowRight');
   await win.keyboard.press('ArrowRight');
-  await expect(win.locator('.typography-popover label').first()).toContainText('20');
-  await win.getByRole('button', { name: '字号' }).click();
+  await expect(win.locator('.typography-settings label').first()).toContainText('20');
   await win.waitForTimeout(800);
+  await win.getByRole('button', { name: '切换为浅色模式' }).click();
+  await expect(win.locator('html')).toHaveAttribute('data-mode', 'light');
+  await win.screenshot({ path: join(shots, '06-chapter4-light.png') });
+  await win.getByRole('button', { name: '切换为深色模式' }).click();
+  await expect(win.locator('html')).toHaveAttribute('data-mode', 'dark');
+  await expect(win.getByTestId('chapter-title')).toHaveText('第4章 改过的标题');
   await win.screenshot({ path: join(shots, '06-chapter4.png') });
+
+  await win.getByRole('button', { name: '搜索', exact: true }).click();
+  await win.getByRole('textbox', { name: '搜索词' }).fill('第4章 的第1段');
+  await expect(win.locator('.search-hit').first()).toBeVisible();
+  await win.locator('.search-hit').first().click();
+  await expect(win.locator('.search-panel')).toHaveCount(0);
+  await expect(win.getByTestId('chapter-title')).toHaveText('第4章 改过的标题');
 
   // 1024×640 + 200% 缩放：不应出现横向滚动
   await app.evaluate(({ BrowserWindow }) => {
@@ -115,6 +127,23 @@ test('S0：导入合成书、拆分合并重命名、阅读与位置恢复', asy
   const headBox = await win.locator('.reader-head').boundingBox();
   const nextBox = await nextButton.boundingBox();
   expect(headBox && nextBox && nextBox.x + nextBox.width <= headBox.x + headBox.width + 1).toBe(true);
+  const typographyButton = win.getByRole('button', { name: '排版', exact: true });
+  await expect(typographyButton).toBeVisible();
+  const typographyBox = await typographyButton.boundingBox();
+  expect(headBox && typographyBox && typographyBox.x + typographyBox.width <= headBox.x + headBox.width + 1).toBe(true);
+  await typographyButton.click();
+  await expect(win.getByRole('dialog', { name: '阅读排版' })).toBeVisible();
+  await expect(win.getByRole('dialog', { name: '阅读排版' }).locator('.typography-settings')).toBeVisible();
+  await win.getByRole('button', { name: '关闭抽屉' }).click({ position: { x: 5, y: 5 } });
+  await expect(win.getByRole('dialog', { name: '阅读排版' })).toHaveCount(0);
+  await win.getByRole('button', { name: '切换章节目录' }).click();
+  await expect(win.getByRole('dialog', { name: '章节目录' })).toBeVisible();
+  await win.getByRole('dialog', { name: '章节目录' }).getByTestId('tree-chapter-4').click();
+  await expect(win.getByRole('dialog', { name: '章节目录' })).toHaveCount(0);
+  await win.getByRole('button', { name: '切换章节目录' }).click();
+  await expect(win.getByRole('dialog', { name: '章节目录' })).toBeVisible();
+  await win.getByRole('button', { name: '关闭抽屉' }).click({ position: { x: 5, y: 5 } });
+  await expect(win.getByRole('dialog', { name: '章节目录' })).toHaveCount(0);
   await win.screenshot({ path: join(shots, '08-zoom200.png') });
   await app.evaluate(({ BrowserWindow }) => {
     const target = BrowserWindow.getAllWindows()[0];

@@ -144,7 +144,8 @@ export function ChapterEditor({
 
   return (
     <div className="editor-layout">
-      <section className="chapter-table">
+      <section className="chapter-table panel">
+        <div className="panel-head"><span>识别章节 · {chapters.length.toLocaleString('zh-CN')}</span><span className="meta">{modified > 0 ? `已修改 ${modified} 处` : '未修改'}</span></div>
         <div className="chapter-toolbar">
           <button
             type="button"

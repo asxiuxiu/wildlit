@@ -1,0 +1,150 @@
+{
+  "meta": {
+    "name": "INKFRAME Quiet Instrument",
+    "version": "0.1.0",
+    "baseGrid": 4,
+    "themeAttribute": "data-theme"
+  },
+  "color": {
+    "light": {
+      "app": "#F3F4F2",
+      "panel": "#FAFAF8",
+      "raised": "#FFFFFF",
+      "subtle": "#F6F6F3",
+      "hover": "#EFF0ED",
+      "selected": "#ECEEF9",
+      "textPrimary": "#202221",
+      "textSecondary": "#565B60",
+      "textTertiary": "#6D7278",
+      "textDisabled": "#9A9DA1",
+      "textInverse": "#FFFFFF",
+      "border": "#DDDFDA",
+      "borderStrong": "#C5C8C2",
+      "accent": "#4658C9",
+      "accentHover": "#3949B4",
+      "accentSoft": "#EBEEFA",
+      "accentSoftHover": "#DFE4F8",
+      "onAccent": "#FFFFFF",
+      "success": "#286A4D",
+      "successSoft": "#E9F3ED",
+      "warning": "#805614",
+      "warningSoft": "#FAF1DE",
+      "danger": "#A13E42",
+      "dangerSoft": "#FAEBEC",
+      "evidence": "#F4EDDA",
+      "evidenceBorder": "#A98B4F",
+      "scrim": "rgba(20, 21, 22, 0.38)"
+    },
+    "dark": {
+      "app": "#141516",
+      "panel": "#1A1B1D",
+      "raised": "#222326",
+      "subtle": "#1E1F21",
+      "hover": "#26272A",
+      "selected": "#292E48",
+      "textPrimary": "#E7E8E5",
+      "textSecondary": "#B0B3B7",
+      "textTertiary": "#92979E",
+      "textDisabled": "#65696F",
+      "textInverse": "#171819",
+      "border": "#313337",
+      "borderStrong": "#46494F",
+      "accent": "#9AA6FF",
+      "accentHover": "#B0B9FF",
+      "accentSoft": "#282D49",
+      "accentSoftHover": "#323858",
+      "onAccent": "#171B36",
+      "success": "#79C49D",
+      "successSoft": "#20352B",
+      "warning": "#D7AE68",
+      "warningSoft": "#392F20",
+      "danger": "#E08B8F",
+      "dangerSoft": "#3C2528",
+      "evidence": "#383323",
+      "evidenceBorder": "#B79A5F",
+      "scrim": "rgba(0, 0, 0, 0.58)"
+    }
+  },
+  "font": {
+    "ui": "ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Microsoft YaHei, sans-serif",
+    "mono": "ui-monospace, SFMono-Regular, Consolas, Liberation Mono, monospace",
+    "reader": "PingFang SC, Microsoft YaHei, ui-sans-serif, sans-serif",
+    "size": {
+      "micro": "11px",
+      "meta": "12px",
+      "body": "13px",
+      "bodyLarge": "14px",
+      "title": "16px",
+      "pageTitle": "18px",
+      "reader": "18px"
+    },
+    "lineHeight": {
+      "micro": "16px",
+      "meta": "18px",
+      "body": "20px",
+      "title": "24px",
+      "reader": "34px"
+    },
+    "weight": {
+      "regular": 400,
+      "medium": 500,
+      "semibold": 600
+    }
+  },
+  "space": {
+    "0": "0px",
+    "1": "2px",
+    "2": "4px",
+    "3": "6px",
+    "4": "8px",
+    "5": "12px",
+    "6": "16px",
+    "7": "20px",
+    "8": "24px",
+    "9": "32px",
+    "10": "40px"
+  },
+  "radius": {
+    "small": "2px",
+    "control": "4px",
+    "overlay": "6px",
+    "round": "999px"
+  },
+  "size": {
+    "navRail": "48px",
+    "topbar": "44px",
+    "panelHeader": "36px",
+    "sidebar": "240px",
+    "inspector": "344px",
+    "runDock": "232px",
+    "controlSm": "28px",
+    "controlMd": "32px",
+    "rowSm": "28px",
+    "rowMd": "36px",
+    "nodeWidth": "184px",
+    "readerMeasure": "680px"
+  },
+  "border": {
+    "hairline": "1px",
+    "selected": "2px"
+  },
+  "shadow": {
+    "none": "none",
+    "overlay": "0 8px 24px rgba(20, 21, 22, 0.14)",
+    "menu": "0 4px 16px rgba(20, 21, 22, 0.12)"
+  },
+  "motion": {
+    "instant": "80ms",
+    "normal": "140ms",
+    "slow": "200ms",
+    "easing": "cubic-bezier(0.2, 0, 0, 1)"
+  },
+  "z": {
+    "base": 0,
+    "sticky": 10,
+    "dock": 20,
+    "overlay": 40,
+    "modal": 50,
+    "toast": 60
+  }
+}

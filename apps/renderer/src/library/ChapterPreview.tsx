@@ -34,14 +34,13 @@ export function ChapterPreview({
   return (
     <div className="chapter-preview">
       <div className="preview-head">
-        <span title={chapter.title} style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {chapter.title}
-        </span>
+        <span>原文预览 · 只读</span>
         <span className="meta">
           {splitBlockId ? `拆分点 · 段 ${splitBlockId}` : '点击段落设为拆分点'}
         </span>
       </div>
       <div className="preview-body">
+        <h2 className="preview-chapter-title">{chapter.title}</h2>
         {loading ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {Array.from({ length: 6 }).map((_, index) => (

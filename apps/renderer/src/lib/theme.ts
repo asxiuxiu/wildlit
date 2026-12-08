@@ -1,13 +1,11 @@
 import type { Paper, Theme, Typography } from '@inkframe/shared';
 
-const PAPER: Record<Paper, { bg: string; text: string }> = {
-  dark: { bg: '#141516', text: '#e6e7e9' },
-  sepia: { bg: '#f0e6d2', text: '#2a2419' },
-  light: { bg: '#ffffff', text: '#1b1d20' },
-};
-
 export function applyTheme(theme: Theme): void {
-  document.documentElement.dataset.theme = theme;
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  root.dataset.mode = theme;
+  root.dataset.companion = 'mochi';
+  root.dataset.ambience = 'quiet';
 }
 
 export function applyTypography(typography: Typography): void {
@@ -15,9 +13,7 @@ export function applyTypography(typography: Typography): void {
   root.style.setProperty('--reader-font-size', `${typography.fontSize}px`);
   root.style.setProperty('--reader-line-height', String(typography.lineHeight));
   root.style.setProperty('--reader-width-chars', String(typography.widthChars));
-  const paper = PAPER[typography.paper];
-  root.style.setProperty('--reader-bg', paper.bg);
-  root.style.setProperty('--reader-text', paper.text);
+  root.dataset.readerPaper = typography.paper;
 }
 
 export const PAPER_LABELS: Record<Paper, string> = {
