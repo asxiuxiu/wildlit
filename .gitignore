@@ -16,6 +16,8 @@ e2e/.artifacts/
 test-results/
 .tmpdata/
 
+*.tsbuildinfo
+
 # Private source material
 /docs/ORIGIN.md
 /VISION.local.md
