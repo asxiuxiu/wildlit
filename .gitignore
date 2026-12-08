@@ -1,0 +1,18 @@
+node_modules/
+dist/
+coverage/
+release/
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+*.local
+fixtures/large/
+corpus/
+
+# Private source material
+/docs/ORIGIN.md
+/VISION.local.md
+/docs/*.local/
