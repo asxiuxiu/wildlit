@@ -81,7 +81,7 @@ v1.0 评审时提出七处冲突，已按下表结论回写 PRD v1.1。实施以
 2. `core`：`Book`/`Block`/`Chapter`/`Anchor` 实体与不变量；`assertChapterCoverage`；`reslice` 操作集合（split/merge/rename/move）。
 3. `db`：迁移 001（book/content/block/chapter/chapter_revision）；仓储接口在 `core`，实现在 `db`。
 4. 导入器：编码判定 → 归一化 → 行分类 → 折行合并 → 建 block → 章节切分 → 置信度 → 单事务落库。`inspect` 与 `commit` 分离。
-5. FTS spike：trigram vs jieba+unicode61，在真实书上测建索引耗时/体积/10 组查询召回与延迟，结论追加进 `TECH_DECISIONS.md` D4。
+5. FTS spike：trigram vs unicode61（jieba 列因依赖越界不测），在真实书上测建索引耗时/体积与 1/2/3 字字面查询召回、延迟，结论追加进 `TECH_DECISIONS.md` D4。分析概念不做检索样本（见 `stages/S2.md` 第十三章）。
 6. `server`：token 握手、`/v1/health`、books/chapters/blocks/search 五组路由。
 7. Electron 壳：拉起 core、读握手、注入 preload、单窗口 + 崩溃重启提示。
 8. 渲染层：工作台骨架（可拖拽四区）、章节树、阅读器虚拟列表、排版设置。

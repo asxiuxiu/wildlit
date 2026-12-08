@@ -103,6 +103,7 @@ React Flow、elkjs、zod、TanStack Query、Zustand、Tailwind、react-resizable
 | G10 | 不得跳过前序阶段 | 出问题无法定位层级 |
 | G11 | 不得用全屏 spinner 或居中转圈代替骨架 | 交互契约 §9 |
 | G12 | 不得在正文表上执行 UPDATE | `DEC-003` |
+| G13 | 拆书分析不得由检索、词频、正则或打分公式判定 | 分析结论只能来自 Agent 读原文、引证据、建节点；见 `S2.md` 第十三章 |
 
 ## 四、给实现者的操作提示
 
