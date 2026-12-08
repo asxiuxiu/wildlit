@@ -1,0 +1,348 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../lib/api';
+import { useSettings } from '../lib/useSettings';
+import { useUi } from '../store';
+import { ParagraphList } from './ParagraphList';
+import { SearchPanel } from './SearchPanel';
+import { TypographyPopover } from './TypographyPopover';
+
+export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdinal?: number }) {
+  const setCurrentChapter = useUi((state) => state.setCurrentChapter);
+  const setStatus = useUi((state) => state.setStatus);
+  const jump = useUi((state) => state.jump);
+  const clearJump = useUi((state) => state.clearJump);
+  const searchOpen = useUi((state) => state.searchOpen);
+  const setSearchOpen = useUi((state) => state.setSearchOpen);
+  const requestJump = useUi((state) => state.requestJump);
+
+  const { settings, update } = useSettings();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const pendingScroll = useRef<number | null>(null);
+  const lastSaved = useRef('');
+  const saveTimer = useRef<number | undefined>(undefined);
+
+  const [ordinal, setOrdinal] = useState<number | null>(initialOrdinal ?? null);
+  const [flashBlock, setFlashBlock] = useState<number | null>(null);
+  const [popoverOpen, setPopoverOpen] = useState(false);
+  const [restored, setRestored] = useState(false);
+
+  const books = useQuery({ queryKey: ['books'], queryFn: api.listBooks });
+  const book = books.data?.find((item) => item.id === bookId);
+
+  const chaptersQuery = useQuery({
+    queryKey: ['chapters', bookId],
+    queryFn: () => api.listChapters(bookId),
+    staleTime: 30_000,
+  });
+  const chapters = chaptersQuery.data ?? [];
+  const chapter = useMemo(
+    () => chapters.find((item) => item.ordinal === ordinal) ?? null,
+    [chapters, ordinal],
+  );
+
+  const positionQuery = useQuery({
+    queryKey: ['position', bookId],
+    queryFn: () => api.getPosition(bookId),
+    staleTime: 30_000,
+  });
+
+  useEffect(() => {
+    if (ordinal !== null || chaptersQuery.data === undefined || positionQuery.isLoading) return;
+    const saved = positionQuery.data;
+    const target = initialOrdinal ?? saved?.chapterOrdinal ?? 1;
+    setOrdinal(target);
+    if (saved && saved.chapterOrdinal === target) {
+      pendingScroll.current = saved.blockId;
+    }
+  }, [ordinal, chaptersQuery.data, positionQuery.data, initialOrdinal]);
+
+  const blocksQuery = useQuery({
+    queryKey: ['blocks', bookId, chapter?.startBlock, chapter?.endBlock],
+    queryFn: () => api.getBlocks(bookId, chapter!.startBlock, chapter!.endBlock),
+    enabled: chapter !== null,
+  });
+  const blocks = blocksQuery.data ?? [];
+
+  useEffect(() => {
+    if (ordinal === null) return;
+    setCurrentChapter(ordinal);
+  }, [ordinal, setCurrentChapter]);
+
+  useEffect(() => {
+    if (!chapter) return;
+    setStatus({
+      left: `第 ${chapter.ordinal} / ${chapters.length} 章 · ${chapter.chars.toLocaleString('zh-CN')} 字`,
+      right: book?.charset.toUpperCase(),
+    });
+  }, [chapter, chapters.length, setStatus, book?.charset]);
+
+  // 换章：没有待恢复的位置就回到章首
+  useEffect(() => {
+    if (!chapter) return;
+    if (pendingScroll.current === null) {
+      scrollRef.current?.scrollTo({ top: 0 });
+    }
+  }, [chapter?.ordinal]);
+
+  // 恢复 / 跳转到指定段落
+  useEffect(() => {
+    if (!blocksQuery.data || !chapter) return;
+    if (pendingScroll.current !== null) {
+      const target = pendingScroll.current;
+      pendingScroll.current = null;
+      const element = scrollRef.current?.querySelector<HTMLElement>(`[data-block-id="${target}"]`);
+      if (element) {
+        element.scrollIntoView({ block: 'start' });
+        setFlashBlock(target);
+        window.setTimeout(() => setFlashBlock(null), 1600);
+      }
+    }
+    setRestored(true);
+  }, [blocksQuery.data, chapter]);
+
+  useEffect(() => {
+    if (!jump || jump.bookId !== bookId) return;
+    if (jump.chapterOrdinal !== ordinal) {
+      pendingScroll.current = jump.blockId ?? null;
+      setOrdinal(jump.chapterOrdinal);
+    } else if (jump.blockId !== undefined) {
+      pendingScroll.current = jump.blockId;
+      setOrdinal(jump.chapterOrdinal);
+      const element = scrollRef.current?.querySelector<HTMLElement>(`[data-block-id="${jump.blockId}"]`);
+      if (element) {
+        element.scrollIntoView({ block: 'start' });
+        setFlashBlock(jump.blockId);
+        window.setTimeout(() => setFlashBlock(null), 1600);
+      }
+    }
+    clearJump();
+  }, [jump, bookId, ordinal, clearJump]);
+
+  const persistPosition = (): void => {
+    const container = scrollRef.current;
+    if (!container || !chapter || !restored) return;
+    const top = container.getBoundingClientRect().top + 4;
+    let blockId = chapter.startBlock;
+    for (const element of container.querySelectorAll<HTMLElement>('[data-block-id]')) {
+      const rect = element.getBoundingClientRect();
+      if (rect.bottom > top) {
+        blockId = Number(element.dataset.blockId);
+        break;
+      }
+    }
+    const key = `${chapter.ordinal}:${blockId}`;
+    if (key === lastSaved.current) return;
+    lastSaved.current = key;
+    void api
+      .putPosition(bookId, { chapterOrdinal: chapter.ordinal, blockId, offsetInBlock: 0 })
+      .catch(() => undefined);
+  };
+
+  const onScroll = (): void => {
+    if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(persistPosition, 500);
+  };
+
+  useEffect(() => {
+    if (!restored) return;
+    const timer = window.setTimeout(persistPosition, 400);
+    return () => window.clearTimeout(timer);
+  }, [restored, chapter?.ordinal, blocks.length]);
+
+  const goChapter = (target: number): void => {
+    if (chapters.length === 0) return;
+    const clamped = Math.min(chapters.length, Math.max(1, target));
+    pendingScroll.current = null;
+    setOrdinal(clamped);
+  };
+
+  const firstVisibleIndex = (): number => {
+    const container = scrollRef.current;
+    if (!container) return 0;
+    const top = container.getBoundingClientRect().top + 4;
+    const elements = Array.from(container.querySelectorAll<HTMLElement>('[data-block-id]'));
+    for (let i = 0; i < elements.length; i += 1) {
+      if (elements[i]!.getBoundingClientRect().bottom > top) return i;
+    }
+    return Math.max(0, elements.length - 1);
+  };
+
+  const moveBlock = (delta: number): void => {
+    const container = scrollRef.current;
+    if (!container) return;
+    const elements = Array.from(container.querySelectorAll<HTMLElement>('[data-block-id]'));
+    const index = Math.min(elements.length - 1, Math.max(0, firstVisibleIndex() + delta));
+    elements[index]?.scrollIntoView({ block: 'start' });
+  };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.isComposing) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        goChapter((ordinal ?? 1) + 1);
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        goChapter((ordinal ?? 1) - 1);
+      } else if (event.key === ' ') {
+        event.preventDefault();
+        const direction = event.shiftKey ? -1 : 1;
+        scrollRef.current?.scrollBy({
+          top: (scrollRef.current?.clientHeight ?? 600) * 0.9 * direction,
+        });
+      } else if (event.key === 'j' || event.key === 'J') {
+        event.preventDefault();
+        moveBlock(1);
+      } else if (event.key === 'k' || event.key === 'K') {
+        event.preventDefault();
+        moveBlock(-1);
+      } else if (event.key === 'Escape') {
+        setPopoverOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [ordinal, chapters.length]);
+
+  return (
+    <div className="reader">
+      <div className="reader-head" style={{ position: 'relative' }}>
+        <span className="meta" style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {book?.title ?? ''}
+        </span>
+        <h1 data-testid="chapter-title">{chapter?.title ?? '正在载入…'}</h1>
+        <span style={{ flex: 1 }} />
+        <button
+          type="button"
+          className="btn btn-sm btn-ghost"
+          onClick={() => goChapter((ordinal ?? 1) - 1)}
+          disabled={ordinal === null || ordinal <= 1}
+          aria-label="上一章"
+        >
+          ← 上一章
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm btn-ghost"
+          onClick={() => goChapter((ordinal ?? 1) + 1)}
+          disabled={ordinal === null || ordinal >= chapters.length}
+          aria-label="下一章"
+        >
+          下一章 →
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={() => setPopoverOpen((open) => !open)}
+          aria-expanded={popoverOpen}
+        >
+          字号
+        </button>
+        {popoverOpen ? (
+          <TypographyPopover
+            typography={settings.typography}
+            onChange={(next) => update({ typography: next })}
+            onClose={() => setPopoverOpen(false)}
+          />
+        ) : null}
+      </div>
+
+      <div
+        className="reader-scroll"
+        data-testid="reader-scroll"
+        ref={scrollRef}
+        onScroll={onScroll}
+        tabIndex={-1}
+        data-region="reader"
+      >
+        {chaptersQuery.isError ? (
+          <div className="reader-empty">
+            <div style={{ color: 'var(--danger)' }}>章节目录加载失败</div>
+            <button type="button" className="btn btn-sm" onClick={() => chaptersQuery.refetch()}>
+              重试
+            </button>
+          </div>
+        ) : blocksQuery.isLoading ? (
+          <div className="reader-page" style={{ paddingTop: 48 }}>
+            {Array.from({ length: 6 }).map((_, index) => (
+              <div
+                key={index}
+                className="skeleton"
+                style={{ height: '1em', marginBottom: '0.9em', width: `${70 + ((index * 9) % 25)}%` }}
+              />
+            ))}
+          </div>
+        ) : blocksQuery.isError ? (
+          <div className="reader-empty">
+            <div style={{ color: 'var(--danger)' }}>正文加载失败</div>
+            <div className="mono meta">{(blocksQuery.error as Error).message}</div>
+            <button type="button" className="btn btn-sm" onClick={() => blocksQuery.refetch()}>
+              重试
+            </button>
+          </div>
+        ) : blocks.length === 0 ? (
+          <div className="reader-empty">本章没有内容。可能区间切错了，可回到书库重新切分。</div>
+        ) : (
+          <>
+            <ParagraphList blocks={blocks} flashBlockId={flashBlock} />
+            <div className="reader-page" style={{ paddingTop: 0 }}>
+              <div className="chapter-end">
+                <span>第 {chapter?.ordinal} 章 · 本章 {chapter?.chars.toLocaleString('zh-CN')} 字</span>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    if (chapter?.ordinal === chapters.length) {
+                      setSearchOpen(true);
+                      return;
+                    }
+                    const next = chapters.find((item) => item.ordinal === (chapter?.ordinal ?? 0) + 1);
+                    if (next) requestJump({ bookId, chapterOrdinal: next.ordinal });
+                  }}
+                  disabled={chapters.length === 0}
+                >
+                  {chapter?.ordinal === chapters.length ? '已是最后一章' : '下一章 →'}
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      {searchOpen ? (
+        <SearchPanel
+          bookId={bookId}
+          onClose={() => setSearchOpen(false)}
+          onSelect={(hit) => {
+            pendingScroll.current = hit.blockId;
+            setSearchOpen(false);
+            if (hit.chapterOrdinal !== ordinal) {
+              setOrdinal(hit.chapterOrdinal);
+            } else {
+              setOrdinal(hit.chapterOrdinal);
+              const element = scrollRef.current?.querySelector<HTMLElement>(
+                `[data-block-id="${hit.blockId}"]`,
+              );
+              element?.scrollIntoView({ block: 'start' });
+              setFlashBlock(hit.blockId);
+              window.setTimeout(() => setFlashBlock(null), 1600);
+            }
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
