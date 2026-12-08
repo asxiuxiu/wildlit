@@ -1,0 +1,40 @@
+{
+  "name": "inkframe",
+  "version": "0.1.0",
+  "private": true,
+  "description": "墨构 INKFRAME · 本地拆书工作台",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -b && pnpm --filter @inkframe/renderer build",
+    "build:node": "tsc -b",
+    "start": "electron apps/desktop/dist/main.js",
+    "typecheck": "tsc -b --pretty",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "bench": "tsx bench/run.ts",
+    "anchors": "node packages/cli/dist/main.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^22.10.0",
+    "eslint": "9.39.5",
+    "eslint-plugin-boundaries": "7.4.5",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "3.2.7",
+    "electron": "33.4.11"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "better-sqlite3",
+      "electron",
+      "esbuild"
+    ]
+  }
+}

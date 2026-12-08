@@ -1,0 +1,21 @@
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
+
+const resolve = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      '@inkframe/shared': resolve('./packages/shared/src/index.ts'),
+      '@inkframe/core': resolve('./packages/core/src/index.ts'),
+      '@inkframe/db': resolve('./packages/db/src/index.ts'),
+      '@inkframe/server': resolve('./packages/server/src/index.ts'),
+    },
+  },
+  test: {
+    include: ['packages/*/test/**/*.test.ts'],
+    testTimeout: 120000,
+    hookTimeout: 120000,
+    pool: 'forks',
+  },
+});

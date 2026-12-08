@@ -12,6 +12,10 @@ Thumbs.db
 fixtures/large/
 corpus/
 
+e2e/.artifacts/
+test-results/
+.tmpdata/
+
 # Private source material
 /docs/ORIGIN.md
 /VISION.local.md

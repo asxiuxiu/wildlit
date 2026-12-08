@@ -1,0 +1,11 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/shared" },
+    { "path": "packages/core" },
+    { "path": "packages/db" },
+    { "path": "packages/server" },
+    { "path": "packages/cli" },
+    { "path": "apps/desktop" }
+  ]
+}

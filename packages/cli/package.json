@@ -1,0 +1,16 @@
+{
+  "name": "@inkframe/cli",
+  "version": "0.1.0",
+  "private": true,
+  "bin": {
+    "inkframe": "dist/main.js"
+  },
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@inkframe/core": "workspace:*",
+    "@inkframe/db": "workspace:*"
+  }
+}
