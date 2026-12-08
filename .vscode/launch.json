@@ -1,0 +1,33 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "调试桌面应用",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron",
+      "windows": {
+        "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron.cmd"
+      },
+      "args": ["apps/desktop/dist/main.js"],
+      "outputCapture": "std",
+      "preLaunchTask": "build: 仅构建 Node 端"
+    },
+    {
+      "name": "调试渲染进程",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:5273",
+      "webRoot": "${workspaceFolder}/apps/renderer/src",
+      "preLaunchTask": "dev: 启动渲染进程"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "完整调试环境",
+      "configurations": ["调试桌面应用", "调试渲染进程"],
+      "stopAll": true
+    }
+  ]
+}

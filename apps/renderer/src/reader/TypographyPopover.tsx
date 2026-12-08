@@ -1,13 +1,10 @@
-import type { Paper, Typography } from '@inkframe/shared';
-import { PAPER_LABELS } from '../lib/theme';
+import type { Typography } from '@inkframe/shared';
 
 interface TypographySettingsProps {
   typography: Typography;
   onChange: (next: Typography) => void;
   onClose?: () => void;
 }
-
-const PAPERS: Paper[] = ['dark', 'sepia', 'light'];
 
 export function TypographyPopover({ typography, onChange, onClose }: TypographySettingsProps) {
   return (
@@ -23,12 +20,6 @@ export function TypographyPopover({ typography, onChange, onClose }: TypographyS
       <div className="setting-field">
         <label htmlFor="reader-width"><span>栏宽</span><span className="mono">{typography.widthChars} 字</span></label>
         <input id="reader-width" type="range" min={32} max={46} step={2} value={typography.widthChars} onChange={(event) => onChange({ ...typography, widthChars: Number(event.target.value) })} />
-      </div>
-      <div className="setting-field">
-        <span className="setting-label">纸张色</span>
-        <div className="paper-options">
-          {PAPERS.map((paper) => <button key={paper} type="button" data-active={typography.paper === paper} aria-pressed={typography.paper === paper} onClick={() => onChange({ ...typography, paper })}>{PAPER_LABELS[paper]}</button>)}
-        </div>
       </div>
       {onClose ? <button type="button" className="btn" onClick={onClose}>完成</button> : null}
     </div>

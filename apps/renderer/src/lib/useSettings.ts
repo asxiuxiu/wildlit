@@ -6,7 +6,6 @@ const DEFAULT_TYPOGRAPHY: Typography = {
   fontSize: 18,
   lineHeight: 1.8,
   widthChars: 46,
-  paper: 'sepia',
 };
 
 export function useSettings() {
