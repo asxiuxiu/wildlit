@@ -9,6 +9,8 @@ export interface EdgeRow {
   toNode: string;
   type: string;
   note: string;
+  origin: 'ai' | 'user';
+  review: 'draft' | 'discussing' | 'needs_reread' | 'disputed' | 'confirmed';
   createdAt: string;
 }
 
@@ -20,6 +22,8 @@ interface RawEdgeRow {
   to_node: string;
   type: string;
   note: string;
+  origin: EdgeRow['origin'];
+  review: EdgeRow['review'];
   created_at: string;
 }
 
@@ -32,6 +36,8 @@ function toEdge(row: RawEdgeRow): EdgeRow {
     toNode: row.to_node,
     type: row.type,
     note: row.note,
+    origin: row.origin,
+    review: row.review,
     createdAt: row.created_at,
   };
 }

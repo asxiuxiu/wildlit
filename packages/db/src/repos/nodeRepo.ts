@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { Db } from '../driver';
 
 export type NodeStatus = 'ai_draft' | 'user_confirmed' | 'needs_reread' | 'disputed' | 'stale';
+export type NodeOrigin = 'ai' | 'user';
+export type NodeReview = 'draft' | 'discussing' | 'needs_reread' | 'disputed' | 'confirmed';
 
 export interface NodeRow {
   id: string;
@@ -11,9 +13,14 @@ export interface NodeRow {
   title: string;
   summary: string;
   attrs: string;
+  /** 旧列，仅为兼容保留；三轴见 origin / review / childrenHash */
   status: NodeStatus;
+  origin: NodeOrigin;
+  review: NodeReview;
+  childrenHash: string;
   incomplete: boolean;
   createdAt: string;
+  updatedAt: string;
 }
 
 interface RawNodeRow {
@@ -25,8 +32,12 @@ interface RawNodeRow {
   summary: string;
   attrs: string;
   status: NodeStatus;
+  origin: NodeOrigin;
+  review: NodeReview;
+  children_hash: string;
   incomplete: number;
   created_at: string;
+  updated_at: string | null;
 }
 
 function toNode(row: RawNodeRow): NodeRow {
@@ -39,8 +50,12 @@ function toNode(row: RawNodeRow): NodeRow {
     summary: row.summary,
     attrs: row.attrs,
     status: row.status,
+    origin: row.origin,
+    review: row.review,
+    childrenHash: row.children_hash,
     incomplete: row.incomplete === 1,
     createdAt: row.created_at,
+    updatedAt: row.updated_at ?? row.created_at,
   };
 }
 
@@ -55,14 +70,17 @@ export class NodeRepo {
     summary: string;
     attrs: string;
     status?: NodeStatus;
+    origin?: NodeOrigin;
+    review?: NodeReview;
+    childrenHash?: string;
     incomplete?: boolean;
   }): NodeRow {
     const id = `n_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
     const now = new Date().toISOString();
     this.db
       .prepare(
-        `INSERT INTO node (id, run_id, book_id, type, title, summary, attrs, status, incomplete, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO node (id, run_id, book_id, type, title, summary, attrs, status, origin, review, children_hash, incomplete, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -73,7 +91,11 @@ export class NodeRepo {
         input.summary,
         input.attrs,
         input.status ?? 'ai_draft',
+        input.origin ?? 'ai',
+        input.review ?? 'draft',
+        input.childrenHash ?? '',
         input.incomplete ? 1 : 0,
+        now,
         now,
       );
     return this.get(id)!;

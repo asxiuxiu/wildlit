@@ -15,6 +15,8 @@ import { SearchRepo } from './repos/searchRepo';
 import { SettingsRepo } from './repos/settingsRepo';
 import { SourceRepo } from './repos/sourceRepo';
 import { ToolCallRepo } from './repos/toolCallRepo';
+import { ViewStateRepo } from './repos/viewStateRepo';
+import { RunEventRepo } from './repos/runEventRepo';
 
 export interface Repos {
   db: Db;
@@ -33,6 +35,8 @@ export interface Repos {
   nodes: NodeRepo;
   edges: EdgeRepo;
   evidence: EvidenceRepo;
+  viewStates: ViewStateRepo;
+  runEvents: RunEventRepo;
 }
 
 export function createRepos(db: Db): Repos {
@@ -53,6 +57,8 @@ export function createRepos(db: Db): Repos {
     nodes: new NodeRepo(db),
     edges: new EdgeRepo(db),
     evidence: new EvidenceRepo(db),
+    viewStates: new ViewStateRepo(db),
+    runEvents: new RunEventRepo(db),
   };
 }
 
@@ -88,8 +94,12 @@ export type { ToolCallRow } from './repos/toolCallRepo';
 export { RunRejectedRepo } from './repos/runRejectedRepo';
 export type { RunRejectedRow } from './repos/runRejectedRepo';
 export { NodeRepo } from './repos/nodeRepo';
-export type { NodeRow, NodeStatus } from './repos/nodeRepo';
+export type { NodeRow, NodeStatus, NodeOrigin, NodeReview } from './repos/nodeRepo';
 export { EdgeRepo } from './repos/edgeRepo';
 export type { EdgeRow } from './repos/edgeRepo';
 export { EvidenceRepo } from './repos/evidenceRepo';
 export type { EvidenceRow, EvidenceStatus, LocatedBy } from './repos/evidenceRepo';
+export { ViewStateRepo } from './repos/viewStateRepo';
+export type { ViewStateRow } from './repos/viewStateRepo';
+export { RunEventRepo } from './repos/runEventRepo';
+export type { RunEventRow } from './repos/runEventRepo';

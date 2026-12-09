@@ -75,3 +75,6 @@ export type {
 
 export { RELATION_TYPE_REGISTRY, getRelationType, isValidRelationType } from './lens/relationTypes';
 export type { RelationTypeDef } from './lens/relationTypes';
+
+export { stableHash, contentHash, childrenHash, computeValidity, CHILD_RELATION } from './graph/validity';
+export type { HashableNode, ChildLink, ValidityInput, ValidityEdge } from './graph/validity';

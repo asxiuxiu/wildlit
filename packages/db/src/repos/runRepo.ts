@@ -130,6 +130,13 @@ export class RunRepo {
     return this.get(id);
   }
 
+  listActive(): RunRow[] {
+    const rows = this.db
+      .prepare("SELECT * FROM run WHERE status IN ('queued', 'running', 'awaiting_scope')")
+      .all() as RawRunRow[];
+    return rows.map(toRun);
+  }
+
   listByBook(bookId: string): RunRow[] {
     const rows = this.db
       .prepare('SELECT * FROM run WHERE book_id = ? ORDER BY started_at DESC')
