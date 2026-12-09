@@ -37,3 +37,6 @@ export { splitChapter, mergeChapters, renameChapter } from './chapter/reslice';
 export { normalizeForMatch, trimQuote } from './anchor/normalize';
 export type { NormalizedText } from './anchor/normalize';
 export { locateQuote } from './anchor/locate';
+
+export { listPresets, getPreset } from './model/preset';
+export type { ProviderPreset, ProviderProtocol, ModelInfo } from './model/preset';

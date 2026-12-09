@@ -12,10 +12,11 @@ import { registerChapterRoutes } from './routes/chapters';
 import { registerInspectRoutes } from './routes/inspect';
 import { registerSearchRoutes } from './routes/search';
 import { registerSettingsRoutes } from './routes/settings';
+import { registerSourceRoutes } from './routes/sources';
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
+  'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, X-Inkframe-Token',
   'Access-Control-Max-Age': '86400',
 };
@@ -76,6 +77,7 @@ export function createApp(ctx: AppContext): Server {
   registerBlockRoutes(router, ctx);
   registerSearchRoutes(router, ctx);
   registerSettingsRoutes(router, ctx);
+  registerSourceRoutes(router, ctx);
 
   return createServer(async (req, res) => {
     let url: URL;

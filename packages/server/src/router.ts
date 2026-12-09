@@ -36,6 +36,10 @@ export class Router {
     return this.add('PUT', path, handler);
   }
 
+  patch(path: string, handler: Handler): this {
+    return this.add('PATCH', path, handler);
+  }
+
   delete(path: string, handler: Handler): this {
     return this.add('DELETE', path, handler);
   }

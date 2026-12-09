@@ -44,11 +44,11 @@ export function Rail() {
       <button
         type="button"
         className="rail-item rail-settings"
-        data-active={view.kind === 'future' && view.section === 'settings'}
-        aria-current={view.kind === 'future' && view.section === 'settings' ? 'page' : undefined}
+        data-active={view.kind === 'settings'}
+        aria-current={view.kind === 'settings' ? 'page' : undefined}
         aria-label="数据与设置"
         title="数据与设置"
-        onClick={() => setView({ kind: 'future', section: 'settings' })}
+        onClick={() => setView({ kind: 'settings' })}
       >
         <Icon name="settings" />
         <span>设置</span>

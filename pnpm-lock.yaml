@@ -93,13 +93,23 @@ importers:
         specifier: workspace:*
         version: link:../db
 
-  packages/core: {}
+  packages/core:
+    dependencies:
+      '@inkframe/shared':
+        specifier: workspace:*
+        version: link:../shared
+      zod:
+        specifier: 3.25.76
+        version: 3.25.76
 
   packages/db:
     dependencies:
       '@inkframe/core':
         specifier: workspace:*
         version: link:../core
+      '@inkframe/shared':
+        specifier: workspace:*
+        version: link:../shared
       better-sqlite3:
         specifier: 13.2.0
         version: 13.2.0

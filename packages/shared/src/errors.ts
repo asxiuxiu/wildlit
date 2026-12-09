@@ -10,6 +10,16 @@ export const ERROR_MESSAGES = {
   INVALID_CHAPTERS: '章节操作不合法',
   DB_ERROR: '本地数据读写失败',
   INTERNAL: '服务内部错误',
+  ECONNREFUSED: '连接被拒绝。确认地址正确，且该服务正在运行。',
+  ENOTFOUND: '无法解析该地址。检查域名拼写或网络代理。',
+  TIMEOUT: '连接超时。可能是网络慢或服务无响应。',
+  AUTH_401: '密钥无效或没有权限。请重新填写 API Key。',
+  MODEL_404: '该模型在此来源不可用。先获取模型列表再选。',
+  RATE_429: '请求过于频繁或额度不足。稍后再试。',
+  BAD_RESPONSE: '返回格式不是预期的 OpenAI 兼容格式。该来源可能不支持此协议。',
+  NETWORK: '网络异常。检查代理或防火墙。',
+  SOURCE_NOT_FOUND: '模型来源不存在或已删除',
+  SECRET_UNAVAILABLE: '系统安全存储不可用，无法保存密钥',
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_MESSAGES;

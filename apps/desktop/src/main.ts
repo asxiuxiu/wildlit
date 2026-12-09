@@ -1,11 +1,30 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { join, resolve } from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { app, BrowserWindow, dialog, ipcMain, safeStorage } from 'electron';
 
 interface Handshake {
   port: number;
   token: string;
   pid?: number;
+}
+
+interface SecretRequest {
+  kind: 'secret';
+  id: number;
+  op: 'encrypt' | 'decrypt' | 'delete' | 'has';
+  sourceId: string;
+  plaintext?: string;
+}
+
+interface SecretResponse {
+  kind: 'secret';
+  id: number;
+  ok: boolean;
+  available: boolean;
+  maskedKey?: string | null;
+  plaintext?: string;
+  error?: string;
 }
 
 const repoRoot = resolve(__dirname, '../../..');
@@ -26,6 +45,64 @@ function dataDir(): string {
   return process.env.INKFRAME_DATA_DIR ?? join(app.getPath('userData'), 'data');
 }
 
+function secretsDir(): string {
+  return join(app.getPath('userData'), 'secrets');
+}
+
+function secretPath(sourceId: string): string {
+  const safe = sourceId.replace(/[^a-zA-Z0-9_-]/g, '_');
+  return join(secretsDir(), `${safe}.bin`);
+}
+
+function maskKey(plaintext: string): string {
+  const trimmed = plaintext.trim();
+  if (trimmed.length <= 8) return '••••';
+  const head = trimmed.slice(0, 3);
+  const tail = trimmed.slice(-4);
+  return `${head}…${tail}`;
+}
+
+function handleSecret(request: SecretRequest): SecretResponse {
+  const base: SecretResponse = {
+    kind: 'secret',
+    id: request.id,
+    ok: false,
+    available: safeStorage.isEncryptionAvailable(),
+  };
+  if (!base.available) {
+    return { ...base, error: 'safeStorage unavailable' };
+  }
+  try {
+    const file = secretPath(request.sourceId);
+    if (request.op === 'encrypt') {
+      const plaintext = request.plaintext ?? '';
+      mkdirSync(secretsDir(), { recursive: true });
+      const encrypted = safeStorage.encryptString(JSON.stringify({ apiKey: plaintext }));
+      writeFileSync(file, encrypted);
+      return { ...base, ok: true, maskedKey: maskKey(plaintext) };
+    }
+    if (request.op === 'decrypt') {
+      if (!existsSync(file)) return { ...base, ok: false, error: 'not found' };
+      const buffer = readFileSync(file);
+      const parsed = JSON.parse(safeStorage.decryptString(buffer)) as { apiKey?: string };
+      return { ...base, ok: true, plaintext: parsed.apiKey ?? '' };
+    }
+    if (request.op === 'has') {
+      if (!existsSync(file)) return { ...base, ok: true, maskedKey: null };
+      const buffer = readFileSync(file);
+      const parsed = JSON.parse(safeStorage.decryptString(buffer)) as { apiKey?: string };
+      return { ...base, ok: true, maskedKey: maskKey(parsed.apiKey ?? '') };
+    }
+    if (request.op === 'delete') {
+      if (existsSync(file)) unlinkSync(file);
+      return { ...base, ok: true };
+    }
+    return { ...base, error: 'unknown op' };
+  } catch (error) {
+    return { ...base, error: (error as Error).message };
+  }
+}
+
 function startCore(): Promise<Handshake> {
   return new Promise((resolvePromise, reject) => {
     // 用系统 node 跑 core：better-sqlite3 是给系统 Node ABI 编译的。
@@ -34,9 +111,20 @@ function startCore(): Promise<Handshake> {
     const child = spawn(nodeBinary, [serverEntry], {
       cwd: repoRoot,
       env: { ...process.env, INKFRAME_DATA_DIR: dataDir() },
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
     core = child;
+
+    child.on('message', (message) => {
+      const request = message as SecretRequest;
+      if (request?.kind !== 'secret') return;
+      const response = handleSecret(request);
+      try {
+        child.send(response);
+      } catch {
+        // core 已经退出
+      }
+    });
 
     let buffer = '';
     let settled = false;

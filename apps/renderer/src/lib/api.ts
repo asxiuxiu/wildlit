@@ -4,10 +4,14 @@ import type {
   ChapterDraft,
   ChapterRow,
   InspectResponse,
+  ModelRef,
+  ProviderPreset,
   ReadPosition,
   SearchHit,
   Settings,
   SettingsPatch,
+  SourceSummary,
+  SourceTestResponse,
 } from '@inkframe/shared';
 
 export interface Handshake {
@@ -164,6 +168,27 @@ export const api = {
     request<SearchHit[]>(
       `/v1/books/${encodeURIComponent(bookId)}/search?q=${encodeURIComponent(query)}&limit=${limit}`,
     ),
+
+  listPresets: () => request<ProviderPreset[]>('/v1/providers/presets'),
+
+  listSources: () => request<SourceSummary[]>('/v1/sources'),
+
+  createSource: (input: { name: string; protocol: string; baseUrl: string; apiKey: string; models: SourceSummary['models'] }) =>
+    request<{ id: string }>('/v1/sources', { method: 'POST', body: JSON.stringify(input) }),
+
+  patchSource: (id: string, patch: { name?: string; baseUrl?: string; apiKey?: string; models?: SourceSummary['models'] }) =>
+    request<SourceSummary>(`/v1/sources/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+
+  deleteSource: (id: string) =>
+    request<{ ok: boolean }>(`/v1/sources/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  testSource: (id: string) =>
+    request<SourceTestResponse>(`/v1/sources/${encodeURIComponent(id)}/test`, { method: 'POST' }),
+
+  getDefaultModel: () => request<ModelRef | null>('/v1/settings/default-model'),
+
+  putDefaultModel: (ref: ModelRef | null) =>
+    request<ModelRef | null>('/v1/settings/default-model', { method: 'PUT', body: JSON.stringify(ref) }),
 };
 
 export async function pickFile(): Promise<string | null> {

@@ -18,7 +18,9 @@ export function TopBar() {
           ? `${book?.title ?? '参考书'} / 阅读`
           : view.kind === 'reslice'
             ? `${book?.title ?? '参考书'} / 章节切分`
-            : { practice: '练习', method: '方法', records: '记录', settings: '数据与设置' }[view.section];
+            : view.kind === 'settings'
+              ? '设置'
+              : { practice: '练习', method: '方法', records: '记录', settings: '数据与设置' }[view.section];
 
   return (
     <header className="topbar">

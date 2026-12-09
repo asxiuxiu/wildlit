@@ -6,6 +6,7 @@ import { api, getHandshake } from './lib/api';
 import { applyTheme, applyTypography } from './lib/theme';
 import { useSettings } from './lib/useSettings';
 import { Reader } from './reader/Reader';
+import { SettingsPage } from './settings/SettingsPage';
 import { useUi } from './store';
 import { FuturePage } from './workbench/FuturePage';
 import { Inspector } from './workbench/Inspector';
@@ -48,6 +49,7 @@ export function App() {
       {view.kind === 'import' ? <ImportWizard onDone={(bookId) => { setCurrentChapter(1); setView({ kind: 'reader', bookId }); }} onCancel={() => setView({ kind: 'library' })} /> : null}
       {view.kind === 'reader' ? <Reader bookId={view.bookId} initialOrdinal={view.chapterOrdinal} /> : null}
       {view.kind === 'reslice' ? <ReslicePage bookId={view.bookId} /> : null}
+      {view.kind === 'settings' ? <SettingsPage /> : null}
       {view.kind === 'future' ? <FuturePage section={view.section} /> : null}
     </Shell>
   );

@@ -7,6 +7,7 @@ import { ContentRepo } from './repos/contentRepo';
 import { PositionRepo } from './repos/positionRepo';
 import { SearchRepo } from './repos/searchRepo';
 import { SettingsRepo } from './repos/settingsRepo';
+import { SourceRepo } from './repos/sourceRepo';
 
 export interface Repos {
   db: Db;
@@ -17,6 +18,7 @@ export interface Repos {
   positions: PositionRepo;
   settings: SettingsRepo;
   search: SearchRepo;
+  sources: SourceRepo;
 }
 
 export function createRepos(db: Db): Repos {
@@ -29,6 +31,7 @@ export function createRepos(db: Db): Repos {
     positions: new PositionRepo(db),
     settings: new SettingsRepo(db),
     search: new SearchRepo(db),
+    sources: new SourceRepo(db),
   };
 }
 
@@ -53,3 +56,5 @@ export type { ReadPosition } from './repos/positionRepo';
 export { SettingsRepo } from './repos/settingsRepo';
 export { SearchRepo } from './repos/searchRepo';
 export type { SearchHit } from './repos/searchRepo';
+export { SourceRepo } from './repos/sourceRepo';
+export type { SourceRow } from './repos/sourceRepo';
