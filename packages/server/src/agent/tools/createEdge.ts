@@ -1,9 +1,10 @@
 import type { CreateEdgeInput, CreateEdgeOutput } from '@inkframe/shared';
-import { isValidRelationType } from '@inkframe/core';
+import { getRelationType, isValidRelationType } from '@inkframe/core';
 import type { ToolContext } from './context';
 
 export function createEdge(ctx: ToolContext, input: CreateEdgeInput): CreateEdgeOutput {
-  if (!isValidRelationType(input.type)) {
+  // 结构关系（包含）只由用户添加，不在拆书镜头的白名单里
+  if (!isValidRelationType(input.type) || getRelationType(input.type)?.structural) {
     return {
       ok: false,
       reason: 'invalid_relation_type',

@@ -9,6 +9,17 @@ export interface PromptContext {
   chapterTo: number;
   totalChars: number;
   depth?: RunDepth;
+  /** 重新检查：用户对某个已有节点起疑，下层已变化（S4 §5.2） */
+  target?: RecheckTarget;
+}
+
+export interface RecheckTarget {
+  type: string;
+  typeLabel: string;
+  title: string;
+  summary: string;
+  /** 用户对这个节点写下的主结论；没有为 null */
+  userConclusion: string | null;
 }
 
 export function buildSystemPrompt(): string {
@@ -90,6 +101,19 @@ export function buildTaskPrompt(depth: RunDepth = 'quick'): string {
 - 每次回复最多 4 个 create_node、6 个 create_edge。`;
 }
 
+/**
+ * 重新检查只回答一个角度：新建一个节点重新回答，不改旧节点（旧节点与用户结论原样保留，由用户比较后自己决定）。
+ */
+export function buildRecheckPrompt(target: RecheckTarget): string {
+  return `本次是重新检查，不是完整分析：
+- 读者对已有的一个「${target.typeLabel}」（${target.type}）节点起了疑问，它依赖的下层内容已经变化。旧节点：
+  标题：${target.title}
+  摘要：${target.summary || '（空）'}${target.userConclusion ? `\n  读者自己的结论：${target.userConclusion}` : ''}
+- 先读完范围内全部原文，再只为这个角度建 1 个新节点，独立回答该角度的问题。旧节点只是参考：原文支持就可以得出相同判断，不支持就写出不同的判断；不要为了不同而不同，也不要照抄旧标题。
+- 读者的结论代表读者的读法，可以用原文检验，但不要复述它当作你的判断。
+- 其他角度不要建节点，不需要连关系。建好后 conclude，用一句话说明新判断与旧节点相同还是不同、差在哪里。`;
+}
+
 export function buildFullPrompt(ctx: PromptContext): {
   system: string;
   messages: Array<{ role: 'user'; content: string }>;
@@ -99,7 +123,7 @@ export function buildFullPrompt(ctx: PromptContext): {
     messages: [
       { role: 'user', content: buildLensPrompt(ctx.lens) },
       { role: 'user', content: buildScopePrompt(ctx) },
-      { role: 'user', content: buildTaskPrompt(ctx.depth) },
+      { role: 'user', content: ctx.target ? buildRecheckPrompt(ctx.target) : buildTaskPrompt(ctx.depth) },
     ],
   };
 }

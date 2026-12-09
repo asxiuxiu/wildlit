@@ -2,14 +2,14 @@ import type { Repos } from '@inkframe/db';
 import type { ModelRef, RunBudget, RunDepth, RunScope, RunEvent } from '@inkframe/shared';
 import { RUN_BUDGETS } from '@inkframe/shared';
 import type { LensSpec } from '@inkframe/core';
-import { blockTextOf, LensSpecSchema } from '@inkframe/core';
+import { blockTextOf, getNodeType, LensSpecSchema } from '@inkframe/core';
 import { completeChat, type ChatMessage, type ChatResponse } from '../../providers/chat';
 import { decryptApiKey } from '../../secrets';
 import { ProviderError } from '../../providers/errors';
 import { addChars, addStep, addTokens, checkBudget, createBudget, getUsage, type BudgetState } from './budget';
 import { createScope, expandScope, type ScopeState } from './scope';
 import { RunJournal } from './journal';
-import { ANGLE_LIMIT, buildFullPrompt } from './prompt';
+import { ANGLE_LIMIT, buildFullPrompt, type RecheckTarget } from './prompt';
 import type { ToolContext } from '../tools/context';
 import { ToolError } from '../tools/context';
 import { toolRegistry } from '../tools/registry';
@@ -27,6 +27,8 @@ export interface HarnessOptions {
   budget: RunBudget;
   /** 不传时取运行记录上的深度 */
   depth?: RunDepth;
+  /** 重新检查的目标；不传时按运行记录上的 target_node_id 读取 */
+  target?: RecheckTarget;
   provider?: {
     baseUrl: string;
     apiKey: string;
@@ -222,11 +224,24 @@ function createdFor(repos: Repos, bookId: string, tool: string, result: unknown)
   return {};
 }
 
+function recheckTargetOf(repos: Repos, runId: string): RecheckTarget | undefined {
+  const targetId = repos.runs.get(runId)?.targetNodeId;
+  const node = targetId ? repos.nodes.get(targetId) : undefined;
+  if (!node) return undefined;
+  const primary = repos.conclusions.listActive('node', node.id).find((item) => item.primary);
+  return { type: node.type, typeLabel: getNodeType(node.type)?.label ?? node.type, title: node.title, summary: node.summary, userConclusion: primary?.bodyMd ?? null };
+}
+
 export async function runHarness(options: HarnessOptions): Promise<void> {
-  const { repos, runId, bookId, bookTitle, lens, scope, model, budget, onEvent, onScopeExpandRequest } = options;
+  const { repos, runId, bookId, bookTitle, scope, model, budget, onEvent, onScopeExpandRequest } = options;
   const existing = activeRuns.get(runId);
   if (existing) return;
   const depth: RunDepth = options.depth ?? repos.runs.get(runId)?.depth ?? 'quick';
+  const target = options.target ?? recheckTargetOf(repos, runId);
+  // 重新检查只要求目标角度的一个节点
+  const lens: LensSpec = target
+    ? { ...options.lens, nodeTypes: [target.type], outputContract: { minNodes: 1, requireEachNodeType: true } }
+    : options.lens;
   const budgetState = createBudget(budget);
   const scopeState = createScope(repos, scope);
   const journal = new RunJournal(repos, runId);
@@ -255,7 +270,7 @@ export async function runHarness(options: HarnessOptions): Promise<void> {
 
   try {
     const totalChars = chapterChars(repos, bookId, Array.from(scopeState.allowedChapters));
-    const prompt = buildFullPrompt({ lens, bookTitle, chapterFrom: scope.chapterFrom, chapterTo: scope.chapterTo, totalChars, depth });
+    const prompt = buildFullPrompt({ lens, bookTitle, chapterFrom: scope.chapterFrom, chapterTo: scope.chapterTo, totalChars, depth, ...(target ? { target } : {}) });
     const messages: ChatMessage[] = [...prompt.messages];
     const provider = options.provider ?? await (async () => {
       const source = repos.sources.get(model.sourceId);
@@ -414,7 +429,7 @@ export function getRunSnapshot(repos: Repos, runId: string): { scopeRequest: { r
   };
 }
 
-export async function startRun(repos: Repos, input: { bookId: string; lensKey: string; lensVersion: number; scope: RunScope; model: ModelRef; depth?: RunDepth; budget?: RunBudget }): Promise<{ runId: string; status: 'queued' }> {
+export async function startRun(repos: Repos, input: { bookId: string; lensKey: string; lensVersion: number; scope: RunScope; model: ModelRef; depth?: RunDepth; budget?: RunBudget; targetNodeId?: string }): Promise<{ runId: string; status: 'queued' }> {
   const book = repos.books.get(input.bookId);
   if (!book) throw new Error('BOOK_NOT_FOUND');
   const lens = repos.lens.getByKey(input.lensKey, input.lensVersion);
@@ -423,7 +438,7 @@ export async function startRun(repos: Repos, input: { bookId: string; lensKey: s
   if (input.scope.bookId !== input.bookId || input.scope.chapterFrom > input.scope.chapterTo) throw new Error('INVALID_SCOPE');
   const chapters = repos.chapters.list(input.bookId);
   if (!chapters.some((chapter) => chapter.ordinal === input.scope.chapterFrom) || !chapters.some((chapter) => chapter.ordinal === input.scope.chapterTo)) throw new Error('INVALID_SCOPE');
-  const run = repos.runs.insert({ bookId: input.bookId, lensId: lens.id, lensVersion: lens.version, scope: JSON.stringify(input.scope), modelRef: JSON.stringify(input.model), depth: input.depth ?? 'quick' });
+  const run = repos.runs.insert({ bookId: input.bookId, lensId: lens.id, lensVersion: lens.version, scope: JSON.stringify(input.scope), modelRef: JSON.stringify(input.model), depth: input.depth ?? 'quick', ...(input.targetNodeId ? { targetNodeId: input.targetNodeId } : {}) });
   setImmediate(() => void runHarness({
     repos, runId: run.id, bookId: book.id, bookTitle: book.title,
     lens: LensSpecSchema.parse(JSON.parse(lens.spec)), scope: input.scope, model: input.model,
