@@ -109,6 +109,7 @@ React Flow、elkjs、zod、TanStack Query、Zustand、Tailwind、react-resizable
 
 - **先写测试再写实现**：锚点、区间覆盖、失效计算、证据定位四处必须有单测；其余至少有一个集成用例。
 - **合成夹具优先**：不要依赖 `corpus/`，CI 里没有它。真实书用例加 `@real-book` 标记。
+- **有 dev key 就用真实模型跑测**：本机配置了 `presets.json` 与 `dev-keys.json`（见 `DEV.md`）时，凡改动提示词、工具、harness 或分析界面，必须跑 `pnpm test:real`（至少两次），把指标与发现写进阶段 md。脚本化的假模型只用于 CI 可重复的工程路径测试，不能作为分析效果的依据。没有 dev key 或真实书时 `test:real` 自动跳过。密钥不得出现在日志、断言消息与报告里。提示词与质量标准见 `docs/design/ANALYSIS_PROMPTING.md`。
 - **卡住就停下来写问题**：如果规格有歧义，先在本阶段 md 里记「待裁决」，不要自行发明语义。
 - **性能先量后调**：S0 起就有基准脚本，超标时看数字，不靠感觉。
 - **UI 先做五态再做正常态之外的细节**：加载/空/错误/取消/过期五态是验收项，不是收尾工作。

@@ -45,6 +45,31 @@ pnpm build
 pnpm start
 ```
 
+## 真实模型跑测
+
+改动提示词、Agent 工具、harness 或分析界面后，本机有 dev key 时直接用真实模型验证（规范见 `docs/development/stages/README.md` §四）。
+
+### 1. 本机配置（不进仓库）
+
+放在数据目录 `%APPDATA%\inkframe\`（macOS / Linux 为 `~/.local/share/inkframe/`）：
+
+- `presets.json`：供应商预设，格式同 `docs/development/fixtures/presets.example.json`；
+- `dev-keys.json`：`{ "<预设 key>": "<API key>" }`，例如 `{ "samplegw": "..." }`。
+
+另需把真实书放在 `corpus/《极道天魔》作者：滚开.txt`（已被 `.gitignore` 忽略）。
+
+### 2. 运行
+
+```bash
+pnpm build          # 界面跑测用打包后的桌面应用
+pnpm test:real      # 先跑 harness 级跑测，再跑界面边跑边看
+```
+
+- `packages/server/test/*.real.test.ts`：直接驱动 harness，输出完成状态、角度覆盖、模型轮次、失败调用、token，以及全部节点与关系的文字，供人工判断分析质量；
+- `e2e/*.real.spec.ts`：在桌面应用里导入真实书、发起运行，检查节点逐步出现、视图一致、证据跳转与返回，截图在 `e2e/.artifacts/shots/real-*.png`。
+
+可选环境变量：`INKFRAME_REAL_PRESET`（默认 `samplegw`）、`INKFRAME_REAL_MODEL`（默认该预设的第一个模型）、`INKFRAME_REAL_FROM` / `INKFRAME_REAL_TO`（默认第 1–3 章）。没有 dev key 或真实书时全部跳过；日常 `pnpm test` 与 `pnpm test:e2e` 不调用真实模型。
+
 ## VSCode 调试
 
 按 `F5` 或选择调试配置：
@@ -67,6 +92,7 @@ pnpm start
 | `pnpm test:watch` | 监听模式运行测试 | `test: 监听模式` |
 | `pnpm test:e2e` | 运行 E2E 测试 | `test: E2E 测试` |
 | `pnpm test:e2e:ui` | UI 模式运行 E2E 测试 | `test: E2E UI 模式` |
+| `pnpm test:real` | 真实模型跑测（本机有 dev key 时） | - |
 | `pnpm typecheck` | TypeScript 类型检查 | `typecheck: 类型检查` |
 | `pnpm lint` | ESLint 检查 | `lint: 代码检查` |
 
