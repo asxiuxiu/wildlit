@@ -23,10 +23,11 @@ export function createEdge(ctx: ToolContext, input: CreateEdgeInput): CreateEdge
   const toNode = ctx.repos.nodes.get(input.to);
 
   if (!fromNode || !toNode) {
+    const known = ctx.repos.nodes.listByRun(ctx.runId).map((node) => `${node.id}（${node.title.slice(0, 12)}）`).join('、');
     return {
       ok: false,
       reason: 'unknown_node',
-      hint: 'from 或 to 节点不存在',
+      hint: `${!fromNode ? `from=${input.from}` : `to=${input.to}`} 不是本次运行的节点 id。可用的 id：${known || '尚无节点'}`,
     };
   }
 
@@ -36,6 +37,16 @@ export function createEdge(ctx: ToolContext, input: CreateEdgeInput): CreateEdge
       ok: true,
       edgeId: existing.id,
       duplicate: true,
+    };
+  }
+
+  // 每对节点只保留一条关系：同一对再连一条（换类型或反方向）只会让图自相矛盾
+  const between = ctx.repos.edges.findBetween(input.from, input.to);
+  if (between) {
+    return {
+      ok: false,
+      reason: 'pair_exists',
+      hint: `这两个节点之间已有关系 ${between.type}（${between.fromNode} → ${between.toNode}）。每对节点只保留最能说明问题的一条，不要再连。`,
     };
   }
 

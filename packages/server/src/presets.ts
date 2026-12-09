@@ -49,3 +49,31 @@ export function readAllPresets(dataDir: string): ProviderPreset[] {
   const builtin = BUILTIN_PRESETS.filter((p) => !personalKeys.has(p.key));
   return [...personal, ...builtin];
 }
+
+export interface DevModel {
+  presetKey: string;
+  label: string;
+  protocol: ProviderPreset['protocol'];
+  baseUrl: string;
+  modelId: string;
+  /** 只传给模型请求，不得写进日志、断言消息或测试报告 */
+  apiKey: string;
+}
+
+/**
+ * 本机开发配置里可用的真实模型：presets.json 里的预设 + dev-keys.json 里同名的密钥。
+ * 默认取 samplegw 预设的第一个模型，可用 INKFRAME_REAL_PRESET / INKFRAME_REAL_MODEL 指定。没有配置时返回 null。
+ */
+export function findDevModel(dataDir: string, env: NodeJS.ProcessEnv = process.env): DevModel | null {
+  const keys = readDevKeys(dataDir);
+  const presets = readAllPresets(dataDir);
+  const wanted = env.INKFRAME_REAL_PRESET ?? 'samplegw';
+  const ordered = [...presets.filter((preset) => preset.key === wanted), ...presets.filter((preset) => preset.key !== wanted)];
+  for (const preset of ordered) {
+    const apiKey = keys[preset.key] ?? keys[preset.label.toLowerCase()];
+    const modelId = env.INKFRAME_REAL_MODEL ?? preset.models[0]?.id;
+    if (!apiKey || !modelId) continue;
+    return { presetKey: preset.key, label: preset.label, protocol: preset.protocol, baseUrl: preset.baseUrl, modelId, apiKey };
+  }
+  return null;
+}

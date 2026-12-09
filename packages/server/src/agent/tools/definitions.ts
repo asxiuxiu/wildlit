@@ -138,10 +138,13 @@ export function parseToolInput(name: string, rawArguments: string | undefined, i
     try {
       value = JSON.parse(rawArguments || '{}');
     } catch {
-      return { ok: false, error: { code: 'INVALID_JSON', message: '工具参数不是有效的 JSON，可能是输出过长被截断。请缩短 summary 与 attrs 的文字，证据每条一句，再重试' } };
+      return { ok: false, error: { code: 'INVALID_JSON', message: '工具参数不是有效的 JSON，可能是输出过长被截断。只重发这一个调用，并缩短 summary 与 attrs 的文字，证据每条一句' } };
     }
   }
   const parsed = schema.safeParse(value);
+  if (!parsed.success && value && typeof value === 'object' && Object.keys(value).length === 0) {
+    return { ok: false, error: { code: 'INVALID_TOOL_INPUT', message: '参数为空，可能是一次回复里的调用太多被截断。只重发这一个调用，并减少每次回复的调用数' } };
+  }
   if (!parsed.success) {
     return {
       ok: false,

@@ -76,6 +76,14 @@ export class EdgeRepo {
     return row ? toEdge(row) : undefined;
   }
 
+  /** 两个节点之间（任一方向、任一类型）已有的关系 */
+  findBetween(a: string, b: string): EdgeRow | undefined {
+    const row = this.db
+      .prepare('SELECT * FROM edge WHERE (from_node = ? AND to_node = ?) OR (from_node = ? AND to_node = ?) LIMIT 1')
+      .get(a, b, b, a) as RawEdgeRow | undefined;
+    return row ? toEdge(row) : undefined;
+  }
+
   listByRun(runId: string): EdgeRow[] {
     const rows = this.db
       .prepare('SELECT * FROM edge WHERE run_id = ? ORDER BY created_at')

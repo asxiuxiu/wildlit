@@ -173,16 +173,22 @@ export function failInterruptedRuns(repos: Repos, idleMs = 10 * 60_000): number 
  * 建节点成功后附上本次运行的进度事实（各类型已建数量、尚缺类型），只提供信息，不拦截建节点。
  * 真实模型走查里出现过同一类型连建十几个的循环：模型看不到自己已经建了什么。
  */
-function withProgress(result: unknown, nodes: Array<{ type: string }>, lens: LensSpec): unknown {
+function withProgress(result: unknown, nodes: Array<{ id: string; type: string; title: string; attrs: string }>, lens: LensSpec): unknown {
   const counts: Record<string, number> = {};
   for (const node of nodes) counts[node.type] = (counts[node.type] ?? 0) + 1;
   const missing = lens.nodeTypes.filter((type) => !counts[type]);
-  const latest = nodes.at(-1)?.type;
-  const repeated = latest && (counts[latest] ?? 0) >= 2
-    ? `本次运行已有 ${counts[latest]} 个 ${latest} 节点。只有在它们说明的是不同机制时才继续建同类节点。`
+  const latest = nodes.at(-1);
+  // 带 chapter 字段的类型（章末钩子）按章计数：不同章各一个是预期，同章重复才提醒
+  const chapterOf = (attrs: string): unknown => { try { return (JSON.parse(attrs) as { chapter?: unknown }).chapter; } catch { return undefined; } };
+  const latestChapter = latest ? chapterOf(latest.attrs) : undefined;
+  const same = latest ? nodes.filter((node) => node.type === latest.type && (latestChapter === undefined || chapterOf(node.attrs) === latestChapter)).length : 0;
+  const repeated = latest && same >= 2
+    ? `本次运行已有 ${same} 个 ${latest.type} 节点${latestChapter !== undefined ? `（第 ${String(latestChapter)} 章）` : ''}。只有在它们说明的是不同机制时才继续建同类节点。`
     : '';
   const next = missing.length > 0 ? `尚缺类型：${missing.join('、')}。` : '镜头要求的类型已齐，可以连接关系后 conclude。';
-  return { ...(result as object), progress: { created: counts, missing }, note: `${repeated}${next}` };
+  // 列出已建节点（含 id），避免批量调用部分失败后重发成功的，也让 create_edge 用真实 id
+  const built = nodes.map((node) => `${node.id} ${node.type}「${node.title.slice(0, 16)}」`).join('、');
+  return { ...(result as object), progress: { created: counts, missing }, note: `${repeated}已建：${built}。${next}` };
 }
 
 type AnchorSummaryShape = { chapterOrdinal: number; chapterTitle: string; blockId: number; charStart: number; charEnd: number; quote: string };
