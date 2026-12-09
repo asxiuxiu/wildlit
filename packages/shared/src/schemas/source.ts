@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
-export const ProviderProtocolSchema = z.enum(['openai-chat']);
+export const ProviderProtocolSchema = z.enum(['openai-chat', 'anthropic-chat']);
 export type ProviderProtocol = z.infer<typeof ProviderProtocolSchema>;
+
 
 export const ModelInfoSchema = z.object({
   id: z.string().min(1),

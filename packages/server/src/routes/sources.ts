@@ -1,21 +1,29 @@
 import { randomUUID } from 'node:crypto';
-import { listPresets } from '@inkframe/core';
 import {
   ERROR_MESSAGES,
   ModelRefSchema,
   SourceCreateSchema,
   SourcePatchSchema,
   type ModelInfo,
+  type ProviderProtocol,
   type SourceSummary,
   type SourceTestResponse,
 } from '@inkframe/shared';
 import type { AppContext } from '../context';
 import { badRequest, HttpError, notFound } from '../http';
 import type { Router } from '../router';
-import { listModels } from '../providers/openaiChat';
+import { readPersonalPresets } from '../presets';
+import { listModels as listOpenAiModels } from '../providers/openaiChat';
+import { listModels as listAnthropicModels } from '../providers/anthropicChat';
 import { ProviderError } from '../providers/errors';
 import { decryptApiKey, deleteApiKey, encryptApiKey, hasApiKey } from '../secrets';
 import type { SourceRow } from '@inkframe/db';
+
+function listModelsFor(protocol: ProviderProtocol, baseUrl: string, apiKey: string): Promise<ModelInfo[]> {
+  return protocol === 'anthropic-chat'
+    ? listAnthropicModels({ baseUrl, apiKey })
+    : listOpenAiModels({ baseUrl, apiKey });
+}
 
 async function toSummary(row: SourceRow): Promise<SourceSummary> {
   let hasKey = false;
@@ -41,7 +49,7 @@ async function toSummary(row: SourceRow): Promise<SourceSummary> {
 }
 
 export function registerSourceRoutes(router: Router, ctx: AppContext): void {
-  router.get('/v1/providers/presets', () => listPresets());
+  router.get('/v1/providers/presets', () => readPersonalPresets(ctx.dataDir));
 
   router.get('/v1/sources', async () => {
     const rows = ctx.repos.sources.list();
@@ -137,7 +145,7 @@ export function registerSourceRoutes(router: Router, ctx: AppContext): void {
     let result: SourceTestResponse;
     let models: ModelInfo[] | null = null;
     try {
-      models = await listModels({ baseUrl: row.baseUrl, apiKey });
+      models = await listModelsFor(row.protocol, row.baseUrl, apiKey);
       result = { ok: true, models };
     } catch (error) {
       if (error instanceof ProviderError) {

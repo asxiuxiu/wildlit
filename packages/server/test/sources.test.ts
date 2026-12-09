@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
@@ -65,17 +65,45 @@ async function call<T>(
 }
 
 describe('S1 · 模型来源', () => {
-  it('GET /v1/providers/presets 返回协议已实现的预设', async () => {
+  it('GET /v1/providers/presets 读取数据目录里的个人预设，只返回协议已实现的部分', async () => {
     const harness = await startHarness();
+    writeFileSync(
+      join(harness.dir, 'presets.json'),
+      JSON.stringify({
+        presets: [
+          {
+            key: 'samplegw',
+            label: 'SampleGW 网关',
+            protocol: 'anthropic-chat',
+            baseUrl: 'https://gateway.example.com',
+            models: [{ id: 'claude-opus-5-5', displayName: 'Claude Opus 5.5', contextWindow: 1048576 }],
+          },
+          {
+            key: 'future',
+            label: '还没实现的协议',
+            protocol: 'gemini-chat',
+            baseUrl: 'https://example.com',
+            models: [],
+          },
+        ],
+      }),
+    );
     const response = await call<ProviderPreset[]>(harness, 'GET', '/v1/providers/presets');
     expect(response.status).toBe(200);
-    expect(response.data.length).toBeGreaterThan(0);
-    for (const preset of response.data) {
-      expect(preset.protocol).toBe('openai-chat');
-      expect(preset.baseUrl).toMatch(/^https:\/\//);
-    }
-    const kimi = response.data.find((p) => p.key === 'kimi-coding');
-    expect(kimi?.label).toBe('Kimi for Coding');
+    expect(response.data.map((preset) => preset.key)).toEqual(['samplegw']);
+    expect(response.data[0]!.protocol).toBe('anthropic-chat');
+    expect(response.raw).not.toContain('apiKey');
+  });
+
+  it('GET /v1/providers/presets 在没有个人预设或文件损坏时返回空列表', async () => {
+    const harness = await startHarness();
+    const empty = await call<ProviderPreset[]>(harness, 'GET', '/v1/providers/presets');
+    expect(empty.data).toEqual([]);
+
+    writeFileSync(join(harness.dir, 'presets.json'), '{ not json');
+    const broken = await call<ProviderPreset[]>(harness, 'GET', '/v1/providers/presets');
+    expect(broken.status).toBe(200);
+    expect(broken.data).toEqual([]);
   });
 
   it('创建来源后列表里能看到掩码，响应 JSON 不含明文 apiKey', async () => {
@@ -253,6 +281,134 @@ describe('S1 · 模型来源', () => {
         expect(result.data.code).toBe('ECONNREFUSED');
         expect(result.data.retryable).toBe(true);
       }
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('测试连接：anthropic-chat 来源用 x-api-key 与 anthropic-version 调 /v1/models 并翻页（网关声称支持 anthropic 的模型也会一并返回）', async () => {
+    const harness = await startHarness();
+    const created = await call<{ id: string }>(harness, 'POST', '/v1/sources', {
+      name: 'SampleGW 网关',
+      protocol: 'anthropic-chat',
+      baseUrl: 'https://gw.local',
+      apiKey: 'sk-samplegw-test',
+      models: [],
+    });
+    const id = created.data.id;
+
+    const requests: Array<{ url: string; headers: Record<string, string> }> = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.startsWith(harness.base)) return originalFetch(input, init);
+      requests.push({ url, headers: (init?.headers ?? {}) as Record<string, string> });
+      const page = url.includes('after_id=page-1')
+        ? {
+            data: [
+              { id: 'kimi-k3.1-pro', type: 'model', supported_endpoint_types: ['openai', 'anthropic'] },
+              { id: 'gpt-6.2-sol', type: 'model', supported_endpoint_types: ['openai'] },
+            ],
+            has_more: false,
+            last_id: 'gpt-6.2-sol',
+          }
+        : {
+            data: [
+              { id: 'claude-opus-5-5', type: 'model', supported_endpoint_types: ['anthropic', 'openai'] },
+              { id: 'qwen3-vl-plus', type: 'model', supported_endpoint_types: ['openai'] },
+            ],
+            has_more: true,
+            last_id: 'page-1',
+          };
+      return new Response(JSON.stringify(page), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as typeof fetch;
+
+    try {
+      const result = await call<SourceTestResponse>(harness, 'POST', `/v1/sources/${id}/test`);
+      expect(result.data.ok).toBe(true);
+      if (result.data.ok) {
+        expect(result.data.models.map((m) => m.id)).toEqual([
+          'claude-opus-5-5',
+          'qwen3-vl-plus',
+          'kimi-k3.1-pro',
+          'gpt-6.2-sol',
+        ]);
+        expect(result.data.models.find((m) => m.id === 'claude-opus-5-5')?.contextWindow).toBe(100000);
+      }
+
+      expect(requests).toHaveLength(2);
+      expect(requests[0]!.url).toBe('https://gw.local/v1/models?limit=1000');
+      expect(requests[1]!.url).toBe('https://gw.local/v1/models?limit=1000&after_id=page-1');
+      expect(requests[0]!.headers['x-api-key']).toBe('sk-samplegw-test');
+      expect(requests[0]!.headers['anthropic-version']).toBe('2023-06-01');
+      expect(requests[0]!.headers.Authorization).toBeUndefined();
+
+      const list = await call<SourceSummary[]>(harness, 'GET', '/v1/sources');
+      expect(list.raw).not.toContain('sk-samplegw-test');
+      expect(list.data[0]!.protocol).toBe('anthropic-chat');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('测试连接：anthropic 协议下 404 映射为 MODEL_404', async () => {
+    const harness = await startHarness();
+    const created = await call<{ id: string }>(harness, 'POST', '/v1/sources', {
+      name: 'SampleGW 网关',
+      protocol: 'anthropic-chat',
+      baseUrl: 'https://gw.local',
+      apiKey: 'sk-samplegw-test',
+      models: [],
+    });
+    const id = created.data.id;
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.startsWith(harness.base)) return originalFetch(input, init);
+      return new Response(JSON.stringify({ error: { type: 'not_found_error', message: 'no' } }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as typeof fetch;
+
+    try {
+      const result = await call<SourceTestResponse>(harness, 'POST', `/v1/sources/${id}/test`);
+      expect(result.data.ok).toBe(false);
+      if (!result.data.ok) {
+        expect(result.data.code).toBe('MODEL_404');
+        expect(result.data.retryable).toBe(false);
+      }
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('测试连接：anthropic 协议下返回非 JSON 映射为 BAD_RESPONSE', async () => {
+    const harness = await startHarness();
+    const created = await call<{ id: string }>(harness, 'POST', '/v1/sources', {
+      name: 'OpenAI 端点误配成 anthropic',
+      protocol: 'anthropic-chat',
+      baseUrl: 'https://gw.local',
+      apiKey: 'sk-x',
+      models: [],
+    });
+    const id = created.data.id;
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.startsWith(harness.base)) return originalFetch(input, init);
+      return new Response('<html>not found</html>', { status: 200 });
+    }) as typeof fetch;
+
+    try {
+      const result = await call<SourceTestResponse>(harness, 'POST', `/v1/sources/${id}/test`);
+      expect(result.data.ok).toBe(false);
+      if (!result.data.ok) expect(result.data.code).toBe('BAD_RESPONSE');
     } finally {
       globalThis.fetch = originalFetch;
     }

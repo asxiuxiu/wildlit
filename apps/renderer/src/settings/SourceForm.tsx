@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ModelInfo, ProviderPreset, ProviderProtocol, SourceSummary } from '@inkframe/shared';
 import { api } from '../lib/api';
@@ -9,6 +9,14 @@ interface Props {
   onClose: () => void | Promise<void>;
 }
 
+interface TestInput {
+  id: string;
+  /** true 表示「保存并测试」，不替换模型表；false 表示「获取模型列表」 */
+  keepTable: boolean;
+  /** 「保存并测试」时用户当前编辑的模型清单 */
+  models: ModelInfo[];
+}
+
 interface FormState {
   name: string;
   protocol: ProviderProtocol;
@@ -17,8 +25,14 @@ interface FormState {
   models: ModelInfo[];
 }
 
+const PROTOCOL_LABELS: Record<ProviderProtocol, string> = {
+  'openai-chat': 'openai-chat',
+  'anthropic-chat': 'anthropic-chat',
+};
+
 function initFrom(source: SourceSummary | null, preset: ProviderPreset | null): FormState {
-  if (source) {
+  // 新建来源时若有预设，预设优先：保存后若连续点「保存并测试」，不应把列表刷回预设自带的模型。
+  if (source?.id) {
     return {
       name: source.name,
       protocol: source.protocol,
@@ -52,10 +66,14 @@ export function SourceForm({ source, preset, onClose }: Props) {
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<string | null>(source?.id ?? null);
+  const [saving, setSaving] = useState(false);
+  const savedIdRef = useRef<string | null>(source?.id ?? null);
+  const modelListEdited = useRef(false);
 
   useEffect(() => {
     setState(initFrom(source, preset));
     setSavedId(source?.id ?? null);
+    savedIdRef.current = source?.id ?? null;
     setTestResult(null);
     setErrorMessage(null);
   }, [source, preset]);
@@ -84,6 +102,10 @@ export function SourceForm({ source, preset, onClose }: Props) {
     }));
   };
 
+  const markModelsEdited = (): void => {
+    modelListEdited.current = true;
+  };
+
   const addModel = (): void => {
     setState((current) => ({
       ...current,
@@ -91,46 +113,32 @@ export function SourceForm({ source, preset, onClose }: Props) {
     }));
   };
 
-  const saveMutation = useMutation({
-    mutationFn: async () => {
-      const payload = {
-        name: state.name.trim(),
-        baseUrl: state.baseUrl.trim(),
-        models: state.models.filter((m) => m.id.trim() !== ''),
-      };
-      if (savedId) {
-        const patch: { name: string; baseUrl: string; models: ModelInfo[]; apiKey?: string } = { ...payload };
-        if (state.apiKey.trim() !== '') patch.apiKey = state.apiKey.trim();
-        const updated = await api.patchSource(savedId, patch);
-        return updated.id;
-      }
-      const created = await api.createSource({
-        name: payload.name,
-        protocol: state.protocol,
-        baseUrl: payload.baseUrl,
-        apiKey: state.apiKey.trim(),
-        models: payload.models,
-      });
-      return created.id;
-    },
-    onSuccess: async (id) => {
-      setSavedId(id);
-      setErrorMessage(null);
-      await queryClient.invalidateQueries({ queryKey: ['sources'] });
-      // 保存成功后自动测一次
-      testMutation.mutate(id);
-    },
-    onError: (error) => {
-      setErrorMessage((error as Error).message);
-    },
-  });
-
   const testMutation = useMutation({
-    mutationFn: async (id: string) => api.testSource(id),
-    onSuccess: async (result) => {
+    mutationFn: async (input: TestInput) => api.testSource(input.id),
+    // 第二参数是 mutationFn 的入参；第三参数才是 mutate() 传入的对象
+    onSuccess: async (result, variables: TestInput) => {
+      if (result.ok && variables.keepTable && modelListEdited.current) {
+        // 「保存并测试」不动模型表；连通成功后把用户正在编辑的清单写回去，避免被拉回的清单覆盖。
+        try {
+          await api.patchSource(variables.id, { models: variables.models });
+        } catch {
+          setErrorMessage('模型清单保存失败，请再点一次「保存并测试」');
+        }
+        setTestResult({ ok: true, message: '已连接，模型列表保留你当前的修改' });
+        await queryClient.invalidateQueries({ queryKey: ['sources'] });
+        return;
+      }
       if (result.ok) {
-        setTestResult({ ok: true, message: `已连接，返回 ${result.models.length} 个模型` });
-        setState((current) => ({ ...current, models: result.models }));
+        setTestResult({
+          ok: true,
+          message: variables.keepTable
+            ? `已连接，模型列表保留你当前的 ${state.models.length} 个模型`
+            : `已连接，返回 ${result.models.length} 个模型`,
+        });
+        if (!variables.keepTable) {
+          modelListEdited.current = false;
+          setState((current) => ({ ...current, models: result.models }));
+        }
       } else {
         setTestResult({ ok: false, message: `${result.message}（${result.code}）` });
       }
@@ -146,17 +154,55 @@ export function SourceForm({ source, preset, onClose }: Props) {
       setErrorMessage('先保存来源，再获取模型列表');
       return;
     }
-    testMutation.mutate(savedId);
+    testMutation.mutate({ id: savedId, keepTable: false, models: [] });
   };
 
-  const saving = saveMutation.isPending;
-  const testing = testMutation.isPending;
-  const busy = saving || testing;
+  /** 用当前表单里的地址与密钥测一次；尚未保存或改了地址/密钥时，先把这组配置存下来。 */
+  const testCurrent = async (currentId: string | null): Promise<void> => {
+    const name = state.name.trim();
+    const baseUrl = state.baseUrl.trim();
+    const apiKey = state.apiKey.trim();
+    const models = state.models.filter((model) => model.id.trim() !== '');
+    // 组件在保存后被重建过（编辑时列表刷新）就丢掉旧 id，按当前表单重新建；否则按当前表单更新。
+    const stale = Boolean(currentId) && currentId !== savedIdRef.current;
+    const target = stale ? null : currentId;
+
+    // 先让「测试中…」渲染出来，再发请求，避免按钮瞬间不可点导致连点/重复提交
+    setSaving(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    try {
+      let id: string;
+      if (target) {
+        await api.patchSource(target, { name, baseUrl, apiKey: apiKey === '' ? undefined : apiKey, models });
+        id = target;
+      } else {
+        id = (await api.createSource({ name, protocol: state.protocol, baseUrl, apiKey, models })).id;
+      }
+      savedIdRef.current = id;
+      setSavedId(id);
+      setErrorMessage(null);
+      await queryClient.invalidateQueries({ queryKey: ['sources'] });
+      testMutation.mutate({ id, keepTable: true, models });
+    } catch (error) {
+      setErrorMessage((error as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const busy = testMutation.isPending || saving;
 
   const keyPlaceholder = useMemo(() => {
     if (source?.maskedKey) return `已保存 ${source.maskedKey}（输入新值覆盖）`;
     return 'sk-...';
   }, [source]);
+
+  const affectsSavedSource = !savedId || state.name.trim() !== source?.name || state.baseUrl.trim() !== source?.baseUrl;
+  const dirtyNote = !savedId
+    ? '点「保存并测试」才会保存这条来源。'
+    : affectsSavedSource
+      ? '地址或名称已修改，点「保存并测试」才会生效。'
+      : '模型与密钥的修改会随「保存并测试」写入。';
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="配置模型来源">
@@ -183,7 +229,11 @@ export function SourceForm({ source, preset, onClose }: Props) {
             disabled={isEdit}
             onChange={(event) => setState((s) => ({ ...s, protocol: event.target.value as ProviderProtocol }))}
           >
-            <option value="openai-chat">openai-chat</option>
+            {(Object.keys(PROTOCOL_LABELS) as ProviderProtocol[]).map((protocol) => (
+              <option key={protocol} value={protocol}>
+                {PROTOCOL_LABELS[protocol]}
+              </option>
+            ))}
           </select>
         </label>
 
@@ -226,7 +276,7 @@ export function SourceForm({ source, preset, onClose }: Props) {
           <div className="model-table-head">
             <span>模型 {state.models.length > 0 ? `（${state.models.length}）` : ''}</span>
             <div className="row">
-              <button type="button" className="btn btn-sm" onClick={addModel}>
+              <button type="button" className="btn btn-sm" onClick={() => { markModelsEdited(); addModel(); }}>
                 添加行
               </button>
               <button
@@ -236,7 +286,7 @@ export function SourceForm({ source, preset, onClose }: Props) {
                 onClick={fetchModels}
                 title={savedId ? '调用 GET {baseUrl}/models' : '先保存来源'}
               >
-                {testing ? '获取中…' : '获取模型列表'}
+                {busy ? '获取中…' : '获取模型列表'}
               </button>
             </div>
           </div>
@@ -260,7 +310,10 @@ export function SourceForm({ source, preset, onClose }: Props) {
                         type="text"
                         className="input mono"
                         value={model.id}
-                        onChange={(event) => updateModel(index, { id: event.target.value })}
+                        onChange={(event) => {
+                          markModelsEdited();
+                          updateModel(index, { id: event.target.value });
+                        }}
                       />
                     </td>
                     <td>
@@ -268,7 +321,10 @@ export function SourceForm({ source, preset, onClose }: Props) {
                         type="text"
                         className="input"
                         value={model.displayName}
-                        onChange={(event) => updateModel(index, { displayName: event.target.value })}
+                        onChange={(event) => {
+                          markModelsEdited();
+                          updateModel(index, { displayName: event.target.value });
+                        }}
                       />
                     </td>
                     <td>
@@ -278,6 +334,7 @@ export function SourceForm({ source, preset, onClose }: Props) {
                         value={model.contextWindow ?? ''}
                         placeholder="未知"
                         onChange={(event) => {
+                          markModelsEdited();
                           const raw = event.target.value;
                           updateModel(index, {
                             contextWindow: raw === '' ? null : Number.parseInt(raw, 10) || null,
@@ -290,7 +347,7 @@ export function SourceForm({ source, preset, onClose }: Props) {
                         type="button"
                         className="icon-button"
                         aria-label="删除模型"
-                        onClick={() => removeModel(index)}
+                        onClick={() => { markModelsEdited(); removeModel(index); }}
                       >
                         ×
                       </button>
@@ -301,6 +358,8 @@ export function SourceForm({ source, preset, onClose }: Props) {
             </table>
           )}
         </div>
+
+        <p className="quiet-note">{dirtyNote}</p>
 
         {errorMessage ? <div className="error-box">{errorMessage}</div> : null}
         {testResult ? (
@@ -318,9 +377,9 @@ export function SourceForm({ source, preset, onClose }: Props) {
             type="button"
             className="btn btn-primary"
             disabled={!canSubmit || busy}
-            onClick={() => saveMutation.mutate()}
+            onClick={() => void testCurrent(savedId)}
           >
-            {saving ? '保存中…' : testing ? '测试中…' : '保存并测试'}
+            {busy ? '测试中…' : '保存并测试'}
           </button>
         </div>
       </div>

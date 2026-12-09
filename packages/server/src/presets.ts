@@ -1,0 +1,19 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parsePresets, type ProviderPreset } from '@inkframe/core';
+
+/** 个人来源预设（供应商地址、模型清单）只在各自电脑上，不进仓库。 */
+export function personalPresetsPath(dataDir: string): string {
+  return join(dataDir, 'presets.json');
+}
+
+/** 读不到或格式不对都当作没有个人预设，不阻断使用。 */
+export function readPersonalPresets(dataDir: string): ProviderPreset[] {
+  const file = personalPresetsPath(dataDir);
+  if (!existsSync(file)) return [];
+  try {
+    return parsePresets(JSON.parse(readFileSync(file, 'utf8')) as unknown);
+  } catch {
+    return [];
+  }
+}

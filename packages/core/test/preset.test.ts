@@ -1,32 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import { listPresets, getPreset } from '@inkframe/core';
+import { getPreset, parsePresets } from '@inkframe/core';
+
+const samplegw = {
+  key: 'samplegw',
+  label: 'SampleGW 网关',
+  protocol: 'anthropic-chat',
+  baseUrl: 'https://gateway.example.com',
+  models: [{ id: 'claude-opus-5-5', displayName: 'Claude Opus 5.5', contextWindow: 1048576 }],
+};
+const kimi = {
+  key: 'kimi-coding',
+  label: 'Kimi for Coding',
+  protocol: 'openai-chat',
+  baseUrl: 'https://api.kimi.com/coding/v1',
+  models: [{ id: 'k3.1-pro', displayName: 'Kimi K3.1 Pro', contextWindow: 1048576 }],
+};
 
 describe('core/model/preset', () => {
-  it('listPresets 返回校验通过的预设', () => {
-    const presets = listPresets();
-    expect(presets.length).toBeGreaterThan(0);
-    for (const preset of presets) {
-      expect(preset.key.length).toBeGreaterThan(0);
-      expect(preset.label.length).toBeGreaterThan(0);
-      expect(preset.protocol).toBe('openai-chat');
-      expect(preset.baseUrl).toMatch(/^https:\/\//);
-      for (const model of preset.models) {
-        expect(model.id.length).toBeGreaterThan(0);
-        expect(model.displayName.length).toBeGreaterThan(0);
-      }
-    }
+  it('只保留校验通过且协议已实现的预设，支持裸数组与 { presets } 两种写法', () => {
+    const unimplemented = { ...kimi, key: 'future', protocol: 'gemini-chat' };
+    const presets = parsePresets({ presets: [samplegw, kimi, unimplemented, { key: 'broken' }] });
+    expect(presets.map((preset) => preset.key)).toEqual(['samplegw', 'kimi-coding']);
+    expect(presets[0]!.protocol).toBe('anthropic-chat');
+    expect(parsePresets([kimi]).map((preset) => preset.key)).toEqual(['kimi-coding']);
   });
 
-  it('getPreset 按 key 找到预设', () => {
-    const kimi = getPreset('kimi-coding');
-    expect(kimi?.label).toBe('Kimi for Coding');
-    expect(kimi?.baseUrl).toBe('https://api.kimi.com/coding/v1');
-    expect(getPreset('no-such-key')).toBeUndefined();
+  it('空值或非法结构返回空列表', () => {
+    expect(parsePresets(null)).toEqual([]);
+    expect(parsePresets({})).toEqual([]);
+    expect(parsePresets('nope')).toEqual([]);
   });
 
-  it('listPresets 只包含已实现协议的预设', () => {
-    for (const preset of listPresets()) {
-      expect(['openai-chat']).toContain(preset.protocol);
-    }
+  it('getPreset 按 key 查找', () => {
+    const presets = parsePresets([kimi]);
+    expect(getPreset(presets, 'kimi-coding')?.baseUrl).toBe('https://api.kimi.com/coding/v1');
+    expect(getPreset(presets, 'no-such-key')).toBeUndefined();
   });
 });

@@ -16,7 +16,7 @@ export const ERROR_MESSAGES = {
   AUTH_401: '密钥无效或没有权限。请重新填写 API Key。',
   MODEL_404: '该模型在此来源不可用。先获取模型列表再选。',
   RATE_429: '请求过于频繁或额度不足。稍后再试。',
-  BAD_RESPONSE: '返回格式不是预期的 OpenAI 兼容格式。该来源可能不支持此协议。',
+  BAD_RESPONSE: '返回格式不符合所选协议。该来源可能不支持此协议，请检查协议与地址是否匹配。',
   NETWORK: '网络异常。检查代理或防火墙。',
   SOURCE_NOT_FOUND: '模型来源不存在或已删除',
   SECRET_UNAVAILABLE: '系统安全存储不可用，无法保存密钥',
