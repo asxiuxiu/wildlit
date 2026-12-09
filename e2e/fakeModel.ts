@@ -1,0 +1,70 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+/**
+ * 测试用的 OpenAI 兼容模型：按脚本逐步调用工具，每步之间留出间隔，
+ * 让界面能看到节点随真实工具事件逐个出现。只证明工程路径，不代表分析质量。
+ */
+type Call = { name: string; input: (ids: string[]) => unknown };
+
+const q = (chapter: number, paragraph: number): string => `像有人在数着什么。　　第${chapter}章 的第${paragraph}段。`;
+
+const SCRIPT: Call[] = [
+  { name: 'list_chapters', input: () => ({}) },
+  { name: 'read_blocks', input: () => ({ chapter: 1, from: 1, to: 40 }) },
+  { name: 'create_node', input: () => ({ type: 'opening_mode', title: '夜色与铁锈味切入', summary: '第一感知是夜色和嘴里的铁锈味，跳过环境交代直接进入身体。', evidence: [{ quote: q(1, 3) }, { quote: q(1, 1) }], attrs: { mode: '危机切入', skipped: ['环境'] } }) },
+  { name: 'create_node', input: () => ({ type: 'protagonist_setup', title: '醒来的他', summary: '主角在疼痛与声响中醒来，读者只知道他的身体感受。', evidence: [{ quote: q(1, 5) }], attrs: { appearsAt: '第 1 段', readerKnows: ['刚醒来'], unknown: ['身份'] } }) },
+  { name: 'create_node', input: () => ({ type: 'desire_conflict', title: '这条引文不存在', summary: '用来验证证据闸门：引文找不到时不创建节点。', evidence: [{ quote: '这是一段原文里绝对不存在的句子，必须被拒绝' }], attrs: { want: '活下去', obstacle: '未知', stakes: '性命' } }) },
+  { name: 'create_node', input: () => ({ type: 'desire_conflict', title: '想弄清骨笼的声响', summary: '他想知道远处骨笼在数什么，声响本身就是威胁。', evidence: [{ quote: q(1, 7) }], attrs: { want: '弄清声响', obstacle: '看不见来源', stakes: '被数到的人会怎样' } }) },
+  { name: 'read_blocks', input: () => ({ chapter: 2, from: 1, to: 40 }) },
+  { name: 'create_node', input: () => ({ type: 'first_conflict', title: '骨笼里的东西逼近', summary: '第二章开头声响靠近，冲突由外部触发并逐段升级。', evidence: [{ quote: q(2, 2) }, { quote: q(2, 4) }], attrs: { opponent: '骨笼', trigger: '声响靠近', escalation: '逐段逼近' } }) },
+  { name: 'create_node', input: () => ({ type: 'info_delivery', title: '世界规则藏在声响里', summary: '规则没有停下来讲解，而是通过重复的声响逐步透露。', evidence: [{ quote: q(1, 9) }], attrs: { what: ['骨笼', '计数'], embeddedIn: '动作', disrupted: false } }) },
+  { name: 'create_node', input: () => ({ type: 'expectation', title: '被数到的会是谁', summary: '计数形成期待：读者想知道数到最后会发生什么。', evidence: [{ quote: q(2, 6) }], attrs: { readerWantsToKnow: '数到最后会怎样', formedAt: '第 1 章', strength: 'strong' } }) },
+  { name: 'create_node', input: () => ({ type: 'chapter_hook', title: '第一章末的计数未停', summary: '章末声响仍在继续，留下一个没有回答的问题。', evidence: [{ quote: q(1, 13) }], attrs: { chapter: 1, hookType: '悬念', pull: '计数还没结束' } }) },
+  { name: 'create_edge', input: (ids) => ({ from: ids[0], to: ids[1], type: 'follows', note: '切入后立刻建立主角', evidence: [] }) },
+  { name: 'create_edge', input: (ids) => ({ from: ids[2], to: ids[3], type: 'escalates', note: '欲望被冲突放大', evidence: [] }) },
+  { name: 'create_edge', input: (ids) => ({ from: ids[4], to: ids[5], type: 'foreshadows', note: '规则铺垫期待', evidence: [] }) },
+  { name: 'create_edge', input: (ids) => ({ from: ids[6], to: ids[5], type: 'reinforces', note: '章末钩子强化期待', evidence: [] }) },
+  { name: 'conclude', input: () => ({ summary: '以身体感知切入，用不停的计数把期待推到章末。' }) },
+];
+
+export interface FakeModel {
+  baseUrl: string;
+  close: () => Promise<void>;
+}
+
+export async function startFakeModel(stepDelayMs = 350): Promise<FakeModel> {
+  const server: Server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => { body += chunk; });
+    req.on('end', () => {
+      if (req.url?.endsWith('/models')) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ data: [{ id: 'fake-model' }] }));
+        return;
+      }
+      const parsed = JSON.parse(body || '{}') as { messages?: Array<{ role: string; content?: unknown }> };
+      const messages = parsed.messages ?? [];
+      const ids: string[] = [];
+      for (const message of messages) {
+        if (message.role !== 'tool' || typeof message.content !== 'string') continue;
+        try {
+          const result = JSON.parse(message.content) as { nodeId?: string };
+          if (result.nodeId) ids.push(result.nodeId);
+        } catch { /* 非 JSON 结果 */ }
+      }
+      const step = messages.filter((message) => message.role === 'assistant').length;
+      const call = SCRIPT[Math.min(step, SCRIPT.length - 1)]!;
+      setTimeout(() => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          choices: [{ message: { role: 'assistant', content: '', tool_calls: [{ id: `call_${step}`, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.input(ids)) } }] } }],
+          usage: { prompt_tokens: 1200, completion_tokens: 180 },
+        }));
+      }, stepDelayMs);
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  const { port } = server.address() as AddressInfo;
+  return { baseUrl: `http://127.0.0.1:${port}/v1`, close: () => new Promise((resolve) => server.close(() => resolve())) };
+}
