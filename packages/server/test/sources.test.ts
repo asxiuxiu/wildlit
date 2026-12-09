@@ -90,20 +90,32 @@ describe('S1 · 模型来源', () => {
     );
     const response = await call<ProviderPreset[]>(harness, 'GET', '/v1/providers/presets');
     expect(response.status).toBe(200);
-    expect(response.data.map((preset) => preset.key)).toEqual(['samplegw']);
-    expect(response.data[0]!.protocol).toBe('anthropic-chat');
+    // 个人预设 samplegw + 内置预设（openai, anthropic, deepseek 等）
+    const keys = response.data.map((preset) => preset.key);
+    expect(keys).toContain('samplegw');
+    expect(keys).toContain('openai');
+    expect(keys).toContain('anthropic');
+    expect(keys).toContain('deepseek');
+    expect(keys).not.toContain('future'); // 未实现的协议被过滤
+    const samplegw = response.data.find((p) => p.key === 'samplegw');
+    expect(samplegw?.protocol).toBe('anthropic-chat');
     expect(response.raw).not.toContain('apiKey');
   });
 
-  it('GET /v1/providers/presets 在没有个人预设或文件损坏时返回空列表', async () => {
+  it('GET /v1/providers/presets 在没有个人预设时返回内置预设，文件损坏时同样返回内置预设', async () => {
     const harness = await startHarness();
     const empty = await call<ProviderPreset[]>(harness, 'GET', '/v1/providers/presets');
-    expect(empty.data).toEqual([]);
+    // 没有个人预设时返回内置预设
+    expect(empty.data.length).toBeGreaterThan(0);
+    expect(empty.data.map((p) => p.key)).toContain('openai');
+    expect(empty.data.map((p) => p.key)).toContain('deepseek');
 
     writeFileSync(join(harness.dir, 'presets.json'), '{ not json');
     const broken = await call<ProviderPreset[]>(harness, 'GET', '/v1/providers/presets');
     expect(broken.status).toBe(200);
-    expect(broken.data).toEqual([]);
+    // 文件损坏时同样返回内置预设
+    expect(broken.data.length).toBeGreaterThan(0);
+    expect(broken.data.map((p) => p.key)).toContain('openai');
   });
 
   it('创建来源后列表里能看到掩码，响应 JSON 不含明文 apiKey', async () => {

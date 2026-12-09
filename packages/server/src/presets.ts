@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parsePresets, type ProviderPreset } from '@inkframe/core';
+import { BUILTIN_PRESETS } from './builtinPresets';
 
 /** 个人来源预设（供应商地址、模型清单）只在各自电脑上，不进仓库。 */
 export function personalPresetsPath(dataDir: string): string {
@@ -16,4 +17,15 @@ export function readPersonalPresets(dataDir: string): ProviderPreset[] {
   } catch {
     return [];
   }
+}
+
+/**
+ * 合并内置预设与个人预设：个人预设优先（同 key 覆盖），内置预设兜底。
+ * 这样用户可以在 presets.json 里覆盖内置供应商的地址或模型清单。
+ */
+export function readAllPresets(dataDir: string): ProviderPreset[] {
+  const personal = readPersonalPresets(dataDir);
+  const personalKeys = new Set(personal.map((p) => p.key));
+  const builtin = BUILTIN_PRESETS.filter((p) => !personalKeys.has(p.key));
+  return [...personal, ...builtin];
 }

@@ -12,7 +12,7 @@ import {
 import type { AppContext } from '../context';
 import { badRequest, HttpError, notFound } from '../http';
 import type { Router } from '../router';
-import { readPersonalPresets } from '../presets';
+import { readAllPresets } from '../presets';
 import { listModels as listOpenAiModels } from '../providers/openaiChat';
 import { listModels as listAnthropicModels } from '../providers/anthropicChat';
 import { ProviderError } from '../providers/errors';
@@ -49,7 +49,7 @@ async function toSummary(row: SourceRow): Promise<SourceSummary> {
 }
 
 export function registerSourceRoutes(router: Router, ctx: AppContext): void {
-  router.get('/v1/providers/presets', () => readPersonalPresets(ctx.dataDir));
+  router.get('/v1/providers/presets', () => readAllPresets(ctx.dataDir));
 
   router.get('/v1/sources', async () => {
     const rows = ctx.repos.sources.list();
