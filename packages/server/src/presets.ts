@@ -8,6 +8,15 @@ export function personalPresetsPath(dataDir: string): string {
   return join(dataDir, 'presets.json');
 }
 
+/** 开发环境 API keys（不进仓库，仅本地开发使用） */
+export function devKeysPath(dataDir: string): string {
+  return join(dataDir, 'dev-keys.json');
+}
+
+export interface DevKeys {
+  [sourceKey: string]: string;
+}
+
 /** 读不到或格式不对都当作没有个人预设，不阻断使用。 */
 export function readPersonalPresets(dataDir: string): ProviderPreset[] {
   const file = personalPresetsPath(dataDir);
@@ -16,6 +25,17 @@ export function readPersonalPresets(dataDir: string): ProviderPreset[] {
     return parsePresets(JSON.parse(readFileSync(file, 'utf8')) as unknown);
   } catch {
     return [];
+  }
+}
+
+/** 读取开发环境 API keys */
+export function readDevKeys(dataDir: string): DevKeys {
+  const file = devKeysPath(dataDir);
+  if (!existsSync(file)) return {};
+  try {
+    return JSON.parse(readFileSync(file, 'utf8')) as DevKeys;
+  } catch {
+    return {};
   }
 }
 

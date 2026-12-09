@@ -14,6 +14,7 @@ import {
 } from '@inkframe/core';
 import { openStore, type Repos } from '@inkframe/db';
 import { runHarness, DEFAULT_RUN_BUDGET } from '@inkframe/server/agent/harness/run';
+import { readDevKeys } from '@inkframe/server/presets';
 import { LensSpecSchema } from '@inkframe/core';
 import type { RunEvent, ModelRef } from '@inkframe/shared';
 
@@ -230,9 +231,15 @@ async function runAnalysis(repos: Repos, options: Options): Promise<number> {
     return 1;
   }
 
-  const apiKey = options.apiKey ?? process.env.INKFRAME_API_KEY;
+  const source = repos.sources.get(options.sourceId);
+  if (!source) {
+    console.error(`找不到模型来源：${options.sourceId}`);
+    return 1;
+  }
+
+  const apiKey = options.apiKey ?? process.env.INKFRAME_API_KEY ?? readDevKeys(defaultDataDir())[source.name.toLowerCase()];
   if (!apiKey) {
-    console.error('缺少 API 密钥：请通过 --api-key 参数或环境变量 INKFRAME_API_KEY 提供');
+    console.error('缺少 API 密钥：请通过 --api-key 参数、环境变量 INKFRAME_API_KEY 或 dev-keys.json 提供');
     return 1;
   }
 
@@ -245,12 +252,6 @@ async function runAnalysis(repos: Repos, options: Options): Promise<number> {
   const lens = repos.lens.getByKey(options.lensKey, options.lensVersion);
   if (!lens) {
     console.error(`找不到镜头：${options.lensKey} v${options.lensVersion}`);
-    return 1;
-  }
-
-  const source = repos.sources.get(options.sourceId);
-  if (!source) {
-    console.error(`找不到模型来源：${options.sourceId}`);
     return 1;
   }
 
