@@ -5,7 +5,9 @@
   "main": "dist/main.js",
   "exports": {
     ".": "./dist/main.js",
-    "./agent/harness/run": "./dist/agent/harness/run.js"
+    "./agent/harness/run": "./dist/agent/harness/run.js",
+    "./services/library": "./dist/services/library.js",
+    "./inspectStore": "./dist/inspectStore.js"
   },
   "scripts": {
     "build": "tsc -b"

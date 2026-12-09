@@ -20,7 +20,14 @@ export function buildSystemPrompt(): string {
 5. 只分析给定的范围。需要更多原文时调用 request_scope_expand，不要假装读过。
 6. 结论要说明这本书的具体机制与成立条件，不要套用通用写作模板，不要给出"必备步骤"清单。
 7. 不确定就写不确定。允许一个节点只覆盖部分情况，好过给出漂亮但空的总结。
-8. 完成时调用 conclude，用一句话概括你在这段原文里看到的结构。`;
+8. 完成时调用 conclude，用一句话概括你在这段原文里看到的结构。
+
+重要限制：
+- 每个节点类型只创建一个节点。不要重复创建同一类型的节点。
+- 创建节点后，用 create_edge 连接相关节点（如 follows、causes、foreshadows 等）。
+- 如果 create_node 返回 invalid_attrs，检查 attrs 字段是否符合该类型的要求，修正后重试。
+- 如果 create_node 返回 unresolved_evidence，换一段原文作为证据，不要反复尝试同一引文。
+- 读完原文后，先规划要创建哪些节点（每种类型一个），再逐个创建，最后连接关系并 conclude。`;
 }
 
 export function buildLensPrompt(lens: LensSpec): string {
