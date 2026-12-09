@@ -20,7 +20,7 @@ import {
 
 function node(id: string, chapter: number | null, extra: Partial<GraphNode> = {}): GraphNode {
   return {
-    id, runId: 'r1', type: 'expectation', typeLabel: '期待', title: `节点 ${id}`, summary: '摘要摘要摘要摘要摘要',
+    id, runId: 'r1', type: 'expectation', typeLabel: '期待', typeQuestion: null, title: `节点 ${id}`, summary: '摘要摘要摘要摘要摘要',
     attrs: {}, origin: 'ai', review: 'draft', validity: 'fresh', incomplete: false,
     chapterOrdinal: chapter, firstBlockId: chapter === null ? null : chapter * 100 + id.length,
     createdAt: `2026-12-09T00:00:0${id.length}.000Z`, updatedAt: '2026-12-09T00:00:00.000Z', createdBy: null, ...extra,

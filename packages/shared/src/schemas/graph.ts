@@ -44,6 +44,8 @@ export const GraphNodeSchema = z.object({
   runId: z.string(),
   type: z.string(),
   typeLabel: z.string(),
+  /** 这个角度要回答的镜头问题；未知类型为 null */
+  typeQuestion: z.string().nullable(),
   title: z.string(),
   summary: z.string(),
   attrs: z.record(z.unknown()),

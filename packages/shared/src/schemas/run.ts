@@ -25,6 +25,16 @@ export const RunBudgetSchema = z.object({
 });
 export type RunBudget = z.infer<typeof RunBudgetSchema>;
 
+/** 快速：每个角度一个判断；深入：同角度可有多个机制、连出跨章关系、可申请扩大范围 */
+export const RunDepthSchema = z.enum(['quick', 'deep']);
+export type RunDepth = z.infer<typeof RunDepthSchema>;
+
+/** 每档的默认预算：启动对话框与运行坞展示它，harness 按它停止 */
+export const RUN_BUDGETS: Record<RunDepth, RunBudget> = {
+  quick: { maxSteps: 60, maxChars: 220_000, maxTokensOut: 180_000 },
+  deep: { maxSteps: 100, maxChars: 400_000, maxTokensOut: 320_000 },
+};
+
 export const RunUsageSchema = z.object({
   steps: z.number().int().nonnegative(),
   chars: z.number().int().nonnegative(),
@@ -53,6 +63,7 @@ export const RunStartEventSchema = RunEventBaseSchema.extend({
   scope: RunScopeSchema,
   model: ModelRefSchema,
   budget: RunBudgetSchema,
+  depth: RunDepthSchema.optional(),
 });
 export type RunStartEvent = z.infer<typeof RunStartEventSchema>;
 
