@@ -13,6 +13,9 @@ import {
   type Chapter,
 } from '@inkframe/core';
 import { openStore, type Repos } from '@inkframe/db';
+import { runHarness, DEFAULT_RUN_BUDGET } from '@inkframe/server/agent/harness/run';
+import { LensSpecSchema } from '@inkframe/core';
+import type { RunEvent, ModelRef } from '@inkframe/shared';
 
 interface Options {
   bookId?: string;
@@ -22,6 +25,9 @@ interface Options {
   lensVersion?: number;
   chapterFrom?: number;
   chapterTo?: number;
+  sourceId?: string;
+  modelId?: string;
+  apiKey?: string;
 }
 
 function defaultDataDir(): string {
@@ -51,6 +57,12 @@ function parseArgs(argv: string[]): { command: string; subcommand?: string; opti
       options.chapterFrom = Number(argv[++i]);
     } else if (arg === '--to') {
       options.chapterTo = Number(argv[++i]);
+    } else if (arg === '--source') {
+      options.sourceId = argv[++i];
+    } else if (arg === '--model') {
+      options.modelId = argv[++i];
+    } else if (arg === '--api-key') {
+      options.apiKey = argv[++i];
     }
   }
   return { command, subcommand, options };
@@ -172,9 +184,55 @@ function verifyAnchors(repos: Repos, bookId: string, sampleSize: number): number
   return failures + resliceFailures + resliceAnchorFailures;
 }
 
+function formatEvent(event: RunEvent): string {
+  const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+  switch (event.t) {
+    case 'run.start':
+      return `[${time}] 运行开始 · 范围 第${event.scope.chapterFrom}–${event.scope.chapterTo} 章 · 模型 ${event.model.modelId}`;
+    case 'step.start':
+      return `[${time}] 步骤 ${event.step}`;
+    case 'assistant':
+      return `[${time}] 说明: ${event.delta.slice(0, 80)}${event.delta.length > 80 ? '…' : ''}`;
+    case 'tool.start':
+      return `[${time}] 调用 ${event.tool}`;
+    case 'tool.end': {
+      const status = event.ok ? '✓' : '✗';
+      const summary = event.summary.slice(0, 60);
+      return `[${time}] ${status} ${summary} (${event.durationMs}ms)`;
+    }
+    case 'scope.request':
+      return `[${time}] 请求扩大范围: 第${event.chapters.join('、')} 章 · ${event.reason}`;
+    case 'budget':
+      return `[${time}] 预算: 步数 ${event.used.steps} · 字符 ${event.used.chars} · token ${event.used.tokensIn}+${event.used.tokensOut}`;
+    case 'run.end': {
+      const status = event.status === 'done' ? '完成' : event.status === 'cancelled' ? '已取消' : '失败';
+      const reason = event.stopReason ? ` · ${event.stopReason}` : '';
+      const error = event.error ? ` · ${event.error.code}: ${event.error.message}` : '';
+      return `[${time}] 运行${status}${reason}${error} · token ${event.usage.tokensIn}+${event.usage.tokensOut}`;
+    }
+    default:
+      return `[${time}] ${JSON.stringify(event)}`;
+  }
+}
+
 async function runAnalysis(repos: Repos, options: Options): Promise<number> {
   if (!options.bookId || !options.lensKey || !options.lensVersion || !options.chapterFrom || !options.chapterTo) {
     console.error('缺少必需参数：--book, --lens, --lens-version, --from, --to');
+    return 1;
+  }
+  if (!options.sourceId || !options.modelId) {
+    options.sourceId = options.sourceId ?? process.env.INKFRAME_SOURCE_ID;
+    options.modelId = options.modelId ?? process.env.INKFRAME_MODEL_ID;
+  }
+  if (!options.sourceId || !options.modelId) {
+    console.error('缺少必需参数：--source, --model');
+    console.error('请指定模型来源和模型 ID，或通过环境变量 INKFRAME_SOURCE_ID / INKFRAME_MODEL_ID 设置');
+    return 1;
+  }
+
+  const apiKey = options.apiKey ?? process.env.INKFRAME_API_KEY;
+  if (!apiKey) {
+    console.error('缺少 API 密钥：请通过 --api-key 参数或环境变量 INKFRAME_API_KEY 提供');
     return 1;
   }
 
@@ -190,11 +248,76 @@ async function runAnalysis(repos: Repos, options: Options): Promise<number> {
     return 1;
   }
 
+  const source = repos.sources.get(options.sourceId);
+  if (!source) {
+    console.error(`找不到模型来源：${options.sourceId}`);
+    return 1;
+  }
+
+  const model: ModelRef = { sourceId: options.sourceId, modelId: options.modelId };
+  const scope = { bookId: options.bookId, chapterFrom: options.chapterFrom, chapterTo: options.chapterTo };
+
   console.log(`开始分析《${book.title}》第 ${options.chapterFrom}–${options.chapterTo} 章`);
   console.log(`镜头：${lens.name} v${lens.version}`);
-  console.log('注意：CLI 模式需要配置默认模型才能运行');
-  console.log('请使用桌面应用的分析界面，或先配置默认模型');
+  console.log(`模型：${source.name} · ${options.modelId}`);
+  console.log('---');
 
+  const run = repos.runs.insert({
+    bookId: options.bookId,
+    lensId: lens.id,
+    lensVersion: lens.version,
+    scope: JSON.stringify(scope),
+    modelRef: JSON.stringify(model),
+  });
+  const runId = run.id;
+
+  let concluded = false;
+  let failed = false;
+
+  try {
+    await runHarness({
+      repos,
+      runId,
+      bookId: options.bookId,
+      bookTitle: book.title,
+      lens: LensSpecSchema.parse(JSON.parse(lens.spec)),
+      scope,
+      model,
+      budget: DEFAULT_RUN_BUDGET,
+      provider: {
+        baseUrl: source.baseUrl,
+        apiKey,
+        protocol: source.protocol,
+      },
+      onEvent: (event) => {
+        console.log(formatEvent(event));
+        if (event.t === 'run.end') {
+          concluded = event.status === 'done';
+          failed = event.status === 'failed';
+        }
+      },
+      onScopeExpandRequest: async (chapters, reason) => {
+        console.log(`\n[需要确认] Agent 请求读取第 ${chapters.join('、')} 章`);
+        console.log(`原因：${reason}`);
+        console.log('CLI 模式自动拒绝扩大范围（如需交互确认请使用桌面应用）\n');
+        return false;
+      },
+    });
+  } catch (error) {
+    console.error('运行异常：', error);
+    return 1;
+  }
+
+  console.log('---');
+  const nodes = repos.nodes.listByRun(runId);
+  const edges = repos.edges.listByRun(runId);
+  console.log(`结果：${nodes.length} 个节点 · ${edges.length} 条关系`);
+
+  if (failed) return 1;
+  if (!concluded) {
+    console.log('运行未正常结束');
+    return 1;
+  }
   return 0;
 }
 
@@ -203,10 +326,18 @@ function printHelp(): void {
 
 用法：
   inkframe anchors verify --book <bookId> [--sample 200] [--db <path>]
-  inkframe run --book <bookId> --lens <key> --lens-version <n> --from <n> --to <n> [--db <path>]
+  inkframe run --book <bookId> --lens <key> --lens-version <n> --from <n> --to <n> \\
+    --source <sourceId> --model <modelId> [--api-key <key>] [--db <path>]
 
 环境变量：
-  INKFRAME_DATA_DIR  数据目录（默认：Windows 下 %APPDATA%\\inkframe）
+  INKFRAME_DATA_DIR   数据目录（默认：Windows 下 %APPDATA%\\inkframe）
+  INKFRAME_API_KEY    模型 API 密钥（也可通过 --api-key 传入）
+  INKFRAME_SOURCE_ID  默认模型来源 ID
+  INKFRAME_MODEL_ID   默认模型 ID
+
+示例：
+  inkframe run --book bk_xxx --lens golden3 --lens-version 1 --from 1 --to 3 \\
+    --source src_xxx --model gpt-4o --api-key sk-xxx
 `);
 }
 

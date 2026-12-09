@@ -92,6 +92,12 @@ importers:
       '@inkframe/db':
         specifier: workspace:*
         version: link:../db
+      '@inkframe/server':
+        specifier: workspace:*
+        version: link:../server
+      '@inkframe/shared':
+        specifier: workspace:*
+        version: link:../shared
 
   packages/core:
     dependencies:

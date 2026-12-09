@@ -2,7 +2,9 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "rootDir": "src",
-    "outDir": "dist"
+    "outDir": "dist",
+    "moduleResolution": "bundler",
+    "module": "ESNext"
   },
   "include": [
     "src"
@@ -13,6 +15,12 @@
     },
     {
       "path": "../db"
+    },
+    {
+      "path": "../server"
+    },
+    {
+      "path": "../shared"
     }
   ]
 }

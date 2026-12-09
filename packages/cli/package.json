@@ -2,6 +2,7 @@
   "name": "@inkframe/cli",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "bin": {
     "inkframe": "dist/main.js"
   },
@@ -11,6 +12,8 @@
   },
   "dependencies": {
     "@inkframe/core": "workspace:*",
-    "@inkframe/db": "workspace:*"
+    "@inkframe/db": "workspace:*",
+    "@inkframe/server": "workspace:*",
+    "@inkframe/shared": "workspace:*"
   }
 }
