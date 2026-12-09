@@ -1,6 +1,6 @@
 import { ViewStateSchema, type ViewStateResponse } from '@inkframe/shared';
 import type { AppContext } from '../context';
-import { badRequest, HttpError, notFound } from '../http';
+import { badRequest, notFound } from '../http';
 import type { Router } from '../router';
 import { buildRunGraph } from '../services/graph';
 
@@ -44,8 +44,4 @@ export function registerGraphRoutes(router: Router, ctx: AppContext): void {
     return { ok: true, updatedAt: row.updatedAt };
   });
 
-  // 重新定位在 S4 开放；本阶段只展示「待定位」与快照
-  router.post('/v1/books/:id/evidence/:evidenceId/relocate', () => {
-    throw new HttpError(405, 'NOT_YET_AVAILABLE', '重新定位将在 S4 开放，当前只显示快照');
-  });
 }

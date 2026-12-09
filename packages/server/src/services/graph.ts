@@ -1,8 +1,8 @@
 import type { Repos, ChapterRow, EvidenceRow } from '@inkframe/db';
-import { blockTextOf, computeValidity, getNodeType, getRelationType } from '@inkframe/core';
-import type { GraphEdge, GraphEvidence, GraphNode, RunGraphResponse } from '@inkframe/shared';
+import { blockTextOf, computeStaleness, getNodeType, getRelationType } from '@inkframe/core';
+import type { EvidenceAnchor, GraphEdge, GraphEvidence, GraphNode, RunGraphResponse } from '@inkframe/shared';
 
-function findChapter(chapters: ChapterRow[], blockId: number): ChapterRow | undefined {
+export function findChapter(chapters: ChapterRow[], blockId: number): ChapterRow | undefined {
   let lo = 0;
   let hi = chapters.length - 1;
   while (lo <= hi) {
@@ -18,7 +18,7 @@ function findChapter(chapters: ChapterRow[], blockId: number): ChapterRow | unde
 /**
  * 读取时复核证据（ARCHITECTURE §4.2 漂移复核的只读部分）：
  * 记录的偏移处必须仍是记录的引文，否则判失配，界面只显示「待定位」与快照，不猜位置。
- * 这里不写库（G6），重新定位在 S4 开放。
+ * 这里不写库（G6）；重新定位是用户显式发起的 POST /v1/evidence/:id/relocate。
  */
 function verify(
   evidence: EvidenceRow,
@@ -38,6 +38,19 @@ function verify(
     joined += blockTextOf(text, next);
   }
   return joined.slice(evidence.charStart, evidence.charEnd) === evidence.quote ? null : 'text_mismatch';
+}
+
+export function anchorIn(chapters: ChapterRow[], blockId: number, charStart: number, charEnd: number): EvidenceAnchor | null {
+  const chapter = findChapter(chapters, blockId);
+  if (!chapter) return null;
+  return { chapterOrdinal: chapter.ordinal, chapterTitle: chapter.title, paragraph: blockId - chapter.startBlock + 1, blockId, charStart, charEnd };
+}
+
+/** 单个节点的图谱视图（编辑接口的返回、409 的 current） */
+export function buildGraphNode(repos: Repos, nodeId: string): GraphNode | undefined {
+  const node = repos.nodes.get(nodeId);
+  if (!node) return undefined;
+  return buildRunGraph(repos, node.runId)?.nodes.find((item) => item.id === nodeId);
 }
 
 export function buildRunGraph(repos: Repos, runId: string): RunGraphResponse | undefined {
@@ -96,6 +109,8 @@ export function buildRunGraph(repos: Repos, runId: string): RunGraphResponse | u
           mismatchReason: located ? null : (mismatchReason ?? 'block_missing'),
           locatedBy: item.locatedBy,
           createdAt: item.createdAt,
+          role: item.role,
+          origin: item.origin,
         };
       })
       .sort((a, b) => {
@@ -107,14 +122,24 @@ export function buildRunGraph(repos: Repos, runId: string): RunGraphResponse | u
       });
   }
 
-  const validity = computeValidity(
+  const staleness = computeStaleness(
     nodes.map((node) => ({
       id: node.id,
       storedChildrenHash: node.childrenHash,
+      childrenSeen: node.childrenSeen,
       content: { type: node.type, title: node.title, summary: node.summary, attrs: JSON.parse(node.attrs) as unknown, quotes: (evidenceByOwner.get(node.id) ?? []).map((item) => item.quote) },
     })),
     edges.map((edge) => ({ from: edge.fromNode, to: edge.toNode, type: edge.type })),
   );
+  const nodeIds = nodes.map((node) => node.id);
+  const conclusions = new Map<string, { count: number; primary: GraphNode['primaryConclusion'] }>();
+  for (const row of repos.conclusions.listActiveByTargets('node', nodeIds)) {
+    const entry = conclusions.get(row.targetId) ?? { count: 0, primary: null };
+    entry.count += 1;
+    if (row.primary) entry.primary = { id: row.id, bodyMd: row.bodyMd, review: row.review };
+    conclusions.set(row.targetId, entry);
+  }
+  const messageCounts = repos.threads.messageCounts('node', nodeIds);
 
   const graphNodes = nodes.map((node): GraphNode => {
     const first = (evidence[node.id] ?? []).find((item) => item.anchor);
@@ -129,13 +154,18 @@ export function buildRunGraph(repos: Repos, runId: string): RunGraphResponse | u
       attrs: JSON.parse(node.attrs) as Record<string, unknown>,
       origin: node.origin,
       review: node.review,
-      validity: validity.get(node.id) ?? 'fresh',
+      validity: staleness.get(node.id)?.validity ?? 'fresh',
       incomplete: node.incomplete,
       chapterOrdinal: first?.anchor?.chapterOrdinal ?? null,
       firstBlockId: first?.anchor?.blockId ?? null,
       createdAt: node.createdAt,
       updatedAt: node.updatedAt,
       createdBy: createdBy.get(node.id) ?? null,
+      staleChildren: staleness.get(node.id)?.changedChildren ?? [],
+      reviewedByUser: node.reviewedByUser,
+      conclusionCount: conclusions.get(node.id)?.count ?? 0,
+      primaryConclusion: conclusions.get(node.id)?.primary ?? null,
+      messageCount: messageCounts.get(node.id) ?? 0,
     };
   });
 

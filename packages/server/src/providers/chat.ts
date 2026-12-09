@@ -50,7 +50,7 @@ export function completeChat(request: ChatRequest): Promise<ChatResponse> {
     : completeOpenAi(request);
 }
 
-function chatUrl(baseUrl: string, path: string): string {
+export function chatUrl(baseUrl: string, path: string): string {
   const root = baseUrl.replace(/\/+$/, '');
   return `${root}${root.endsWith('/v1') && path.startsWith('/v1/') ? path.slice(3) : path}`;
 }

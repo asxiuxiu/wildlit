@@ -158,7 +158,7 @@ describe('S3 图谱接口', () => {
     expect(context.repos.runs.insert({ bookId: context.bookId, lensId: context.repos.lens.getByKey('test', 1)!.id, lensVersion: 1, scope: '{}', modelRef: '{}' }).depth).toBe('quick');
   });
 
-  it('证据失配：显示待定位，不给锚点；relocate 本阶段 405', async () => {
+  it('证据失配：显示待定位，不给锚点；读取不改记录，用户发起重新定位后恢复', async () => {
     const context = await setup();
     await play(context);
     const node = context.repos.nodes.listByRun(context.runId).find((item) => item.type === 'protagonist_setup')!;
@@ -168,10 +168,14 @@ describe('S3 图谱接口', () => {
     const item = graph.evidence[node.id]![0]!;
     expect(item).toMatchObject({ located: false, anchor: null, mismatchReason: 'text_mismatch' });
     expect(graph.nodes.find((n) => n.id === node.id)!.chapterOrdinal).toBeNull();
-    const relocate = await context.get<{ error: { code: string } }>(`/v1/books/${context.bookId}/evidence/${evidence.id}/relocate`, { method: 'POST' });
-    expect(relocate.status).toBe(405);
-    expect(relocate.data.error.code).toBe('NOT_YET_AVAILABLE');
-    expect(context.repos.evidence.get(evidence.id)!.status).toBe('resolved');
+    expect(context.repos.evidence.get(evidence.id)!.charStart).toBe(evidence.charStart + 3);
+    const relocate = await context.get<{ status: string; anchor?: { blockId: number } }>(`/v1/evidence/${evidence.id}/relocate`, { method: 'POST' });
+    expect(relocate.status).toBe(200);
+    expect(relocate.data).toMatchObject({ status: 'resolved', anchor: { blockId: evidence.blockId } });
+    expect(context.repos.evidence.get(evidence.id)!.charStart).toBe(evidence.charStart);
+    const after = (await context.get<RunGraphResponse>(`/v1/runs/${context.runId}/graph`)).data;
+    expect(after.evidence[node.id]![0]).toMatchObject({ located: true, mismatchReason: null });
+    expect(context.repos.revisions.listByNode(node.id).map((row) => row.op)).toEqual(['evidence.relocate']);
   });
 
   it('有效性由记录的 children_hash 计算，读取不写库', async () => {

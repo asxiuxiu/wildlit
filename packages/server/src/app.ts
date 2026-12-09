@@ -16,11 +16,15 @@ import { registerSourceRoutes } from './routes/sources';
 import { registerRunRoutes } from './routes/runs';
 import { registerLensRoutes } from './routes/lens';
 import { registerGraphRoutes } from './routes/graph';
+import { registerNodeEditRoutes } from './routes/nodeEdit';
+import { registerThreadRoutes } from './routes/threads';
+import { registerConclusionRoutes } from './routes/conclusions';
+import { registerRecheckRoutes } from './routes/recheck';
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-Inkframe-Token',
+  'Access-Control-Allow-Headers': 'Content-Type, X-Inkframe-Token, If-Unmodified-Since',
   'Access-Control-Max-Age': '86400',
 };
 
@@ -84,6 +88,10 @@ export function createApp(ctx: AppContext): Server {
   registerRunRoutes(router, ctx);
   registerLensRoutes(router, ctx);
   registerGraphRoutes(router, ctx);
+  registerNodeEditRoutes(router, ctx);
+  registerThreadRoutes(router, ctx);
+  registerConclusionRoutes(router, ctx);
+  registerRecheckRoutes(router, ctx);
 
   return createServer(async (req, res) => {
     let url: URL;
@@ -120,7 +128,7 @@ export function createApp(ctx: AppContext): Server {
     }
 
     try {
-      const body = req.method === 'GET' || req.method === 'DELETE' ? undefined : await readBody(req);
+      const body = req.method === 'GET' ? undefined : await readBody(req);
       const result = await matched.handler({
         req,
         res,

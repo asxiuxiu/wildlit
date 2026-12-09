@@ -19,6 +19,11 @@ const CreateRunRequestSchema = z.object({
 });
 
 export function registerRunRoutes(router: Router, ctx: AppContext): void {
+  /** 重新检查运行的目标节点（及其所在运行，便于界面回到原节点） */
+  const targetOf = (nodeId: string | null): { nodeId: string; runId: string; title: string; type: string } | null => {
+    const node = nodeId ? ctx.repos.nodes.get(nodeId) : undefined;
+    return node ? { nodeId: node.id, runId: node.runId, title: node.title, type: node.type } : null;
+  };
   router.post('/v1/runs', async (request) => {
     const parsed = CreateRunRequestSchema.safeParse(request.body);
     if (!parsed.success) throw badRequest('运行参数不合法', parsed.error.issues);
@@ -59,6 +64,7 @@ export function registerRunRoutes(router: Router, ctx: AppContext): void {
       scope: JSON.parse(run.scope),
       modelRef: JSON.parse(run.modelRef),
       depth: run.depth,
+      target: targetOf(run.targetNodeId),
       status: run.status,
       paused: run.paused,
       stopReason: run.stopReason,
@@ -212,6 +218,7 @@ export function registerRunRoutes(router: Router, ctx: AppContext): void {
       lensId: run.lensId,
       lensVersion: run.lensVersion,
       depth: run.depth,
+      target: targetOf(run.targetNodeId),
       status: run.status,
       startedAt: run.startedAt,
       endedAt: run.endedAt,
