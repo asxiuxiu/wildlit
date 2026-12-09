@@ -5,3 +5,6 @@ export * from './schemas/settings';
 export * from './schemas/source';
 export * from './schemas/tools';
 export * from './schemas/run';
+export * from './schemas/graph';
+export * from './graph/project';
+export * from './graph/undo';

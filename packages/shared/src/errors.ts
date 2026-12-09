@@ -10,6 +10,7 @@ export const ERROR_MESSAGES = {
   INVALID_CHAPTERS: '章节操作不合法',
   DB_ERROR: '本地数据读写失败',
   INTERNAL: '服务内部错误',
+  NOT_YET_AVAILABLE: '该操作在当前阶段尚未开放',
   ECONNREFUSED: '连接被拒绝。确认地址正确，且该服务正在运行。',
   ENOTFOUND: '无法解析该地址。检查域名拼写或网络代理。',
   TIMEOUT: '连接超时。可能是网络慢或服务无响应。',
