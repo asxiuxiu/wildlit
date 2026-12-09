@@ -5,6 +5,7 @@ export type View =
   | { kind: 'import' }
   | { kind: 'reader'; bookId: string; chapterOrdinal?: number }
   | { kind: 'reslice'; bookId: string }
+  | { kind: 'analysis'; bookId: string; runId?: string }
   | { kind: 'settings' }
   | { kind: 'future'; section: 'practice' | 'method' | 'records' | 'settings' };
 

@@ -4,10 +4,17 @@ import { BlockRepo } from './repos/blockRepo';
 import { BookRepo } from './repos/bookRepo';
 import { ChapterRepo } from './repos/chapterRepo';
 import { ContentRepo } from './repos/contentRepo';
+import { EdgeRepo } from './repos/edgeRepo';
+import { EvidenceRepo } from './repos/evidenceRepo';
+import { LensRepo } from './repos/lensRepo';
+import { NodeRepo } from './repos/nodeRepo';
 import { PositionRepo } from './repos/positionRepo';
+import { RunRejectedRepo } from './repos/runRejectedRepo';
+import { RunRepo } from './repos/runRepo';
 import { SearchRepo } from './repos/searchRepo';
 import { SettingsRepo } from './repos/settingsRepo';
 import { SourceRepo } from './repos/sourceRepo';
+import { ToolCallRepo } from './repos/toolCallRepo';
 
 export interface Repos {
   db: Db;
@@ -19,6 +26,13 @@ export interface Repos {
   settings: SettingsRepo;
   search: SearchRepo;
   sources: SourceRepo;
+  lens: LensRepo;
+  runs: RunRepo;
+  toolCalls: ToolCallRepo;
+  runRejected: RunRejectedRepo;
+  nodes: NodeRepo;
+  edges: EdgeRepo;
+  evidence: EvidenceRepo;
 }
 
 export function createRepos(db: Db): Repos {
@@ -32,6 +46,13 @@ export function createRepos(db: Db): Repos {
     settings: new SettingsRepo(db),
     search: new SearchRepo(db),
     sources: new SourceRepo(db),
+    lens: new LensRepo(db),
+    runs: new RunRepo(db),
+    toolCalls: new ToolCallRepo(db),
+    runRejected: new RunRejectedRepo(db),
+    nodes: new NodeRepo(db),
+    edges: new EdgeRepo(db),
+    evidence: new EvidenceRepo(db),
   };
 }
 
@@ -58,3 +79,17 @@ export { SearchRepo } from './repos/searchRepo';
 export type { SearchHit } from './repos/searchRepo';
 export { SourceRepo } from './repos/sourceRepo';
 export type { SourceRow } from './repos/sourceRepo';
+export { LensRepo } from './repos/lensRepo';
+export type { LensRow } from './repos/lensRepo';
+export { RunRepo } from './repos/runRepo';
+export type { RunRow, RunStatus } from './repos/runRepo';
+export { ToolCallRepo } from './repos/toolCallRepo';
+export type { ToolCallRow } from './repos/toolCallRepo';
+export { RunRejectedRepo } from './repos/runRejectedRepo';
+export type { RunRejectedRow } from './repos/runRejectedRepo';
+export { NodeRepo } from './repos/nodeRepo';
+export type { NodeRow, NodeStatus } from './repos/nodeRepo';
+export { EdgeRepo } from './repos/edgeRepo';
+export type { EdgeRow } from './repos/edgeRepo';
+export { EvidenceRepo } from './repos/evidenceRepo';
+export type { EvidenceRow, EvidenceStatus, LocatedBy } from './repos/evidenceRepo';

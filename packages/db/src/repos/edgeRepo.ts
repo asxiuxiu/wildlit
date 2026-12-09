@@ -1,0 +1,86 @@
+import { randomUUID } from 'node:crypto';
+import type { Db } from '../driver';
+
+export interface EdgeRow {
+  id: string;
+  runId: string;
+  bookId: string;
+  fromNode: string;
+  toNode: string;
+  type: string;
+  note: string;
+  createdAt: string;
+}
+
+interface RawEdgeRow {
+  id: string;
+  run_id: string;
+  book_id: string;
+  from_node: string;
+  to_node: string;
+  type: string;
+  note: string;
+  created_at: string;
+}
+
+function toEdge(row: RawEdgeRow): EdgeRow {
+  return {
+    id: row.id,
+    runId: row.run_id,
+    bookId: row.book_id,
+    fromNode: row.from_node,
+    toNode: row.to_node,
+    type: row.type,
+    note: row.note,
+    createdAt: row.created_at,
+  };
+}
+
+export class EdgeRepo {
+  constructor(private readonly db: Db) {}
+
+  insert(input: {
+    runId: string;
+    bookId: string;
+    fromNode: string;
+    toNode: string;
+    type: string;
+    note: string;
+  }): EdgeRow {
+    const id = `e_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO edge (id, run_id, book_id, from_node, to_node, type, note, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(id, input.runId, input.bookId, input.fromNode, input.toNode, input.type, input.note, now);
+    return this.get(id)!;
+  }
+
+  get(id: string): EdgeRow | undefined {
+    const row = this.db.prepare('SELECT * FROM edge WHERE id = ?').get(id) as RawEdgeRow | undefined;
+    return row ? toEdge(row) : undefined;
+  }
+
+  findDuplicate(fromNode: string, toNode: string, type: string): EdgeRow | undefined {
+    const row = this.db
+      .prepare('SELECT * FROM edge WHERE from_node = ? AND to_node = ? AND type = ?')
+      .get(fromNode, toNode, type) as RawEdgeRow | undefined;
+    return row ? toEdge(row) : undefined;
+  }
+
+  listByRun(runId: string): EdgeRow[] {
+    const rows = this.db
+      .prepare('SELECT * FROM edge WHERE run_id = ? ORDER BY created_at')
+      .all(runId) as RawEdgeRow[];
+    return rows.map(toEdge);
+  }
+
+  listByBook(bookId: string): EdgeRow[] {
+    const rows = this.db
+      .prepare('SELECT * FROM edge WHERE book_id = ? ORDER BY created_at')
+      .all(bookId) as RawEdgeRow[];
+    return rows.map(toEdge);
+  }
+}

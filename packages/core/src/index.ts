@@ -40,3 +40,38 @@ export { locateQuote } from './anchor/locate';
 
 export { parsePresets, getPreset } from './model/preset';
 export type { ProviderPreset, ProviderProtocol, ModelInfo } from './model/preset';
+
+export { LensSpecSchema } from './lens/spec';
+export type { LensSpec, LensScope, EvidencePolicy, OutputContract, ExerciseHooks } from './lens/spec';
+
+export {
+  NODE_TYPE_REGISTRY,
+  getNodeType,
+  isValidNodeType,
+  OpeningModeSchema,
+  OpeningModeAttrsSchema,
+  ProtagonistSetupAttrsSchema,
+  DesireConflictAttrsSchema,
+  FirstConflictAttrsSchema,
+  InfoDeliveryAttrsSchema,
+  ExpectationStrengthSchema,
+  ExpectationAttrsSchema,
+  ChapterHookTypeSchema,
+  ChapterHookAttrsSchema,
+} from './lens/nodeTypes';
+export type {
+  NodeTypeDef,
+  OpeningMode,
+  OpeningModeAttrs,
+  ProtagonistSetupAttrs,
+  DesireConflictAttrs,
+  FirstConflictAttrs,
+  InfoDeliveryAttrs,
+  ExpectationStrength,
+  ExpectationAttrs,
+  ChapterHookType,
+  ChapterHookAttrs,
+} from './lens/nodeTypes';
+
+export { RELATION_TYPE_REGISTRY, getRelationType, isValidRelationType } from './lens/relationTypes';
+export type { RelationTypeDef } from './lens/relationTypes';

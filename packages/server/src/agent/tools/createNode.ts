@@ -1,0 +1,143 @@
+import type { CreateNodeInput, CreateNodeOutput } from '@inkframe/shared';
+import { locateQuote, isValidNodeType, getNodeType } from '@inkframe/core';
+import { blockTextOf } from '@inkframe/core';
+import type { ToolContext } from './context';
+
+export function createNode(ctx: ToolContext, input: CreateNodeInput): CreateNodeOutput {
+  if (!isValidNodeType(input.type)) {
+    return {
+      ok: false,
+      reason: 'invalid_node_type',
+      hint: `节点类型 "${input.type}" 不在镜头白名单内`,
+    };
+  }
+
+  const nodeType = getNodeType(input.type)!;
+  const attrsResult = nodeType.attrsSchema.safeParse(input.attrs);
+  if (!attrsResult.success) {
+    return {
+      ok: false,
+      reason: 'invalid_attrs',
+      hint: `attrs 校验失败: ${attrsResult.error.message}`,
+    };
+  }
+
+  if (input.title.length < 2 || input.title.length > 40) {
+    return {
+      ok: false,
+      reason: 'invalid_title',
+      hint: 'title 长度必须在 2-40 字之间',
+    };
+  }
+
+  if (input.summary.length < 10 || input.summary.length > 600) {
+    return {
+      ok: false,
+      reason: 'invalid_summary',
+      hint: 'summary 长度必须在 10-600 字之间',
+    };
+  }
+
+  if (input.evidence.length === 0) {
+    return {
+      ok: false,
+      reason: 'evidence_required',
+      hint: '该镜头要求每个节点至少有一条证据',
+    };
+  }
+
+  const text = ctx.repos.contents.getText(ctx.bookId);
+  if (!text) throw new Error('正文缺失');
+
+  const allBlocks = ctx.repos.blocks.offsets(ctx.bookId);
+  const blockTexts = allBlocks.map((block) => ({
+    id: block.id,
+    text: blockTextOf(text, block),
+    kind: block.kind,
+  }));
+
+  const locatedEvidence: Array<{
+    index: number;
+    status: 'resolved' | 'unresolved';
+    blockId?: number;
+    charStart?: number;
+    charEnd?: number;
+    quote?: string;
+    locatedBy?: string;
+  }> = [];
+
+  for (let i = 0; i < input.evidence.length; i += 1) {
+    const ev = input.evidence[i]!;
+    if (ev.quote.length < 12) {
+      return {
+        ok: false,
+        reason: 'quote_too_short',
+        index: i,
+        quote: ev.quote,
+        hint: '引文长度必须不少于 12 字',
+      };
+    }
+
+    const located = locateQuote(blockTexts, ev.quote, ev.nearBlock);
+
+    if (located.status === 'unresolved') {
+      return {
+        ok: false,
+        reason: 'unresolved_evidence',
+        index: i,
+        quote: ev.quote,
+        hint: '该引文未在原文中找到，请逐字复制原文，不要改写或省略',
+      };
+    }
+
+    if (!ctx.allowedBlocks.has(located.blockStart)) {
+      return {
+        ok: false,
+        reason: 'evidence_out_of_scope',
+        index: i,
+        quote: ev.quote,
+        hint: '证据位置不在允许范围内，请先申请扩大范围',
+      };
+    }
+
+    locatedEvidence.push({
+      index: i,
+      status: 'resolved',
+      blockId: located.blockStart,
+      charStart: located.charStart,
+      charEnd: located.charEnd,
+      quote: located.quote,
+      locatedBy: located.locatedBy,
+    });
+  }
+
+  const node = ctx.repos.nodes.insert({
+    runId: ctx.runId,
+    bookId: ctx.bookId,
+    type: input.type,
+    title: input.title,
+    summary: input.summary,
+    attrs: JSON.stringify(input.attrs),
+  });
+
+  for (const ev of locatedEvidence) {
+    ctx.repos.evidence.insert({
+      nodeId: node.id,
+      blockId: ev.blockId!,
+      charStart: ev.charStart!,
+      charEnd: ev.charEnd!,
+      quote: ev.quote!,
+      status: 'resolved',
+      locatedBy: ev.locatedBy as 'exact' | 'near' | 'scan',
+    });
+  }
+
+  return {
+    ok: true,
+    nodeId: node.id,
+    evidence: locatedEvidence.map((ev) => ({
+      index: ev.index,
+      status: ev.status,
+    })),
+  };
+}

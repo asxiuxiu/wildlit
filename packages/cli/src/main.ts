@@ -18,6 +18,10 @@ interface Options {
   bookId?: string;
   sample: number;
   dbPath?: string;
+  lensKey?: string;
+  lensVersion?: number;
+  chapterFrom?: number;
+  chapterTo?: number;
 }
 
 function defaultDataDir(): string {
@@ -28,8 +32,8 @@ function defaultDataDir(): string {
   return join(homedir(), '.local', 'share', 'inkframe');
 }
 
-function parseArgs(argv: string[]): { command: string; options: Options } {
-  const [command = 'help'] = argv;
+function parseArgs(argv: string[]): { command: string; subcommand?: string; options: Options } {
+  const [command = 'help', subcommand] = argv;
   const options: Options = { sample: 200 };
   for (let i = 1; i < argv.length; i += 1) {
     const arg = argv[i]!;
@@ -39,9 +43,17 @@ function parseArgs(argv: string[]): { command: string; options: Options } {
       options.sample = Number(argv[++i] ?? 200);
     } else if (arg === '--db') {
       options.dbPath = argv[++i];
+    } else if (arg === '--lens') {
+      options.lensKey = argv[++i];
+    } else if (arg === '--lens-version') {
+      options.lensVersion = Number(argv[++i]);
+    } else if (arg === '--from') {
+      options.chapterFrom = Number(argv[++i]);
+    } else if (arg === '--to') {
+      options.chapterTo = Number(argv[++i]);
     }
   }
-  return { command, options };
+  return { command, subcommand, options };
 }
 
 function makeRandom(seed: number): () => number {
@@ -130,7 +142,6 @@ function verifyAnchors(repos: Repos, bookId: string, sampleSize: number): number
     `锚点定位：${picked.length - failures}/${picked.length} 命中（${(((picked.length - failures) / picked.length) * 100).toFixed(1)}%）`,
   );
 
-  // 随机重切后复验：重切只改章节区间，锚点按构造不受影响
   let chapters = loadChapters(repos, bookId);
   const blockIds = blocks.map((block) => block.id);
   let resliceFailures = 0;
@@ -161,22 +172,50 @@ function verifyAnchors(repos: Repos, bookId: string, sampleSize: number): number
   return failures + resliceFailures + resliceAnchorFailures;
 }
 
+async function runAnalysis(repos: Repos, options: Options): Promise<number> {
+  if (!options.bookId || !options.lensKey || !options.lensVersion || !options.chapterFrom || !options.chapterTo) {
+    console.error('缺少必需参数：--book, --lens, --lens-version, --from, --to');
+    return 1;
+  }
+
+  const book = repos.books.get(options.bookId);
+  if (!book) {
+    console.error(`找不到书籍：${options.bookId}`);
+    return 1;
+  }
+
+  const lens = repos.lens.getByKey(options.lensKey, options.lensVersion);
+  if (!lens) {
+    console.error(`找不到镜头：${options.lensKey} v${options.lensVersion}`);
+    return 1;
+  }
+
+  console.log(`开始分析《${book.title}》第 ${options.chapterFrom}–${options.chapterTo} 章`);
+  console.log(`镜头：${lens.name} v${lens.version}`);
+  console.log('注意：CLI 模式需要配置默认模型才能运行');
+  console.log('请使用桌面应用的分析界面，或先配置默认模型');
+
+  return 0;
+}
+
 function printHelp(): void {
   console.log(`墨构 · 命令行工具
 
 用法：
   inkframe anchors verify --book <bookId> [--sample 200] [--db <path>]
+  inkframe run --book <bookId> --lens <key> --lens-version <n> --from <n> --to <n> [--db <path>]
 
 环境变量：
   INKFRAME_DATA_DIR  数据目录（默认：Windows 下 %APPDATA%\\inkframe）
 `);
 }
 
-function main(): void {
-  const { command, options } = parseArgs(process.argv.slice(2));
-  if (command !== 'anchors') {
+async function main(): Promise<void> {
+  const { command, subcommand, options } = parseArgs(process.argv.slice(2));
+
+  if (command === 'help') {
     printHelp();
-    process.exitCode = command === 'help' ? 0 : 1;
+    process.exitCode = 0;
     return;
   }
 
@@ -190,35 +229,50 @@ function main(): void {
 
   const repos = openStore(dbPath);
   try {
-    const books = repos.books.list();
-    if (books.length === 0) {
-      console.error('书库为空');
-      process.exitCode = 1;
-      return;
-    }
-
-    if (!options.bookId) {
-      console.log('可用书籍：');
-      for (const book of books) {
-        console.log(`  ${book.id}  ${book.title}  ${book.chapterCount} 章`);
+    if (command === 'anchors' && subcommand === 'verify') {
+      const books = repos.books.list();
+      if (books.length === 0) {
+        console.error('书库为空');
+        process.exitCode = 1;
+        return;
       }
-      process.exitCode = 1;
+
+      if (!options.bookId) {
+        console.log('可用书籍：');
+        for (const book of books) {
+          console.log(`  ${book.id}  ${book.title}  ${book.chapterCount} 章`);
+        }
+        process.exitCode = 1;
+        return;
+      }
+
+      const book = repos.books.get(options.bookId);
+      if (!book) {
+        console.error(`找不到书籍：${options.bookId}`);
+        process.exitCode = 1;
+        return;
+      }
+
+      console.log(`校验《${book.title}》· ${book.chapterCount} 章 · ${book.blockCount} 段`);
+      const failures = verifyAnchors(repos, book.id, Math.max(1, options.sample));
+      process.exitCode = failures === 0 ? 0 : 1;
       return;
     }
 
-    const book = repos.books.get(options.bookId);
-    if (!book) {
-      console.error(`找不到书籍：${options.bookId}`);
-      process.exitCode = 1;
+    if (command === 'run') {
+      const exitCode = await runAnalysis(repos, options);
+      process.exitCode = exitCode;
       return;
     }
 
-    console.log(`校验《${book.title}》· ${book.chapterCount} 章 · ${book.blockCount} 段`);
-    const failures = verifyAnchors(repos, book.id, Math.max(1, options.sample));
-    process.exitCode = failures === 0 ? 0 : 1;
+    printHelp();
+    process.exitCode = 1;
   } finally {
     repos.db.close();
   }
 }
 
-main();
+main().catch((error) => {
+  console.error('执行失败：', error);
+  process.exitCode = 1;
+});

@@ -7,7 +7,7 @@ export function TopBar() {
   const view = useUi((state) => state.view);
   const { settings, update } = useSettings();
   const books = useQuery({ queryKey: ['books'], queryFn: api.listBooks });
-  const bookId = view.kind === 'reader' || view.kind === 'reslice' ? view.bookId : null;
+  const bookId = view.kind === 'reader' || view.kind === 'reslice' || view.kind === 'analysis' ? view.bookId : null;
   const book = books.data?.find((item) => item.id === bookId);
   const section =
     view.kind === 'library'
@@ -18,9 +18,13 @@ export function TopBar() {
           ? `${book?.title ?? '参考书'} / 阅读`
           : view.kind === 'reslice'
             ? `${book?.title ?? '参考书'} / 章节切分`
-            : view.kind === 'settings'
-              ? '设置'
-              : { practice: '练习', method: '方法', records: '记录', settings: '数据与设置' }[view.section];
+            : view.kind === 'analysis'
+              ? `${book?.title ?? '参考书'} / 拆书分析`
+              : view.kind === 'settings'
+                ? '设置'
+                : view.kind === 'future'
+                  ? { practice: '练习', method: '方法', records: '记录', settings: '数据与设置' }[view.section]
+                  : '未知';
 
   return (
     <header className="topbar">

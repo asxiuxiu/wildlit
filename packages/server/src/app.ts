@@ -13,6 +13,8 @@ import { registerInspectRoutes } from './routes/inspect';
 import { registerSearchRoutes } from './routes/search';
 import { registerSettingsRoutes } from './routes/settings';
 import { registerSourceRoutes } from './routes/sources';
+import { registerRunRoutes } from './routes/runs';
+import { registerLensRoutes } from './routes/lens';
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
@@ -78,6 +80,8 @@ export function createApp(ctx: AppContext): Server {
   registerSearchRoutes(router, ctx);
   registerSettingsRoutes(router, ctx);
   registerSourceRoutes(router, ctx);
+  registerRunRoutes(router, ctx);
+  registerLensRoutes(router, ctx);
 
   return createServer(async (req, res) => {
     let url: URL;

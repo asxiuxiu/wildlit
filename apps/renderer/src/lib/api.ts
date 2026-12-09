@@ -7,6 +7,9 @@ import type {
   ModelRef,
   ProviderPreset,
   ReadPosition,
+  RunBudget,
+  RunScope,
+  RunStatus,
   SearchHit,
   Settings,
   SettingsPatch,
@@ -189,6 +192,81 @@ export const api = {
 
   putDefaultModel: (ref: ModelRef | null) =>
     request<ModelRef | null>('/v1/settings/default-model', { method: 'PUT', body: JSON.stringify(ref) }),
+
+  listLens: () =>
+    request<Array<{ id: string; key: string; version: number; name: string; builtin: boolean; spec: unknown }>>('/v1/lens'),
+
+  getLens: (key: string, version: number) =>
+    request<{ id: string; key: string; version: number; name: string; builtin: boolean; spec: unknown } | null>(
+      `/v1/lens/${encodeURIComponent(key)}/${version}`,
+    ),
+
+  seedBuiltinLens: () =>
+    request<{ seeded: boolean; message?: string }>('/v1/lens/seed-builtins', { method: 'POST' }),
+
+  createRun: (input: { bookId: string; lensKey: string; lensVersion: number; scope: RunScope; model: ModelRef; budget?: RunBudget }) =>
+    request<{ runId: string; status: RunStatus }>('/v1/runs', { method: 'POST', body: JSON.stringify(input) }),
+
+  getRun: (runId: string) =>
+    request<{
+      id: string;
+      bookId: string;
+      lensId: string;
+      lensVersion: number;
+      scope: RunScope;
+      modelRef: ModelRef;
+      status: RunStatus;
+      paused: boolean;
+      stopReason: string | null;
+      tokenIn: number;
+      tokenOut: number;
+      startedAt: string | null;
+      endedAt: string | null;
+      error: string | null;
+      nodes: Array<{
+        id: string;
+        type: string;
+        title: string;
+        summary: string;
+        attrs: Record<string, unknown>;
+        status: string;
+        incomplete: boolean;
+        createdAt: string;
+      }>;
+      edges: Array<{
+        id: string;
+        fromNode: string;
+        toNode: string;
+        type: string;
+        note: string;
+        createdAt: string;
+      }>;
+      toolCalls: Array<{
+        id: string;
+        seq: number;
+        tool: string;
+        args: unknown;
+        result: unknown;
+        ok: boolean;
+        error: string | null;
+        durationMs: number | null;
+        at: string;
+      }>;
+    }>(`/v1/runs/${encodeURIComponent(runId)}`),
+
+  pauseRun: (runId: string) =>
+    request<{ ok: boolean }>(`/v1/runs/${encodeURIComponent(runId)}/pause`, { method: 'POST' }),
+
+  resumeRun: (runId: string) =>
+    request<{ ok: boolean }>(`/v1/runs/${encodeURIComponent(runId)}/resume`, { method: 'POST' }),
+
+  cancelRun: (runId: string) =>
+    request<{ ok: boolean }>(`/v1/runs/${encodeURIComponent(runId)}/cancel`, { method: 'POST' }),
+
+  listBookRuns: (bookId: string) =>
+    request<Array<{ id: string; lensId: string; lensVersion: number; status: RunStatus; startedAt: string | null; endedAt: string | null }>>(
+      `/v1/books/${encodeURIComponent(bookId)}/runs`,
+    ),
 };
 
 export async function pickFile(): Promise<string | null> {

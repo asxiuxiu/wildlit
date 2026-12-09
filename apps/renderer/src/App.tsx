@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { AnalysisPage } from './analysis/AnalysisPage';
 import { ImportWizard } from './library/ImportWizard';
 import { LibraryPage } from './library/LibraryPage';
 import { ReslicePage } from './library/ReslicePage';
@@ -49,6 +50,7 @@ export function App() {
       {view.kind === 'import' ? <ImportWizard onDone={(bookId) => { setCurrentChapter(1); setView({ kind: 'reader', bookId }); }} onCancel={() => setView({ kind: 'library' })} /> : null}
       {view.kind === 'reader' ? <Reader bookId={view.bookId} initialOrdinal={view.chapterOrdinal} /> : null}
       {view.kind === 'reslice' ? <ReslicePage bookId={view.bookId} /> : null}
+      {view.kind === 'analysis' ? <AnalysisPage bookId={view.bookId} runId={view.runId} /> : null}
       {view.kind === 'settings' ? <SettingsPage /> : null}
       {view.kind === 'future' ? <FuturePage section={view.section} /> : null}
     </Shell>

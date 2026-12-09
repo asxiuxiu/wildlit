@@ -1,0 +1,36 @@
+{
+  "key": "golden3",
+  "version": 1,
+  "name": "黄金三章",
+  "description": "拆解开篇为什么能让人追读：切入方式、主角建立、欲望与困境、首个冲突、信息投放、期待、章末钩子。",
+  "questions": [
+    "开篇第一段用什么把读者按进故事里？",
+    "主角在第几段出现，读者第一眼知道他什么？",
+    "他想要什么，什么挡着，失败会失去什么？",
+    "第一个冲突由谁触发，如何升级？",
+    "世界观信息是嵌在行动里，还是停下来讲解？",
+    "每章结束时读者还想知道什么？"
+  ],
+  "scope": "chapter-range",
+  "minChapters": 1,
+  "maxChapters": 5,
+  "nodeTypes": [
+    "opening_mode",
+    "protagonist_setup",
+    "desire_conflict",
+    "first_conflict",
+    "info_delivery",
+    "expectation",
+    "chapter_hook"
+  ],
+  "relationTypes": ["follows", "causes", "foreshadows", "reinforces", "pays_off", "escalates"],
+  "evidencePolicy": "required",
+  "outputContract": {
+    "minNodes": 6,
+    "requireEachNodeType": true
+  },
+  "exerciseHooks": {
+    "artifactKinds": ["opening"],
+    "feedbackFocus": ["期待链", "章末钩子", "信息投放"]
+  }
+}
