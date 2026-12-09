@@ -3,7 +3,7 @@ import type { AppContext } from '../context';
 import { badRequest, notFound } from '../http';
 import type { Router } from '../router';
 import { RunScopeSchema, RunBudgetSchema, ModelRefSchema } from '@inkframe/shared';
-import { startRun, pauseRun, resumeRun, cancelRun, decideRunScope, getRunSnapshot } from '../agent/harness/run';
+import { startRun, pauseRun, resumeRun, cancelRun, decideRunScope, getRunSnapshot, isRunInProcess } from '../agent/harness/run';
 import { subscribeRunEvents } from '../agent/harness/events';
 
 const TERMINAL = new Set(['done', 'failed', 'cancelled']);
@@ -125,6 +125,7 @@ export function registerRunRoutes(router: Router, ctx: AppContext): void {
       closed = true;
       unsubscribe();
       clearInterval(heartbeat);
+      clearInterval(poller);
       res.end();
     };
     const write = (seq: number, t: string, payload: string): void => {
@@ -139,6 +140,12 @@ export function registerRunRoutes(router: Router, ctx: AppContext): void {
       else write(event.seq, event.t, payload);
     });
     const heartbeat = setInterval(() => { if (!closed) res.write(': ping\n\n'); }, 15_000);
+    // 其他进程（如 CLI）驱动的运行没有本进程事件，改为轮询 run_event 续传
+    const poller = setInterval(() => {
+      if (closed || replaying || isRunInProcess(runId)) return;
+      for (const row of ctx.repos.runEvents.listAfter(runId, last)) write(row.seq, row.t, row.payload);
+      if (!closed && TERMINAL.has(ctx.repos.runs.get(runId)?.status ?? '')) close();
+    }, 400);
     req.on('close', close);
 
     for (const row of ctx.repos.runEvents.listAfter(runId, last)) write(row.seq, row.t, row.payload);

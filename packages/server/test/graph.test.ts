@@ -101,6 +101,11 @@ describe('S3 图谱接口', () => {
     expect(toTable(data).map((row) => row.id).sort()).toEqual(tree);
     expect(toSceneFlow(data).nodes.map((node) => node.id).sort()).toEqual(tree);
     expect(data.edges[0]!.typeLabel).toBe('强化');
+    // 建节点成功后附带进度事实：各类型数量与尚缺类型
+    const created = context.repos.toolCalls.listByRun(context.runId).filter((call) => call.tool === 'create_node' && call.ok).map((call) => JSON.parse(call.result!) as { progress: { missing: string[] }; note: string });
+    expect(created[0]!.progress.missing).toEqual(['protagonist_setup']);
+    expect(created[1]!.progress.missing).toEqual([]);
+    expect(created[1]!.note).toContain('可以连接关系后 conclude');
   });
 
   it('SSE 回放：事件先落库，node 数在 run.end 时与图一致；after 续传不重不漏', async () => {

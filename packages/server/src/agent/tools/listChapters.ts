@@ -26,6 +26,7 @@ export function listChapters(ctx: ToolContext, _input: ListChaptersInput): ListC
       ordinal: chapter.ordinal,
       title: chapter.title,
       chars: charCounts.get(chapter.ordinal) ?? 0,
+      paragraphs: chapter.endBlock - chapter.startBlock + 1,
     })),
   };
 }

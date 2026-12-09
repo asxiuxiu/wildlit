@@ -1,5 +1,5 @@
 import type { LensSpec } from '@inkframe/core';
-import { NODE_TYPE_REGISTRY, RELATION_TYPE_REGISTRY } from '@inkframe/core';
+import { describeSchema, NODE_TYPE_REGISTRY, RELATION_TYPE_REGISTRY } from '@inkframe/core';
 
 export interface PromptContext {
   lens: LensSpec;
@@ -35,7 +35,7 @@ export function buildLensPrompt(lens: LensSpec): string {
     .map((type) => {
       const def = NODE_TYPE_REGISTRY[type];
       if (!def) return `- ${type}: 未知类型`;
-      return `- ${type} (${def.label})`;
+      return `- ${type}（${def.label}）attrs: ${describeSchema(def.attrsSchema)}`;
     })
     .join('\n');
 
@@ -52,7 +52,7 @@ ${lens.description}
 分析问题：
 ${lens.questions.map((q, i) => `${i + 1}. ${q}`).join('\n')}
 
-可用节点类型：
+可用节点类型（attrs 必须正好使用这些字段名，枚举只能取列出的值）：
 ${nodeTypesDesc}
 
 可用关系类型：

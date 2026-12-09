@@ -64,6 +64,11 @@ export const DEFAULT_RUN_BUDGET: RunBudget = {
 
 class RunCancelled extends Error {}
 
+/** 运行是否由本进程驱动（CLI 等其他进程驱动的运行不在这里） */
+export function isRunInProcess(runId: string): boolean {
+  return activeRuns.has(runId);
+}
+
 function getActive(runId: string): ActiveRun {
   const active = activeRuns.get(runId);
   if (!active) throw new Error('RUN_NOT_ACTIVE');
@@ -128,10 +133,11 @@ function summaryFor(tool: string, result: unknown): string {
 }
 
 function targetForCall(repos: Repos, bookId: string, tool: string, input: unknown): { chapterOrdinal: number; chapterTitle: string; blockId: number; charStart: number; charEnd: number; quote: string } | undefined {
-  if (tool !== 'read_blocks' || !input || typeof input !== 'object' || !('chapter' in input) || typeof input.chapter !== 'number' || !('from' in input) || typeof input.from !== 'number') return undefined;
+  if (tool !== 'read_blocks' || !input || typeof input !== 'object' || !('chapter' in input) || typeof input.chapter !== 'number') return undefined;
   const chapter = repos.chapters.list(bookId).find((item) => item.ordinal === input.chapter);
   if (!chapter) return undefined;
-  const blockId = chapter.startBlock + input.from - 1;
+  const from = 'from' in input && typeof input.from === 'number' && input.from > 0 ? input.from : 1;
+  const blockId = chapter.startBlock + from - 1;
   return { chapterOrdinal: chapter.ordinal, chapterTitle: chapter.title, blockId, charStart: 0, charEnd: 0, quote: '' };
 }
 
@@ -161,6 +167,22 @@ export function failInterruptedRuns(repos: Repos, idleMs = 10 * 60_000): number 
     repos.runs.update(run.id, { status: 'failed', error: 'INTERRUPTED: 本地服务在运行中停止，已保留产生的节点', endedAt: new Date().toISOString() });
   }
   return stuck.length;
+}
+
+/**
+ * 建节点成功后附上本次运行的进度事实（各类型已建数量、尚缺类型），只提供信息，不拦截建节点。
+ * 真实模型走查里出现过同一类型连建十几个的循环：模型看不到自己已经建了什么。
+ */
+function withProgress(result: unknown, nodes: Array<{ type: string }>, lens: LensSpec): unknown {
+  const counts: Record<string, number> = {};
+  for (const node of nodes) counts[node.type] = (counts[node.type] ?? 0) + 1;
+  const missing = lens.nodeTypes.filter((type) => !counts[type]);
+  const latest = nodes.at(-1)?.type;
+  const repeated = latest && (counts[latest] ?? 0) >= 2
+    ? `本次运行已有 ${counts[latest]} 个 ${latest} 节点。只有在它们说明的是不同机制时才继续建同类节点。`
+    : '';
+  const next = missing.length > 0 ? `尚缺类型：${missing.join('、')}。` : '镜头要求的类型已齐，可以连接关系后 conclude。';
+  return { ...(result as object), progress: { created: counts, missing }, note: `${repeated}${next}` };
 }
 
 type AnchorSummaryShape = { chapterOrdinal: number; chapterTitle: string; blockId: number; charStart: number; charEnd: number; quote: string };
@@ -333,6 +355,7 @@ export async function runHarness(options: HarnessOptions): Promise<void> {
               if (call.name === 'create_node') journal.recordRejected({ reason: (result as { reason?: string }).reason ?? 'rejected', payload: result });
               errorText = summaryFor(call.name, result);
             }
+            if (call.name === 'create_node' && ok) result = withProgress(result, repos.nodes.listByRun(runId), lens);
             if (call.name === 'conclude' && ok) {
               const nodes = repos.nodes.listByRun(runId);
               const missingTypes = lens.nodeTypes.filter((type) => !nodes.some((node) => node.type === type));

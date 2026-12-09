@@ -1,4 +1,4 @@
-import type { ZodType } from 'zod';
+import type { ZodIssue, ZodType } from 'zod';
 import {
   ToolNameSchema,
   ListChaptersInputSchema,
@@ -22,8 +22,8 @@ export const toolInputSchemas = {
 };
 
 const DESCRIPTIONS = {
-  list_chapters: '列出本书章节及字数。开始阅读前先调用，根据章节实际长度规划 read_blocks 的读取范围。',
-  read_blocks: '按章节及相对段落序号读取原文。quote 必须逐字复制自这里返回的文本；maxChars 默认 12000。超范围时先调用 request_scope_expand。',
+  list_chapters: '列出本书章节、字数与段数（paragraphs）。开始阅读前先调用，按段数规划 read_blocks。',
+  read_blocks: '读原文。推荐 { chapter, from, to }：from/to 是章内段号，从 1 开始，最大为该章 paragraphs；省略 to 时读 100 段。返回里的 nextFrom 是续读的起点。也可用 { blockFrom, blockTo } 按返回的段落 id 连续读取。quote 必须逐字复制自返回的文本；maxChars 默认 12000。超范围时先调用 request_scope_expand。',
   search_book: '搜索原文以辅助定位。搜索命中不是分析依据，必须继续 read_blocks 阅读上下文后才能创建节点。',
   create_node: '用镜头规定的类型创建一个带逐字证据的节点。先阅读足够上下文，再填写该类型规定的 attrs；证据必须完整、不少于 12 字。',
   create_edge: '连接已创建的节点，from 和 to 使用 create_node 返回的 nodeId；关系类型必须属于当前镜头。',
@@ -118,6 +118,18 @@ export const toolDefinitions: ToolDefinition[] = Object.entries(toolInputSchemas
 
 export type ParsedToolInput = { ok: true; input: unknown } | { ok: false; error: { code: string; message: string } };
 
+/** 把参数校验错误写成模型能照着改的中文说明 */
+function explainIssue(issue: ZodIssue, value: unknown): string {
+  const path = issue.path.join('.') || 'input';
+  if (issue.code === 'too_small' && issue.type === 'string' && issue.path.at(-1) === 'quote') {
+    const quote = issue.path.reduce<unknown>((node, key) => (node && typeof node === 'object' ? (node as Record<string | number, unknown>)[key] : undefined), value);
+    const length = typeof quote === 'string' ? quote.length : 0;
+    return `${path} 只有 ${length} 字，证据至少 ${String(issue.minimum)} 字：把这句连同相邻的句子一起逐字复制，不要截短`;
+  }
+  if (issue.code === 'invalid_type' && issue.received === 'undefined') return `缺少必填字段 ${path}`;
+  return `${path}: ${issue.message}`;
+}
+
 export function parseToolInput(name: string, rawArguments: string | undefined, input: unknown): ParsedToolInput {
   if (!ToolNameSchema.safeParse(name).success) return { ok: false, error: { code: 'UNKNOWN_TOOL', message: `未知工具：${name}` } };
   const schema = toolInputSchemas[name as keyof typeof toolInputSchemas];
@@ -126,7 +138,7 @@ export function parseToolInput(name: string, rawArguments: string | undefined, i
     try {
       value = JSON.parse(rawArguments || '{}');
     } catch {
-      return { ok: false, error: { code: 'INVALID_JSON', message: '工具参数不是有效的 JSON，请修正后重试' } };
+      return { ok: false, error: { code: 'INVALID_JSON', message: '工具参数不是有效的 JSON，可能是输出过长被截断。请缩短 summary 与 attrs 的文字，证据每条一句，再重试' } };
     }
   }
   const parsed = schema.safeParse(value);
@@ -135,7 +147,7 @@ export function parseToolInput(name: string, rawArguments: string | undefined, i
       ok: false,
       error: {
         code: 'INVALID_TOOL_INPUT',
-        message: parsed.error.issues.map((issue) => `${issue.path.join('.') || 'input'}: ${issue.message}`).join('; '),
+        message: parsed.error.issues.map((issue) => explainIssue(issue, value)).join('；'),
       },
     };
   }

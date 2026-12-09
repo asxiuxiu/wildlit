@@ -1,5 +1,5 @@
 import type { CreateNodeInput, CreateNodeOutput } from '@inkframe/shared';
-import { locateQuote, isValidNodeType, getNodeType, LensSpecSchema } from '@inkframe/core';
+import { describeSchema, locateQuote, isValidNodeType, getNodeType, LensSpecSchema } from '@inkframe/core';
 import { blockTextOf } from '@inkframe/core';
 import type { ToolContext } from './context';
 
@@ -18,7 +18,7 @@ export function createNode(ctx: ToolContext, input: CreateNodeInput): CreateNode
     return {
       ok: false,
       reason: 'invalid_attrs',
-      hint: `attrs 校验失败: ${attrsResult.error.message}`,
+      hint: `${input.type} 的 attrs 必须是 ${describeSchema(nodeType.attrsSchema)}。问题：${attrsResult.error.issues.map((issue) => `${issue.path.join('.') || 'attrs'} ${issue.message}`).join('；')}。你给的字段：${Object.keys(input.attrs ?? {}).join('、') || '无'}`,
     };
   }
 

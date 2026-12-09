@@ -78,3 +78,4 @@ export type { RelationTypeDef } from './lens/relationTypes';
 
 export { stableHash, contentHash, childrenHash, computeValidity, CHILD_RELATION } from './graph/validity';
 export type { HashableNode, ChildLink, ValidityInput, ValidityEdge } from './graph/validity';
+export { describeSchema } from './lens/describe';
