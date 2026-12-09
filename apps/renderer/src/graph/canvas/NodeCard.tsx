@@ -1,0 +1,57 @@
+import { memo } from 'react';
+import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
+import type { GraphNode } from '@inkframe/shared';
+import { EvidenceCount, OriginTag, ReviewTag, ValidityTag } from '../StateBadges';
+
+export type NodeCardData = {
+  node: GraphNode;
+  evidenceTotal: number;
+  evidenceLocated: number;
+  /** 本次打开后才由真实事件创建的节点，原地淡入 */
+  entering: boolean;
+  related: boolean;
+};
+
+export type NodeCardNode = Node<NodeCardData, 'card'>;
+
+function NodeCardImpl({ data, selected }: NodeProps<NodeCardNode>) {
+  const { node, evidenceTotal, evidenceLocated, entering, related } = data;
+  const stale = node.validity === 'potentially_stale';
+  return (
+    <div
+      className="node-card"
+      data-selected={selected}
+      data-related={related}
+      data-stale={stale}
+      data-incomplete={node.incomplete}
+      data-entering={entering}
+      data-origin={node.origin}
+      data-testid={`flow-node-${node.id}`}
+      data-focus-id={node.id}
+    >
+      <Handle id="l" type="target" position={Position.Left} className="node-handle" isConnectable={false} />
+      <Handle id="t" type="target" position={Position.Top} className="node-handle" isConnectable={false} />
+      <Handle id="lt" type="source" position={Position.Left} className="node-handle" isConnectable={false} />
+      <Handle id="bs" type="source" position={Position.Bottom} className="node-handle" isConnectable={false} />
+      <Handle id="ts" type="source" position={Position.Top} className="node-handle" isConnectable={false} />
+      <Handle id="bt" type="target" position={Position.Bottom} className="node-handle" isConnectable={false} />
+      <Handle id="rt" type="target" position={Position.Right} className="node-handle" isConnectable={false} />
+      <div className="node-card-top">
+        <span className="node-card-type">{node.typeLabel}</span>
+        {node.review === 'disputed' ? <span className="node-card-flag" data-value="disputed">△ 有争议</span> : null}
+        <OriginTag origin={node.origin} />
+      </div>
+      <div className="node-card-title" title={node.title}>{node.title}</div>
+      <div className="node-card-bottom">
+        {node.incomplete ? <span className="state-tag" data-axis="incomplete">未完成</span> : <ReviewTag review={node.review} />}
+        <ValidityTag validity={node.validity} />
+        <span className="spacer" />
+        {node.incomplete ? null : <EvidenceCount total={evidenceTotal} located={evidenceLocated} />}
+      </div>
+      {stale ? <span className="node-card-fold" aria-hidden="true" /> : null}
+      <Handle id="r" type="source" position={Position.Right} className="node-handle" isConnectable={false} />
+    </div>
+  );
+}
+
+export const NodeCard = memo(NodeCardImpl);

@@ -1,0 +1,79 @@
+import { create } from 'zustand';
+import { emptyFilters, pushToken, type GraphFilters, type UndoToken, type ViewKey } from '@inkframe/shared';
+
+export interface CanvasViewport {
+  zoom: number;
+  x: number;
+  y: number;
+}
+
+/** 读者正在逐条查看的证据（阅读器右侧「原文证据」） */
+export interface EvidenceFocus {
+  runId: string;
+  nodeId: string;
+  index: number;
+}
+
+interface GraphUiState {
+  view: ViewKey;
+  setView: (view: ViewKey) => void;
+  selection: string | null;
+  select: (id: string | null) => void;
+  evidenceIndex: number;
+  setEvidenceIndex: (index: number) => void;
+  filters: GraphFilters;
+  setFilters: (filters: GraphFilters) => void;
+  dockOpen: boolean;
+  setDockOpen: (open: boolean) => void;
+  minimap: boolean;
+  setMinimap: (on: boolean) => void;
+  follow: boolean;
+  setFollow: (on: boolean) => void;
+  /** 画布当前视口，由画布实时写入，跳转时进 UndoToken */
+  canvas: CanvasViewport;
+  setCanvas: (canvas: CanvasViewport) => void;
+  stack: UndoToken[];
+  push: (token: UndoToken) => void;
+  pop: () => UndoToken | undefined;
+  /** 返回时待恢复的现场，由分析页消费 */
+  restore: UndoToken | null;
+  setRestore: (token: UndoToken | null) => void;
+  evidenceFocus: EvidenceFocus | null;
+  setEvidenceFocus: (focus: EvidenceFocus | null) => void;
+}
+
+const storedView = (): ViewKey => {
+  const value = window.localStorage.getItem('inkframe:graph:view');
+  return value === '1' || value === '2' || value === '3' ? value : '2';
+};
+
+export const useGraphUi = create<GraphUiState>((set, get) => ({
+  view: storedView(),
+  setView: (view) => { window.localStorage.setItem('inkframe:graph:view', view); set({ view }); },
+  selection: null,
+  select: (id) => set((state) => (state.selection === id ? {} : { selection: id, evidenceIndex: 0 })),
+  evidenceIndex: 0,
+  setEvidenceIndex: (index) => set({ evidenceIndex: index }),
+  filters: emptyFilters(),
+  setFilters: (filters) => set({ filters }),
+  dockOpen: window.localStorage.getItem('inkframe:graph:dock') !== '0',
+  setDockOpen: (open) => { window.localStorage.setItem('inkframe:graph:dock', open ? '1' : '0'); set({ dockOpen: open }); },
+  minimap: window.localStorage.getItem('inkframe:graph:minimap') !== '0',
+  setMinimap: (on) => { window.localStorage.setItem('inkframe:graph:minimap', on ? '1' : '0'); set({ minimap: on }); },
+  follow: true,
+  setFollow: (on) => set({ follow: on }),
+  canvas: { zoom: 1, x: 0, y: 0 },
+  setCanvas: (canvas) => set({ canvas }),
+  stack: [],
+  push: (token) => set((state) => ({ stack: pushToken(state.stack, token) })),
+  pop: () => {
+    const stack = get().stack;
+    const token = stack.at(-1);
+    if (token) set({ stack: stack.slice(0, -1) });
+    return token;
+  },
+  restore: null,
+  setRestore: (token) => set({ restore: token }),
+  evidenceFocus: null,
+  setEvidenceFocus: (focus) => set({ evidenceFocus: focus }),
+}));

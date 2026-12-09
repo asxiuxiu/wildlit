@@ -1,76 +1,203 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { filterGraph, type GraphEvidence, type ViewKey } from '@inkframe/shared';
 import { api } from '../lib/api';
+import { queryClient } from '../lib/queryClient';
 import { useUi } from '../store';
-import { RunPanel } from './RunPanel';
-import { ResultStream } from './ResultStream';
+import { useBook, useChapters, useRunDetail, useRunGraph } from '../graph/data';
+import { useLive, useRunStream } from '../graph/live';
+import { useGraphUi } from '../graph/state';
+import { viewScroll } from '../graph/scroll';
+import { FilterBar } from '../graph/FilterBar';
+import { ViewTabs } from '../graph/ViewTabs';
+import { GraphCanvas } from '../graph/canvas/GraphCanvas';
+import { StructureTree } from '../graph/tree/StructureTree';
+import { NodeTable } from '../graph/table/NodeTable';
+import { MismatchDialog } from '../graph/inspector/MismatchDialog';
+import { goto } from '../reader/jump';
+import { readStats } from './timeline';
+import { ScopeRequestDialog } from './ScopeRequestDialog';
 import { StartRunDialog } from './StartRunDialog';
+import { useActiveRun } from './useActiveRun';
 
-interface AnalysisPageProps {
-  bookId: string;
-  runId?: string;
+function isTyping(target: EventTarget | null): boolean {
+  const element = target as HTMLElement | null;
+  return !!element && (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.tagName === 'SELECT' || element.isContentEditable);
 }
 
-export function AnalysisPage({ bookId, runId }: AnalysisPageProps) {
-  const [book, setBook] = useState<{ title: string } | null>(null);
-  const [showStartDialog, setShowStartDialog] = useState(!runId);
-  const [currentRunId, setCurrentRunId] = useState(runId);
+export function AnalysisPage() {
+  const { bookId, runId, runsLoading } = useActiveRun();
   const setView = useUi((state) => state.setView);
-  const [history, setHistory] = useState<Array<{ id: string; status: string; startedAt: string | null }>>([]);
-  useEffect(() => {
-    api.listBooks().then((books) => {
-      const found = books.find((b) => b.id === bookId);
-      if (found) setBook({ title: found.title });
-    });
-  }, [bookId]);
+  const currentChapter = useUi((state) => state.currentChapter);
+  const book = useBook(bookId ?? '');
+  const chapters = useChapters(bookId ?? '');
+  const run = useRunDetail(runId);
+  const graphQuery = useRunGraph(runId);
+  const view = useGraphUi((state) => state.view);
+  const setGraphView = useGraphUi((state) => state.setView);
+  const selection = useGraphUi((state) => state.selection);
+  const select = useGraphUi((state) => state.select);
+  const filters = useGraphUi((state) => state.filters);
+  const setFilters = useGraphUi((state) => state.setFilters);
+  const restore = useGraphUi((state) => state.restore);
+  const inflight = useLive((state) => state.inflight);
+  const handoff = useLive((state) => state.handoff);
+  const [starting, setStarting] = useState(false);
+  const [mismatch, setMismatch] = useState<GraphEvidence | null>(null);
+  const [restoreToken] = useState(() => restore);
 
-  useEffect(() => {
-    void api.listBookRuns(bookId).then(setHistory);
-  }, [bookId, currentRunId]);
+  useRunStream(runId, bookId ?? '');
 
-  const handleRunStarted = (newRunId: string) => {
-    setCurrentRunId(newRunId);
-    setShowStartDialog(false);
+  const setStatus = useUi((state) => state.setStatus);
+  useEffect(() => { setStatus({ left: '本地工作区 · 已保存' }); }, [setStatus, runId]);
+
+  const fullGraph = graphQuery.data;
+  const graph = useMemo(() => (fullGraph ? filterGraph(fullGraph, filters) : undefined), [fullGraph, filters]);
+  const status = run.data?.status;
+  const live = status === 'running' || status === 'queued' || status === 'awaiting_scope';
+
+  // 选中节点时预取证据所在章的正文，跳转时直接落位，不等网络
+  useEffect(() => {
+    if (!selection || !fullGraph || !bookId || !chapters.data) return;
+    const ordinals = new Set((fullGraph.evidence[selection] ?? []).flatMap((item) => (item.anchor ? [item.anchor.chapterOrdinal] : [])));
+    for (const ordinal of ordinals) {
+      const chapter = chapters.data.find((item) => item.ordinal === ordinal);
+      if (!chapter) continue;
+      void queryClient.prefetchQuery({ queryKey: ['blocks', bookId, chapter.startBlock, chapter.endBlock], queryFn: () => api.getBlocks(bookId, chapter.startBlock, chapter.endBlock), staleTime: 60_000 });
+    }
+  }, [selection, fullGraph, bookId, chapters.data]);
+
+  // 返回原分析位置：焦点回到跳转前的节点或证据行，然后丢弃这次恢复
+  useEffect(() => {
+    if (!restoreToken || !fullGraph) return;
+    const timer = window.setTimeout(() => {
+      const target = document.querySelector<HTMLElement>(`[data-focus-id="${CSS.escape(restoreToken.focus.id)}"]`);
+      const focusable = target?.matches('button, [tabindex]') ? target : target?.querySelector<HTMLElement>('button') ?? target?.closest<HTMLElement>('[tabindex]');
+      focusable?.focus({ preventScroll: true });
+      useGraphUi.getState().setRestore(null);
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [restoreToken, fullGraph]);
+
+  useEffect(() => { viewScroll.current = restoreToken?.scrollTop ?? 0; }, [view, restoreToken]);
+
+  const open = (nodeId: string, index?: number): void => {
+    if (!fullGraph || !bookId || !runId) return;
+    const evidence = fullGraph.evidence[nodeId] ?? [];
+    const target = index ?? Math.max(0, evidence.findIndex((item) => item.located));
+    select(nodeId);
+    if (!evidence[target]?.located) {
+      setMismatch(evidence[target] ?? null);
+      return;
+    }
+    useGraphUi.getState().setEvidenceIndex(target);
+    goto({ bookId, runId, nodeId, evidence, index: target, focus: 'graph-node' });
   };
 
-  const handleBackToReader = () => {
-    setView({ kind: 'reader', bookId });
-  };
+  // 键盘：1 2 3 切视图，[ ] 切证据，Ctrl+J 收起运行坞
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.isComposing || isTyping(event.target) || document.querySelector('.modal-overlay')) return;
+      const mod = event.ctrlKey || event.metaKey;
+      if (mod && event.key.toLowerCase() === 'j') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const state = useGraphUi.getState();
+        state.setDockOpen(!state.dockOpen);
+        return;
+      }
+      if (mod || event.altKey) return;
+      if (event.key === '1' || event.key === '2' || event.key === '3') {
+        event.preventDefault();
+        setGraphView(event.key as ViewKey);
+        return;
+      }
+      if ((event.key === '[' || event.key === ']') && selection && fullGraph) {
+        const evidence = fullGraph.evidence[selection] ?? [];
+        if (evidence.length < 2) return;
+        event.preventDefault();
+        const state = useGraphUi.getState();
+        state.setEvidenceIndex((state.evidenceIndex + (event.key === ']' ? 1 : -1) + evidence.length) % evidence.length);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [selection, fullGraph, setGraphView]);
+
+  if (!bookId) return null;
+
+  const header = (
+    <header className="graph-head">
+      <div className="graph-head-row">
+        <h1 className="graph-title">{book?.title ?? '…'}<span className="meta"> · 拆书分析</span></h1>
+        <ViewTabs view={view} onChange={setGraphView} />
+        <span className="spacer" />
+        {fullGraph ? <span className="graph-count meta" data-testid="graph-count">{graph!.nodes.length === fullGraph.nodes.length ? `${fullGraph.nodes.length} 节点 · ${fullGraph.edges.length} 关系` : `显示 ${graph!.nodes.length} / ${fullGraph.nodes.length} 节点`}</span> : null}
+        <button type="button" className="btn btn-sm graph-drawer-toggle" data-drawer="sidebar" aria-label="打开分析索引">索引</button>
+        <button type="button" className="btn btn-sm graph-drawer-toggle" data-drawer="inspector" aria-label="打开节点详情">详情</button>
+      </div>
+      {fullGraph ? <FilterBar graph={fullGraph} filters={filters} onChange={setFilters} /> : null}
+    </header>
+  );
+
+  let body: ReactNode;
+  if (!runId) {
+    body = runsLoading ? <div className="canvas-skeleton"><div className="skeleton-card" /><div className="skeleton-card" /><div className="skeleton-card" /></div> : (
+      <div className="graph-state" data-testid="analysis-empty">
+        <h2>这本书还没有分析记录</h2>
+        <p>选择 1–5 章和镜头，Agent 会读原文、引证据、建节点。过程中每一步都能看到。</p>
+        <button type="button" className="btn btn-primary" onClick={() => setStarting(true)}>开始分析</button>
+      </div>
+    );
+  } else if (graphQuery.isError && !fullGraph) {
+    body = (
+      <div className="graph-state" role="alert">
+        <h2>分析结果没有加载出来</h2>
+        <p className="mono meta">{(graphQuery.error as Error).message}</p>
+        <button type="button" className="btn" onClick={() => void graphQuery.refetch()}>重试</button>
+      </div>
+    );
+  } else if (!fullGraph || !graph) {
+    body = <div className="canvas-skeleton" aria-busy="true" aria-label="正在载入分析"><div className="skeleton-card" /><div className="skeleton-card" /><div className="skeleton-card" /></div>;
+  } else if (fullGraph.nodes.length === 0 && inflight.length === 0) {
+    const stats = readStats(run.data?.toolCalls ?? []);
+    if (live) {
+      const chapterNo = stats.lastChapter ?? run.data?.scope.chapterFrom ?? 1;
+      body = (
+        <div className="graph-state" data-testid="analysis-reading">
+          <h2>正在读取第 {chapterNo} 章…</h2>
+          <p>已读 {stats.paragraphs.toLocaleString('zh-CN')} 段。节点会在证据定位成功后逐个出现在这里。</p>
+        </div>
+      );
+    } else {
+      const calls = run.data?.toolCalls ?? [];
+      const rejected = calls.filter((call) => call.tool === 'create_node' && !call.ok).length;
+      const reason = run.data?.stopReason?.startsWith('budget:') ? '预算耗尽，Agent 在建节点前停止了。' : rejected > 0 ? `${rejected} 次建节点都因证据无法定位被拒绝。` : calls.length === 0 ? '模型没有调用任何工具。' : run.data?.status === 'failed' ? `运行失败：${run.data.error ?? '未知错误'}` : run.data?.status === 'cancelled' ? '运行在产生节点前被取消。' : '模型没有创建节点。';
+      body = (
+        <div className="graph-state" data-testid="analysis-zero">
+          <h2>这次运行没有产生节点</h2>
+          <p>{reason}</p>
+          <button type="button" className="btn btn-primary" onClick={() => setStarting(true)}>重新运行</button>
+        </div>
+      );
+    }
+  } else {
+    const common = { selection, onSelect: select, onOpen: (id: string) => open(id) };
+    body = (
+      <div className="graph-view" key={view} data-view={view}>
+        {view === '1' ? <StructureTree runId={runId} bookId={bookId} bookTitle={book?.title ?? ''} graph={graph} currentChapter={currentChapter} initialScrollTop={restoreToken?.view === '1' ? restoreToken.scrollTop : undefined} {...common} /> : null}
+        {view === '2' ? <GraphCanvas runId={runId} graph={graph} fullGraph={fullGraph} inflight={live ? inflight : []} handoff={handoff} live={live} initialViewport={restoreToken ? { zoom: restoreToken.canvas.zoom, x: restoreToken.canvas.pan.x, y: restoreToken.canvas.pan.y } : null} {...common} /> : null}
+        {view === '3' ? <NodeTable runId={runId} graph={graph} initialScrollTop={restoreToken?.view === '3' ? restoreToken.scrollTop : undefined} {...common} /> : null}
+      </div>
+    );
+  }
 
   return (
-    <div className="analysis-page">
-      <header className="analysis-header">
-        <button type="button" className="btn btn-sm" onClick={handleBackToReader}>
-          ← 返回阅读
-        </button>
-        <h1>{book?.title ?? '加载中…'} · 拆书分析</h1>
-        {!showStartDialog && (
-          <button type="button" className="btn btn-sm btn-primary" onClick={() => setShowStartDialog(true)}>
-            新建分析
-          </button>
-        )}
-        {history.length > 0 && (
-          <select className="select" aria-label="历史分析" value={currentRunId ?? ''} onChange={(event) => { setCurrentRunId(event.target.value); setShowStartDialog(false); }}>
-            <option value="">选择历史分析</option>
-            {history.map((run) => <option key={run.id} value={run.id}>{new Date(run.startedAt ?? '').toLocaleString('zh-CN')} · {run.status}</option>)}
-          </select>
-        )}
-      </header>
-
-      {showStartDialog ? (
-        <StartRunDialog bookId={bookId} onStarted={handleRunStarted} onCancel={() => setShowStartDialog(false)} />
-      ) : currentRunId ? (
-        <div className="analysis-content">
-          <ResultStream runId={currentRunId} />
-          <RunPanel runId={currentRunId} />
-        </div>
-      ) : (
-        <div className="analysis-empty">
-          <p>还没有运行记录</p>
-          <button type="button" className="btn btn-primary" onClick={() => setShowStartDialog(true)}>
-            开始第一次分析
-          </button>
-        </div>
-      )}
+    <div className="analysis-page" data-testid="analysis-page">
+      {header}
+      <div className="graph-body">{body}</div>
+      {run.data?.status === 'awaiting_scope' && run.data.scopeRequest ? <ScopeRequestDialog runId={run.data.id} request={run.data.scopeRequest} chapters={chapters.data ?? []} /> : null}
+      {starting ? <StartRunDialog bookId={bookId} defaultFrom={run.data?.scope.chapterFrom ?? 1} defaultTo={run.data?.scope.chapterTo ?? 3} onCancel={() => setStarting(false)} onStarted={(id) => { setStarting(false); setView({ kind: 'analysis', bookId, runId: id }); useGraphUi.setState({ selection: null }); }} /> : null}
+      {mismatch ? <MismatchDialog evidence={mismatch} onClose={() => setMismatch(null)} /> : null}
     </div>
   );
 }

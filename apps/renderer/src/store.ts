@@ -13,6 +13,8 @@ export interface JumpTarget {
   bookId: string;
   chapterOrdinal: number;
   blockId?: number;
+  /** 证据跳转：高亮 [charStart, charEnd)，相对 blockId 段文本，可跨段 */
+  highlight?: { charStart: number; charEnd: number };
 }
 
 interface UiState {

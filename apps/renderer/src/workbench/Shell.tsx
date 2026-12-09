@@ -4,11 +4,21 @@ import { onCoreStatus, restartCore } from '../lib/api';
 import { useUi } from '../store';
 import { Rail } from './Rail';
 import { Resizer } from './Resizer';
-import { Sidebar } from './Sidebar';
 import { StatusBar } from './StatusBar';
 import { TopBar } from './TopBar';
 
-export function Shell({ children, inspector }: { children: ReactNode; inspector?: ReactNode }) {
+interface ShellProps {
+  children: ReactNode;
+  /** 左侧目录/索引；传入关闭抽屉的回调，窄屏选择后收起 */
+  sidebar?: (close: () => void) => ReactNode;
+  inspector?: ReactNode;
+  /** 内容区底部的运行坞 */
+  dock?: ReactNode;
+  /** 不同工作台的面板宽度分别记忆 */
+  layout?: 'reader' | 'analysis';
+}
+
+export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }: ShellProps) {
   const sidebarRef = useRef<ImperativePanelHandle>(null);
   const inspectorRef = useRef<ImperativePanelHandle>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -20,6 +30,7 @@ export function Shell({ children, inspector }: { children: ReactNode; inspector?
   const [restarting, setRestarting] = useState(false);
   const [compact, setCompact] = useState(() => window.innerWidth < 960);
   const [drawer, setDrawer] = useState<'sidebar' | 'inspector' | null>(null);
+  const hasSidebar = sidebar !== undefined;
 
   useEffect(() => onCoreStatus((state) => setCoreDown(state === 'down')), []);
   useEffect(() => {
@@ -52,7 +63,7 @@ export function Shell({ children, inspector }: { children: ReactNode; inspector?
       if (event.isComposing) return;
       const target = event.target as HTMLElement | null;
       const editable = target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b' && !editable) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b' && !editable && hasSidebar) {
         event.preventDefault();
         if (window.innerWidth < 960) setDrawer((current) => current === 'sidebar' ? null : 'sidebar');
         else useUi.getState().toggleSidebar();
@@ -83,22 +94,25 @@ export function Shell({ children, inspector }: { children: ReactNode; inspector?
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [drawer]);
+  }, [drawer, hasSidebar]);
 
   return (
     <div className="shell">
       <TopBar />
       <div className="shell-body" onClick={(event) => {
         const target = event.target as HTMLElement;
-        if (target.closest('.reader-panel-toggle')) setDrawer((current) => current === 'sidebar' ? null : 'sidebar');
-        if (target.closest('.reader-typography-button') && compact) setDrawer((current) => current === 'inspector' ? null : 'inspector');
+        if (target.closest('.reader-panel-toggle, [data-drawer="sidebar"]')) setDrawer((current) => current === 'sidebar' ? null : 'sidebar');
+        if (target.closest('.reader-typography-button, [data-drawer="inspector"]') && compact) setDrawer((current) => current === 'inspector' ? null : 'inspector');
       }}>
         <Rail />
-        <PanelGroup direction="horizontal" autoSaveId="inkframe:workbench:v2" className="workbench-panels">
-          <Panel id="sidebar" order={1} defaultSize={16} minSize={13} maxSize={25} collapsible collapsedSize={0} ref={sidebarRef} onCollapse={() => setSidebarCollapsed(true)} onExpand={() => setSidebarCollapsed(false)}>
-            <Sidebar />
-          </Panel>
-          <Resizer />
+        <div className="shell-content">
+        <PanelGroup direction="horizontal" autoSaveId={`inkframe:workbench:${layout}:v3`} className="workbench-panels">
+          {sidebar ? (
+            <Panel id="sidebar" order={1} defaultSize={layout === 'analysis' ? 17 : 16} minSize={13} maxSize={25} collapsible collapsedSize={0} ref={sidebarRef} onCollapse={() => setSidebarCollapsed(true)} onExpand={() => setSidebarCollapsed(false)}>
+              {sidebar(() => setDrawer(null))}
+            </Panel>
+          ) : null}
+          {sidebar ? <Resizer /> : null}
           <Panel id="main" order={2} minSize={38}>
             <main className="main" tabIndex={-1} ref={mainRef} data-region="main">
               {coreDown ? (
@@ -114,17 +128,19 @@ export function Shell({ children, inspector }: { children: ReactNode; inspector?
           </Panel>
           {inspector ? <Resizer /> : null}
           {inspector ? (
-            <Panel id="inspector" order={3} defaultSize={23} minSize={19} maxSize={32} collapsible collapsedSize={0} ref={inspectorRef} onCollapse={() => setInspectorCollapsed(true)} onExpand={() => setInspectorCollapsed(false)}>
+            <Panel id="inspector" order={3} defaultSize={layout === 'analysis' ? 25 : 23} minSize={19} maxSize={32} collapsible collapsedSize={0} ref={inspectorRef} onCollapse={() => setInspectorCollapsed(true)} onExpand={() => setInspectorCollapsed(false)}>
               <aside className="inspector" aria-label="上下文" tabIndex={-1} data-region="inspector">{inspector}</aside>
             </Panel>
           ) : null}
         </PanelGroup>
+        {dock ? <div className="shell-dock">{dock}</div> : null}
+        </div>
       </div>
       {compact && drawer ? (
         <div className="drawer-layer">
           <button type="button" className="drawer-scrim" aria-label="关闭抽屉" onClick={() => setDrawer(null)} />
-          <div className={`context-drawer context-drawer-${drawer}`} role="dialog" aria-modal="true" aria-label={drawer === 'sidebar' ? '章节目录' : '阅读排版'}>
-            {drawer === 'sidebar' ? <Sidebar onSelect={() => setDrawer(null)} /> : inspector}
+          <div className={`context-drawer context-drawer-${drawer}`} role="dialog" aria-modal="true" aria-label={drawer === 'sidebar' ? (layout === 'analysis' ? '分析索引' : '章节目录') : (layout === 'analysis' ? '节点详情' : '阅读排版')}>
+            {drawer === 'sidebar' ? sidebar?.(() => setDrawer(null)) : inspector}
           </div>
         </div>
       ) : null}

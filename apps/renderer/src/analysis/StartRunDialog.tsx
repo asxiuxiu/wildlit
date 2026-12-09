@@ -1,121 +1,81 @@
-import { useEffect, useState } from 'react';
-import { api } from '../lib/api';
-import type { ModelRef, RunScope } from '@inkframe/shared';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import type { ModelRef } from '@inkframe/shared';
+import { Modal } from '../components/Modal';
+import { api, ApiError } from '../lib/api';
+import { useChapters } from '../graph/data';
 
 interface StartRunDialogProps {
   bookId: string;
+  defaultFrom?: number;
+  defaultTo?: number;
   onStarted: (runId: string) => void;
   onCancel: () => void;
 }
 
-export function StartRunDialog({ bookId, onStarted, onCancel }: StartRunDialogProps) {
-  const [lenses, setLenses] = useState<Array<{ key: string; version: number; name: string }>>([]);
-  const [selectedLens, setSelectedLens] = useState<{ key: string; version: number } | null>(null);
-  const [chapterFrom, setChapterFrom] = useState(1);
-  const [chapterTo, setChapterTo] = useState(3);
-  const [defaultModel, setDefaultModel] = useState<ModelRef | null>(null);
+export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, onStarted, onCancel }: StartRunDialogProps) {
+  const chapters = useChapters(bookId);
+  const lenses = useQuery({ queryKey: ['lens'], queryFn: async () => { await api.seedBuiltinLens(); return api.listLens(); }, staleTime: 60_000 });
+  const model = useQuery<ModelRef | null>({ queryKey: ['default-model'], queryFn: api.getDefaultModel });
+  const [lensKey, setLensKey] = useState<string | null>(null);
+  const [from, setFrom] = useState(defaultFrom);
+  const [to, setTo] = useState(defaultTo);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    api.seedBuiltinLens().then(() => api.listLens()).then((list) => {
-      setLenses(list.map((l) => ({ key: l.key, version: l.version, name: l.name })));
-      if (list.length > 0) {
-        setSelectedLens({ key: list[0]!.key, version: list[0]!.version });
-      }
-    });
-    api.getDefaultModel().then(setDefaultModel);
-  }, []);
+  useEffect(() => { if (!lensKey && lenses.data?.[0]) setLensKey(`${lenses.data[0].key}:${lenses.data[0].version}`); }, [lenses.data, lensKey]);
 
-  const handleStart = async () => {
-    if (!selectedLens || !defaultModel) {
-      setError('请先配置默认模型');
-      return;
-    }
+  const total = chapters.data?.length ?? 0;
+  const range = useMemo(() => (chapters.data ?? []).filter((chapter) => chapter.ordinal >= from && chapter.ordinal <= to), [chapters.data, from, to]);
+  const chars = range.reduce((sum, chapter) => sum + chapter.chars, 0);
+  const valid = total > 0 && from >= 1 && to >= from && to <= total && to - from < 5;
 
+  const start = async (): Promise<void> => {
+    if (!lensKey || !model.data || !valid) return;
+    const [key, version] = lensKey.split(':');
     setStarting(true);
     setError(null);
-
     try {
-      const scope: RunScope = {
-        bookId,
-        chapterFrom,
-        chapterTo,
-      };
-
-      const result = await api.createRun({
-        bookId,
-        lensKey: selectedLens.key,
-        lensVersion: selectedLens.version,
-        scope,
-        model: defaultModel,
-      });
-
+      const result = await api.createRun({ bookId, lensKey: key!, lensVersion: Number(version), scope: { bookId, chapterFrom: from, chapterTo: to }, model: model.data });
       onStarted(result.runId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '启动失败');
-    } finally {
+      setError(err instanceof ApiError ? `${err.message}（${err.code}）` : '启动失败');
       setStarting(false);
     }
   };
 
   return (
-    <div className="start-run-dialog">
-      <h2>开始拆书分析</h2>
-
-      <div className="form-field">
-        <label>选择镜头</label>
-        <select
-          value={selectedLens ? `${selectedLens.key}:${selectedLens.version}` : ''}
-          onChange={(e) => {
-            const [key, version] = e.target.value.split(':');
-            setSelectedLens({ key: key!, version: Number(version) });
-          }}
-        >
-          {lenses.map((lens) => (
-            <option key={`${lens.key}:${lens.version}`} value={`${lens.key}:${lens.version}`}>
-              {lens.name} v{lens.version}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="form-field">
-        <label>章节范围</label>
-        <div className="chapter-range">
-          <input
-            type="number"
-            min={1}
-            value={chapterFrom}
-            onChange={(e) => setChapterFrom(Number(e.target.value))}
-          />
-          <span>至</span>
-          <input
-            type="number"
-            min={chapterFrom}
-            value={chapterTo}
-            onChange={(e) => setChapterTo(Number(e.target.value))}
-          />
+    <Modal title="开始拆书分析" onClose={onCancel} width={520} testId="start-run-dialog">
+      <div className="modal-body">
+        <label className="form-field">
+          <span>镜头</span>
+          <select className="select" value={lensKey ?? ''} onChange={(event) => setLensKey(event.target.value)} disabled={!lenses.data}>
+            {(lenses.data ?? []).map((lens) => <option key={`${lens.key}:${lens.version}`} value={`${lens.key}:${lens.version}`}>{lens.name} · v{lens.version}</option>)}
+          </select>
+        </label>
+        <div className="form-field">
+          <span>章节范围（最多 5 章）</span>
+          <div className="range-row">
+            <input className="input mono" type="number" min={1} max={total || undefined} value={from} onChange={(event) => setFrom(Number(event.target.value))} aria-label="起始章" />
+            <span className="meta">至</span>
+            <input className="input mono" type="number" min={from} max={total || undefined} value={to} onChange={(event) => setTo(Number(event.target.value))} aria-label="结束章" />
+            <span className="meta">共 {total.toLocaleString('zh-CN')} 章</span>
+          </div>
+          <ul className="range-preview">{range.slice(0, 5).map((chapter) => <li key={chapter.ordinal}><span>{chapter.title}</span><span className="mono meta">{chapter.chars.toLocaleString('zh-CN')} 字</span></li>)}</ul>
+          {!valid && total > 0 ? <p className="field-error">范围需在 1–{total} 章之间，且不超过 5 章。</p> : null}
         </div>
+        <dl className="send-facts">
+          <dt>将发送</dt><dd>{range.length} 章 · {chars.toLocaleString('zh-CN')} 字原文（由 Agent 按需读取）</dd>
+          <dt>模型</dt><dd className="mono">{model.isLoading ? '…' : model.data ? `${model.data.modelId}` : '未配置默认模型'}</dd>
+          <dt>预算</dt><dd>60 步 · 读取 22 万字 · 输出 18 万 token，任一触顶即停止</dd>
+        </dl>
+        {!model.isLoading && !model.data ? <p className="hint-bar">请先到「设置 · 模型来源」配置默认模型。</p> : null}
+        {error ? <p className="field-error" role="alert">{error}</p> : null}
       </div>
-
-      <div className="form-field">
-        <label>使用模型</label>
-        <div className="model-display">
-          {defaultModel ? `${defaultModel.sourceId} / ${defaultModel.modelId}` : '未配置默认模型'}
-        </div>
+      <div className="modal-actions">
+        <button type="button" className="btn" onClick={onCancel} disabled={starting}>取消</button>
+        <button type="button" className="btn btn-primary" onClick={() => void start()} disabled={starting || !valid || !model.data || !lensKey} data-testid="start-run">{starting ? '正在启动…' : '开始分析'}</button>
       </div>
-
-      {error && <div className="error-message">{error}</div>}
-
-      <div className="dialog-actions">
-        <button type="button" className="btn" onClick={onCancel} disabled={starting}>
-          取消
-        </button>
-        <button type="button" className="btn btn-primary" onClick={handleStart} disabled={starting || !selectedLens || !defaultModel}>
-          {starting ? '启动中…' : '开始分析'}
-        </button>
-      </div>
-    </div>
+    </Modal>
   );
 }

@@ -8,6 +8,8 @@ import type {
   ProviderPreset,
   ReadPosition,
   RunBudget,
+  RunEvent,
+  RunGraphResponse,
   RunScope,
   RunStatus,
   SearchHit,
@@ -15,6 +17,8 @@ import type {
   SettingsPatch,
   SourceSummary,
   SourceTestResponse,
+  ViewState,
+  ViewStateResponse,
 } from '@inkframe/shared';
 
 export interface Handshake {
@@ -267,11 +271,81 @@ export const api = {
   decideRunScope: (runId: string, approved: boolean) =>
     request<{ ok: boolean }>(`/v1/runs/${encodeURIComponent(runId)}/scope-decision`, { method: 'POST', body: JSON.stringify({ approved }) }),
 
+  getRunGraph: (runId: string) =>
+    request<RunGraphResponse>(`/v1/runs/${encodeURIComponent(runId)}/graph`),
+
+  getViewState: (key: string) =>
+    request<ViewStateResponse | null>(`/v1/view-state/${encodeURIComponent(key)}`),
+
+  putViewState: (key: string, state: ViewState) =>
+    request<{ ok: boolean; updatedAt: string }>(`/v1/view-state/${encodeURIComponent(key)}`, { method: 'PUT', body: JSON.stringify(state) }),
+
   listBookRuns: (bookId: string) =>
     request<Array<{ id: string; lensId: string; lensVersion: number; status: RunStatus; startedAt: string | null; endedAt: string | null }>>(
       `/v1/books/${encodeURIComponent(bookId)}/runs`,
     ),
 };
+
+/**
+ * 订阅运行事件（SSE）。EventSource 不能带 token 头，所以用 fetch 读流。
+ * 断线后带 after=<最后 seq> 重连，事件不重不漏；收到 run.end 后结束。
+ */
+export function streamRunEvents(
+  runId: string,
+  onEvent: (event: RunEvent) => void,
+  options: { after?: number; onEnd?: () => void } = {},
+): () => void {
+  const controller = new AbortController();
+  let last = options.after ?? 0;
+  let ended = false;
+  let retry = 0;
+  const finish = (): void => {
+    if (ended) return;
+    ended = true;
+    options.onEnd?.();
+  };
+  const connect = async (): Promise<void> => {
+    const { port, token } = getHandshake();
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/v1/runs/${encodeURIComponent(runId)}/events?after=${last}`, {
+        headers: { 'X-Inkframe-Token': token },
+        signal: controller.signal,
+      });
+      if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
+      retry = 0;
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += value;
+        let index = buffer.indexOf('\n\n');
+        while (index !== -1) {
+          const chunk = buffer.slice(0, index);
+          buffer = buffer.slice(index + 2);
+          const data = chunk.split('\n').find((line) => line.startsWith('data: '));
+          if (data) {
+            const event = JSON.parse(data.slice(6)) as RunEvent;
+            if (event.seq > last) {
+              last = event.seq;
+              onEvent(event);
+              if (event.t === 'run.end') ended = true;
+            }
+          }
+          index = buffer.indexOf('\n\n');
+        }
+      }
+      // 服务端在运行结束后主动关闭
+      finish();
+    } catch {
+      if (controller.signal.aborted || ended) return;
+      retry += 1;
+      window.setTimeout(() => { if (!controller.signal.aborted) void connect(); }, Math.min(5000, 400 * retry));
+    }
+  };
+  void connect();
+  return () => controller.abort();
+}
 
 export async function pickFile(): Promise<string | null> {
   const bridge = window.inkframe;

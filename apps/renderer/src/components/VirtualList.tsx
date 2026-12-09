@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEventHandler, type ReactNode } from 'react';
 
 interface VirtualListProps<T> {
   items: T[];
@@ -8,6 +8,14 @@ interface VirtualListProps<T> {
   overscan?: number;
   className?: string;
   ariaLabel?: string;
+  role?: string;
+  /** 首次挂载时恢复的滚动位置（返回原分析位置用） */
+  initialScrollTop?: number;
+  onScrollTop?: (top: number) => void;
+  onKeyDown?: KeyboardEventHandler<HTMLDivElement>;
+  tabIndex?: number;
+  getKey?: (item: T, index: number) => string | number;
+  testId?: string;
 }
 
 export function VirtualList<T>({
@@ -18,9 +26,22 @@ export function VirtualList<T>({
   overscan = 8,
   className,
   ariaLabel,
+  role = 'list',
+  initialScrollTop,
+  onScrollTop,
+  onKeyDown,
+  tabIndex,
+  getKey,
+  testId,
 }: VirtualListProps<T>) {
   const ref = useRef<HTMLDivElement>(null);
-  const [scrollTop, setScrollTop] = useState(0);
+  const [scrollTop, setScrollTop] = useState(initialScrollTop ?? 0);
+
+  useLayoutEffect(() => {
+    if (initialScrollTop === undefined || !ref.current) return;
+    ref.current.scrollTo({ top: initialScrollTop, behavior: 'instant' });
+    setScrollTop(ref.current.scrollTop);
+  }, []); // 只在挂载时恢复一次
   const [height, setHeight] = useState(0);
 
   useEffect(() => {
@@ -39,8 +60,8 @@ export function VirtualList<T>({
     const top = scrollToIndex * rowHeight;
     const viewTop = element.scrollTop;
     const viewBottom = viewTop + element.clientHeight;
-    if (top < viewTop + rowHeight || top > viewBottom - rowHeight * 2) {
-      element.scrollTop = Math.max(0, top - element.clientHeight / 2);
+    if (top < viewTop || top > viewBottom - rowHeight) {
+      element.scrollTo({ top: Math.max(0, top - element.clientHeight / 2), behavior: 'instant' });
       setScrollTop(element.scrollTop);
     }
   }, [scrollToIndex, rowHeight]);
@@ -52,14 +73,17 @@ export function VirtualList<T>({
     <div
       ref={ref}
       className={`vlist ${className ?? ''}`}
-      role="list"
+      role={role}
       aria-label={ariaLabel}
-      onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+      tabIndex={tabIndex}
+      onKeyDown={onKeyDown}
+      data-testid={testId}
+      onScroll={(event) => { setScrollTop(event.currentTarget.scrollTop); onScrollTop?.(event.currentTarget.scrollTop); }}
     >
       <div className="vlist-inner" style={{ height: items.length * rowHeight }}>
         <div style={{ position: 'absolute', top: start * rowHeight, left: 0, right: 0 }}>
           {items.slice(start, end).map((item, offset) => (
-            <div key={start + offset} style={{ height: rowHeight }}>
+            <div key={getKey ? getKey(item, start + offset) : start + offset} style={{ height: rowHeight }}>
               {renderRow(item, start + offset)}
             </div>
           ))}

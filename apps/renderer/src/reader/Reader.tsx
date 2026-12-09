@@ -2,8 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { useUi } from '../store';
+import { useGraphUi } from '../graph/state';
+import { HighlightOverlay, type Highlight } from './HighlightOverlay';
+import { back, canGoBack, stepEvidence } from './jump';
 import { ParagraphList } from './ParagraphList';
+import { ReturnBar } from './ReturnBar';
 import { SearchPanel } from './SearchPanel';
+
+/** 跳转后目标段落距阅读区顶部的距离（S3 §三.2：不贴边） */
+const JUMP_OFFSET = 120;
+let highlightSeq = 0;
 
 export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdinal?: number }) {
   const setCurrentChapter = useUi((state) => state.setCurrentChapter);
@@ -17,12 +25,17 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
   const requestJump = useUi((state) => state.requestJump);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
   const pendingScroll = useRef<number | null>(null);
+  const pendingOffset = useRef(0);
+  const pendingHighlight = useRef<Omit<Highlight, 'key'> | null>(null);
+  const evidenceMode = useGraphUi((state) => state.evidenceFocus !== null);
   const lastSaved = useRef('');
   const saveTimer = useRef<number | undefined>(undefined);
 
   const [ordinal, setOrdinal] = useState<number | null>(initialOrdinal ?? null);
   const [flashBlock, setFlashBlock] = useState<number | null>(null);
+  const [highlight, setHighlight] = useState<Highlight | null>(null);
   const [restored, setRestored] = useState(false);
   const [restoreMessage, setRestoreMessage] = useState<string | null>(null);
 
@@ -51,8 +64,9 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
     const saved = positionQuery.data;
     const target = initialOrdinal ?? saved?.chapterOrdinal ?? 1;
     setOrdinal(target);
-    if (saved && saved.chapterOrdinal === target) {
+    if (saved && saved.chapterOrdinal === target && pendingScroll.current === null) {
       pendingScroll.current = saved.blockId;
+      pendingOffset.current = 0;
       setRestoreMessage(`已回到第 ${target} 章 · 上次位置`);
     }
   }, [ordinal, chaptersQuery.data, positionQuery.data, initialOrdinal]);
@@ -63,6 +77,29 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
     enabled: chapter !== null,
   });
   const blocks = blocksQuery.data ?? [];
+
+  /** 把段落放到距顶部 offset 处；不用平滑滚动，保证定位准确 */
+  const scrollToBlock = (blockId: number, offset: number): boolean => {
+    const container = scrollRef.current;
+    const element = container?.querySelector<HTMLElement>(`[data-block-id="${blockId}"]`);
+    if (!container || !element) return false;
+    const top = element.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop - offset;
+    container.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
+    return true;
+  };
+
+  const land = (blockId: number, offset: number): void => {
+    if (!scrollToBlock(blockId, offset)) return;
+    const marked = pendingHighlight.current;
+    pendingHighlight.current = null;
+    if (marked && marked.blockId === blockId) {
+      highlightSeq += 1;
+      setHighlight({ ...marked, key: highlightSeq });
+    } else {
+      setFlashBlock(blockId);
+      window.setTimeout(() => setFlashBlock(null), 1600);
+    }
+  };
 
   useEffect(() => {
     if (ordinal === null) return;
@@ -91,37 +128,32 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
     if (pendingScroll.current !== null) {
       const target = pendingScroll.current;
       pendingScroll.current = null;
-      const element = scrollRef.current?.querySelector<HTMLElement>(`[data-block-id="${target}"]`);
-      if (element) {
-        element.scrollIntoView({ block: 'start' });
-        setFlashBlock(target);
-        window.setTimeout(() => setFlashBlock(null), 1600);
-      }
+      land(target, pendingOffset.current);
     }
     setRestored(true);
   }, [blocksQuery.data, chapter]);
 
   useEffect(() => {
     if (!jump || jump.bookId !== bookId) return;
-    if (jump.chapterOrdinal !== ordinal) {
+    pendingHighlight.current = jump.highlight && jump.blockId !== undefined ? { blockId: jump.blockId, ...jump.highlight } : null;
+    if (!jump.highlight) setHighlight(null);
+    pendingOffset.current = JUMP_OFFSET;
+    const loaded = chapter?.ordinal === jump.chapterOrdinal && blocksQuery.data !== undefined;
+    if (jump.chapterOrdinal !== ordinal || !loaded) {
+      // 跨章：先显示目标章骨架，正文到达后再定位
       pendingScroll.current = jump.blockId ?? null;
       setOrdinal(jump.chapterOrdinal);
     } else if (jump.blockId !== undefined) {
-      pendingScroll.current = jump.blockId;
-      setOrdinal(jump.chapterOrdinal);
-      const element = scrollRef.current?.querySelector<HTMLElement>(`[data-block-id="${jump.blockId}"]`);
-      if (element) {
-        element.scrollIntoView({ block: 'start' });
-        setFlashBlock(jump.blockId);
-        window.setTimeout(() => setFlashBlock(null), 1600);
-      }
+      pendingScroll.current = null;
+      land(jump.blockId, JUMP_OFFSET);
     }
     clearJump();
   }, [jump, bookId, ordinal, clearJump]);
 
   const persistPosition = (): void => {
     const container = scrollRef.current;
-    if (!container || !chapter || !restored) return;
+    // 核对证据时不覆盖读者自己的阅读位置
+    if (!container || !chapter || !restored || useGraphUi.getState().evidenceFocus) return;
     const top = container.getBoundingClientRect().top + 4;
     let blockId = chapter.startBlock;
     for (const element of container.querySelectorAll<HTMLElement>('[data-block-id]')) {
@@ -196,8 +228,14 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
         return;
       }
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (document.querySelector('.modal-overlay')) return;
 
-      if (event.key === 'ArrowRight') {
+      if (event.key === 'Backspace' && canGoBack()) {
+        event.preventDefault();
+        back();
+      } else if ((event.key === '[' || event.key === ']') && stepEvidence(event.key === ']' ? 1 : -1)) {
+        event.preventDefault();
+      } else if (event.key === 'ArrowRight') {
         event.preventDefault();
         goChapter((ordinal ?? 1) + 1);
       } else if (event.key === 'ArrowLeft') {
@@ -232,9 +270,11 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => goChapter((ordinal ?? 1) - 1)} disabled={ordinal === null || ordinal <= 1} aria-label="上一章">← <span>上一章</span></button>
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => goChapter((ordinal ?? 1) + 1)} disabled={ordinal === null || ordinal >= chapters.length} aria-label="下一章"><span>下一章</span> →</button>
         </div>
+        <button type="button" className="btn btn-sm" onClick={() => useUi.getState().setView({ kind: 'analysis', bookId })} data-testid="reader-analyze">拆书分析</button>
         <button type="button" className="btn btn-sm reader-typography-button" onClick={() => { if (window.innerWidth >= 960) toggleInspector(); }} aria-expanded={!inspectorCollapsed}>排版</button>
       </div>
-      {restoreMessage ? <div className="restore-notice" role="status">{restoreMessage}</div> : null}
+      <ReturnBar />
+      {restoreMessage && !evidenceMode ? <div className="restore-notice" role="status">{restoreMessage}</div> : null}
 
       <div
         className="reader-scroll"
@@ -273,7 +313,7 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
           <div className="reader-empty">本章没有内容。可能区间切错了，可回到书库重新切分。</div>
         ) : (
           <>
-            <ParagraphList blocks={blocks} flashBlockId={flashBlock} />
+            <ParagraphList ref={pageRef} blocks={blocks} flashBlockId={flashBlock} overlay={<HighlightOverlay pageRef={pageRef} highlight={highlight} version={blocks} />} />
             <div className="reader-page" style={{ paddingTop: 0 }}>
               <div className="chapter-end">
                 <span>第 {chapter?.ordinal} 章 · 本章 {chapter?.chars.toLocaleString('zh-CN')} 字</span>
@@ -304,17 +344,16 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
           onClose={() => setSearchOpen(false)}
           onSelect={(hit) => {
             pendingScroll.current = hit.blockId;
+            pendingOffset.current = JUMP_OFFSET;
+            pendingHighlight.current = null;
+            setHighlight(null);
             setSearchOpen(false);
             if (hit.chapterOrdinal !== ordinal) {
               setOrdinal(hit.chapterOrdinal);
             } else {
               setOrdinal(hit.chapterOrdinal);
-              const element = scrollRef.current?.querySelector<HTMLElement>(
-                `[data-block-id="${hit.blockId}"]`,
-              );
-              element?.scrollIntoView({ block: 'start' });
-              setFlashBlock(hit.blockId);
-              window.setTimeout(() => setFlashBlock(null), 1600);
+              pendingScroll.current = null;
+              land(hit.blockId, JUMP_OFFSET);
             }
           }}
         />

@@ -19,7 +19,7 @@ export function Rail() {
         {ITEMS.slice(0, 4).map((item) => {
           const active =
             item.key === 'library'
-              ? ['library', 'import', 'reader', 'reslice'].includes(view.kind)
+              ? ['library', 'import', 'reader', 'reslice', 'analysis'].includes(view.kind)
               : view.kind === 'future' && view.section === item.key;
           return (
             <button

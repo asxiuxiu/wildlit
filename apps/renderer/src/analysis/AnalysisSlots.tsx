@@ -1,0 +1,24 @@
+import { useUi } from '../store';
+import { useChapters, useRunDetail, useRunGraph } from '../graph/data';
+import { NodeInspector } from '../graph/inspector/NodeInspector';
+import { RunDock } from './RunDock';
+import { useActiveRun } from './useActiveRun';
+
+/** 工作台右侧：节点检查器 */
+export function AnalysisInspector() {
+  const { runId } = useActiveRun();
+  const graph = useRunGraph(runId);
+  const run = useRunDetail(runId);
+  const toggle = useUi((state) => state.toggleInspector);
+  return <NodeInspector graph={graph.data} model={run.data?.modelRef ?? null} loading={runId !== undefined && graph.isLoading} onCollapse={toggle} />;
+}
+
+/** 工作台底部：运行坞 */
+export function AnalysisDock() {
+  const { bookId, runId } = useActiveRun();
+  const run = useRunDetail(runId);
+  const graph = useRunGraph(runId);
+  const chapters = useChapters(bookId ?? '');
+  if (!runId) return null;
+  return <RunDock run={run.data} graph={graph.data} chapters={chapters.data ?? []} />;
+}
