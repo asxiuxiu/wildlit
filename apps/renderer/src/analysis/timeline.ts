@@ -56,8 +56,18 @@ export function buildTimeline(calls: ToolCallRecord[], inflight: InflightCall[],
         const blocks = list.length;
         // 早期记录没有保存参数时，按真实返回的段落所在章描述
         const readChapter = list.find((block) => typeof block.chapter === 'number')?.chapter;
-        const summary = chapter ? `第 ${chapter.ordinal} 章 §${from}–§${str(args.to)}` : args.blockFrom !== undefined ? `段 ${str(args.blockFrom)}–${str(args.blockTo)}` : readChapter ? `第 ${readChapter} 章 · ${blocks} 段` : '读取原文';
-        return { ...base, summary, chip: call.ok ? { text: `${blocks} 段 · ${Number(result.chars ?? 0).toLocaleString('zh-CN')} 字`, tone: 'muted' } : { text: '越界', tone: 'danger' }, ...(chapter ? { target: { chapterOrdinal: chapter.ordinal, blockId: chapter.startBlock + from - 1 } } : {}) };
+        // 优先用工具返回的实际范围；旧记录与失败调用退回到参数
+        const readFrom = typeof result.from === 'number' ? result.from : Math.max(1, from);
+        const readTo = typeof result.to === 'number' ? result.to : typeof args.to === 'number' ? args.to : null;
+        const actual = typeof result.chapter === 'number' ? chapterByOrdinal.get(result.chapter) : chapter;
+        const summary = actual
+          ? `第 ${actual.ordinal} 章 §${readFrom}${readTo !== null ? `–§${readTo}` : ' 起'}`
+          : args.blockFrom !== undefined ? `段 ${str(args.blockFrom)}–${str(args.blockTo)}` : readChapter ? `第 ${readChapter} 章 · ${blocks} 段` : '读取原文';
+        const failure = (call.error ?? '').includes('不在允许范围') ? '越界' : '未读取';
+        const chip = call.ok
+          ? { text: blocks === 0 ? '读到 0 段' : `${blocks} 段 · ${Number(result.chars ?? 0).toLocaleString('zh-CN')} 字`, tone: blocks === 0 ? 'warn' as const : 'muted' as const }
+          : { text: failure, tone: 'danger' as const };
+        return { ...base, summary, chip, ...(actual && call.ok && blocks > 0 ? { target: { chapterOrdinal: actual.ordinal, blockId: actual.startBlock + readFrom - 1 } } : {}) };
       }
       case 'create_node': {
         const nodeId = typeof result.nodeId === 'string' ? result.nodeId : undefined;

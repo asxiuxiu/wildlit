@@ -11,7 +11,7 @@ import {
   type Viewport,
 } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
-import { layoutKey, toSceneFlow, type SemanticGraph } from '@inkframe/shared';
+import { layoutKey, toSceneFlow, type SceneFlow, type SemanticGraph } from '@inkframe/shared';
 import { useViewState } from '../data';
 import { estimateHeight, layoutInWorker, placeNew, type Positions } from '../layout';
 import type { InflightCall } from '../live';
@@ -55,6 +55,7 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
   const rf = useReactFlow<FlowNode, SemanticEdgeType>();
   const key = layoutKey('flow', { kind: 'run', runId });
   const view = useViewState(key);
+  const savePositions = view.save;
   const minimap = useGraphUi((state) => state.minimap);
   const setMinimap = useGraphUi((state) => state.setMinimap);
   const follow = useGraphUi((state) => state.follow);
@@ -66,14 +67,42 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
   const [entering, setEntering] = useState<Set<string>>(() => new Set());
   const known = useRef<Set<string> | null>(null);
   const userMoved = useRef(false);
+  const userDragged = useRef(false);
+  const positionsRef = useRef<Positions | null>(null);
+  const latestFlow = useRef<{ flow: SceneFlow; titles: Record<string, string>; place: Array<{ id: string; chapterOrdinal: number | null; height: number }> } | null>(null);
   const pendingPositions = useRef<Positions>({});
   const laidOut = useRef(false);
   const wrapper = useRef<HTMLDivElement>(null);
+
+  positionsRef.current = positions;
+
+  /** 坐标补间：节点与连线一起平滑移动；减少动态效果时直接落位 */
+  const tween = useCallback((target: Positions, done: () => void) => {
+    const start = positionsRef.current ?? target;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) { setPositions(target); done(); return; }
+    const began = performance.now();
+    const duration = 380;
+    const step = (now: number): void => {
+      const t = Math.min(1, (now - began) / duration);
+      const k = 1 - Math.pow(1 - t, 3);
+      const frame: Positions = {};
+      for (const [id, [tx, ty]] of Object.entries(target)) {
+        const [sx, sy] = start[id] ?? [tx, ty];
+        frame[id] = [Math.round(sx + (tx - sx) * k), Math.round(sy + (ty - sy) * k)];
+      }
+      setPositions(frame);
+      if (t < 1) window.requestAnimationFrame(step);
+      else done();
+    };
+    window.requestAnimationFrame(step);
+  }, []);
 
   const fullFlow = useMemo(() => toSceneFlow(fullGraph), [fullGraph]);
   const titles = useMemo(() => Object.fromEntries(fullGraph.nodes.map((node) => [node.id, node.title])), [fullGraph]);
   const heights = useMemo(() => new Map(fullGraph.nodes.map((node) => [node.id, estimateHeight(node.title)])), [fullGraph]);
   const placeInput = useMemo(() => fullFlow.nodes.map((node) => ({ id: node.id, chapterOrdinal: node.chapterOrdinal, height: heights.get(node.id) ?? 76 })), [fullFlow, heights]);
+  latestFlow.current = { flow: fullFlow, titles, place: placeInput };
 
   // 首次：读库命中直接用；未命中才在 worker 里布局并写库（S3-5）
   useEffect(() => {
@@ -275,6 +304,7 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
   }, []);
 
   const onNodeDragStop = useCallback(() => {
+    userDragged.current = true;
     setPositions((current) => {
       if (current) view.save({ positions: current });
       return current;
@@ -295,14 +325,30 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
 
   const fit = useCallback(() => void rf.fitView({ padding: 0.18, maxZoom: 1.2, duration: 220 }), [rf]);
 
-  // 运行结束时整体收入视野一次；用户手动平移或缩放过就不动
+  /**
+   * 运行中逐个到达的节点只做增量放置，是临时坐标。运行结束时（且用户没有拖动过节点）
+   * 用完整的节点与关系做一次分层布局，以过渡动画落位并写库；之后坐标只读库、不再重排。
+   */
   const wasLive = useRef(live);
   useEffect(() => {
-    if (wasLive.current && !live && !userMoved.current) {
-      window.setTimeout(() => void rf.fitView({ padding: 0.18, maxZoom: 1, duration: 320 }), 120);
-    }
+    const ended = wasLive.current && !live;
     wasLive.current = live;
-  }, [live, rf]);
+    if (!ended) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      const latest = latestFlow.current;
+      if (cancelled || !latest || latest.flow.nodes.length === 0) return;
+      const fit = (): void => { if (!userMoved.current) void rf.fitView({ padding: 0.18, maxZoom: 1, duration: 320 }); };
+      if (userDragged.current) { fit(); return; }
+      void layoutInWorker(latest.flow, latest.titles).then((computed) => {
+        if (cancelled || userDragged.current) return;
+        const placed = placeNew(computed, latest.place);
+        savePositions({ positions: placed });
+        tween(placed, () => { if (!cancelled) fit(); });
+      });
+    }, 700);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [live, rf, savePositions, tween]);
 
   /** 方向键在节点间移动选中：按方向找最近的节点 */
   const moveSelection = useCallback((dx: number, dy: number) => {

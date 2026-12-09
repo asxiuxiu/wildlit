@@ -6,6 +6,19 @@ export type Positions = Record<string, [number, number]>;
 export const NODE_WIDTH = 184;
 export const LAYER_GAP = 80;
 export const NODE_GAP = 24;
+/** 一列最多叠几张卡：同章节点超过就按时间顺序折到右侧新列，避免一根看不清的长柱 */
+export const COLUMN_LIMIT = 6;
+
+/** 分区 = 章 × 列序：章从左到右，章内按时间每 COLUMN_LIMIT 个节点一列 */
+export function columnPartitions(flow: SceneFlow): Array<{ id: string; partition: number }> {
+  const seen = new Map<number, number>();
+  return [...flow.nodes].sort((a, b) => a.order - b.order).map((node) => {
+    const chapter = node.chapterOrdinal ?? 100000;
+    const index = seen.get(chapter) ?? 0;
+    seen.set(chapter, index + 1);
+    return { id: node.id, partition: chapter * 1000 + Math.floor(index / COLUMN_LIMIT) };
+  });
+}
 
 /** 与 NodeCard 的 CSS 保持一致：一行标题 76px，两行 96px（最小 64px） */
 export function estimateHeight(title: string): number {
@@ -37,7 +50,7 @@ export function layoutInWorker(flow: SceneFlow, titles: Record<string, string>):
   const id = (seq += 1);
   const request: LayoutRequest = {
     id,
-    nodes: flow.nodes.map((node) => ({ id: node.id, width: NODE_WIDTH, height: estimateHeight(titles[node.id] ?? ''), partition: node.chapterOrdinal ?? 100000 })),
+    nodes: columnPartitions(flow).map(({ id, partition }) => ({ id, width: NODE_WIDTH, height: estimateHeight(titles[id] ?? ''), partition })),
     edges: flow.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to })),
   };
   return new Promise((resolve) => {
@@ -83,7 +96,14 @@ export function placeNew(existing: Positions, all: PlaceInput[], fallbackAnchor?
     const bottomOf = (list: PlaceInput[]): number => Math.max(...list.map((item) => next[item.id]![1] + item.height));
     const same = node.chapterOrdinal === null ? [] : current.filter((item) => item.chapterOrdinal === node.chapterOrdinal);
     if (same.length > 0) {
-      next[node.id] = settle(node.id, Math.min(...same.map((item) => next[item.id]![0])), bottomOf(same) + NODE_GAP);
+      // 接在本章最右一列；那一列满了就另起一列
+      const lastX = Math.max(...same.map((item) => next[item.id]![0]));
+      const column = same.filter((item) => next[item.id]![0] === lastX);
+      if (column.length >= COLUMN_LIMIT) {
+        next[node.id] = settle(node.id, lastX + NODE_WIDTH + LAYER_GAP, Math.min(...same.map((item) => next[item.id]![1])));
+      } else {
+        next[node.id] = settle(node.id, lastX, bottomOf(column) + NODE_GAP);
+      }
       continue;
     }
     const anchor = fallbackAnchor && next[fallbackAnchor] ? all.find((item) => item.id === fallbackAnchor) : undefined;
