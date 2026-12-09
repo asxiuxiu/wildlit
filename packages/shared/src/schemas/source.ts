@@ -34,6 +34,7 @@ export const SourceSummarySchema = z.object({
   baseUrl: z.string().url(),
   hasKey: z.boolean(),
   maskedKey: z.string().nullable(),
+  hasDevKey: z.boolean().optional(),
   models: z.array(ModelInfoSchema),
   lastTest: SourceTestResultSchema.nullable(),
 });

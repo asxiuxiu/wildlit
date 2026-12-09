@@ -12,7 +12,7 @@ import {
 import type { AppContext } from '../context';
 import { badRequest, HttpError, notFound } from '../http';
 import type { Router } from '../router';
-import { readAllPresets } from '../presets';
+import { readAllPresets, readDevKeys } from '../presets';
 import { listModels as listOpenAiModels } from '../providers/openaiChat';
 import { listModels as listAnthropicModels } from '../providers/anthropicChat';
 import { ProviderError } from '../providers/errors';
@@ -26,7 +26,7 @@ function listModelsFor(protocol: ProviderProtocol, baseUrl: string, apiKey: stri
     : listOpenAiModels({ baseUrl, apiKey });
 }
 
-async function toSummary(row: SourceRow): Promise<SourceSummary> {
+async function toSummary(row: SourceRow, dataDir: string): Promise<SourceSummary> {
   let hasKey = false;
   let maskedKey: string | null = null;
   try {
@@ -37,6 +37,8 @@ async function toSummary(row: SourceRow): Promise<SourceSummary> {
     hasKey = false;
     maskedKey = null;
   }
+  const devKeys = readDevKeys(dataDir);
+  const hasDevKey = Boolean(devKeys[row.name.toLowerCase()]);
   return {
     id: row.id,
     name: row.name,
@@ -44,6 +46,7 @@ async function toSummary(row: SourceRow): Promise<SourceSummary> {
     baseUrl: row.baseUrl,
     hasKey,
     maskedKey,
+    hasDevKey,
     models: row.models,
     lastTest: row.lastTest,
   };
@@ -54,7 +57,7 @@ export function registerSourceRoutes(router: Router, ctx: AppContext): void {
 
   router.get('/v1/sources', async () => {
     const rows = ctx.repos.sources.list();
-    return Promise.all(rows.map(toSummary));
+    return Promise.all(rows.map((row) => toSummary(row, ctx.dataDir)));
   });
 
   router.post('/v1/sources', async (request) => {
@@ -105,7 +108,7 @@ export function registerSourceRoutes(router: Router, ctx: AppContext): void {
       models: input.models,
     });
     if (!updated) throw notFound('来源不存在');
-    return toSummary(updated);
+    return toSummary(updated, ctx.dataDir);
   });
 
   router.delete('/v1/sources/:id', async (request) => {

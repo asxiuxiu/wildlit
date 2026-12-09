@@ -29,6 +29,14 @@ export function SourceRow({ source, onEdit, onRemove, removing }: Props) {
           <span>{source.models.length} 个模型</span>
           <span aria-hidden="true">·</span>
           <span className="mono">{source.maskedKey ?? '未保存密钥'}</span>
+          {source.hasDevKey ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="badge" data-tone="ok" title="开发环境密钥已配置（dev-keys.json）">
+                开发密钥
+              </span>
+            </>
+          ) : null}
         </div>
       </div>
       <div className="source-actions">
