@@ -84,6 +84,26 @@ test(`真实模型 · 界面边跑边看（${model?.presetKey ?? ''} · ${model?
     await win.screenshot({ path: join(shots, 'real-04-jump.png') });
     await win.keyboard.press('Backspace');
     await expect(win.getByTestId('node-inspector')).toBeVisible();
+
+    // S4：在桌面应用里和真实模型讨论这个节点：快捷提问预填 → 发送 → 流式回复 → 引用可跳或标未定位
+    await win.getByTestId('quick-basis').click();
+    await expect(win.getByTestId('composer-input')).toBeFocused();
+    await win.getByTestId('composer-send').click();
+    await expect(win.getByTestId('msg-user')).toHaveCount(1);
+    await expect(win.getByTestId('discussion-stop')).toBeVisible();
+    await win.screenshot({ path: join(shots, 'real-05-discuss-live.png') });
+    await expect(win.getByTestId('composer-send')).toBeVisible({ timeout: 120_000 });
+    await expect(win.locator('.msg[data-role="ai"][data-status="complete"]')).toHaveCount(1);
+    const refs = await win.locator('.msg-ref').count();
+    const located = await win.locator('.msg-ref[data-located="true"]').count();
+    console.log(`[real-ui] 讨论回复引用 ${located}/${refs} 已定位`);
+    await win.screenshot({ path: join(shots, 'real-06-discuss-done.png') });
+    if (located > 0) {
+      await win.getByTestId('ref-jump-0').click().catch(() => undefined);
+      await expect(win.getByTestId('return-bar')).toBeVisible();
+      await win.keyboard.press('Backspace');
+      await expect(win.getByTestId('discussion-panel')).toBeVisible();
+    }
   } finally {
     await app.close().catch(() => undefined);
     rmSync(dataDir, { recursive: true, force: true });
