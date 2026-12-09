@@ -32,12 +32,14 @@ export function renderContent(text: string, refs: MessageRef[] | null, base = 0)
 interface MessageRowProps {
   message: Pick<ThreadMessage, 'id' | 'role' | 'authorModel' | 'content' | 'refs' | 'status' | 'at'>;
   streaming?: boolean;
+  /** 流式回复尚未开始输出正文时的说明 */
+  pending?: string;
   onJump?: (ref: MessageRef, index: number) => void;
   footer?: ReactNode;
 }
 
 /** 消息不加气泡、不加头像：行首「你 / AI · 模型」标签 + 留白；用户消息左侧 2px 实线（S4 §2.2） */
-export function MessageRow({ message, streaming = false, onJump, footer }: MessageRowProps) {
+export function MessageRow({ message, streaming = false, pending, onJump, footer }: MessageRowProps) {
   const mine = message.role === 'user';
   const refs = streaming ? null : message.refs;
   return (
@@ -46,7 +48,7 @@ export function MessageRow({ message, streaming = false, onJump, footer }: Messa
         <span className="msg-author">{mine ? '你' : 'AI'}</span>
         <span className="mono">{message.at ? shortTime(message.at).slice(0, 5) : ''}</span>
         {!mine && message.authorModel ? <span className="mono msg-model">· {message.authorModel}</span> : null}
-        {streaming ? <span className="msg-live">正在回复…</span> : null}
+        {streaming ? <span className="msg-live">{pending ?? '正在回复…'}</span> : null}
         {!streaming && message.status === 'interrupted' ? <span className="state-tag" data-axis="incomplete">已停止 · 未完成</span> : null}
       </header>
       <div className="msg-body">{paragraphs(message.content).map((paragraph) => <p key={paragraph.base + paragraph.text}>{renderContent(paragraph.text, refs, paragraph.base)}</p>)}</div>

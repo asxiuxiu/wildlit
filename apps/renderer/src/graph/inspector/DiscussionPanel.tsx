@@ -131,7 +131,7 @@ export function DiscussionPanel({ node, bookId, onBack, onConclude }: Discussion
           <MessageRow key={message.id} message={message} onJump={(ref, index) => jump(message.id, ref, index)} footer={message.id === lastAi?.id && !stream ? disputeFooter : undefined} />
         ))}
         {stream && (stream.status === 'streaming' || stream.text) ? (
-          <MessageRow streaming={stream.status === 'streaming'} message={{ id: 'live', role: 'ai', authorModel: stream.model || null, content: stream.text || '', refs: [], status: 'interrupted', at: new Date().toISOString() }} />
+          <MessageRow streaming={stream.status === 'streaming'} pending={stream.text ? undefined : stream.thinking ? '正在思考…' : '正在回复…'} message={{ id: 'live', role: 'ai', authorModel: stream.model || null, content: stream.text || '', refs: [], status: 'interrupted', at: new Date().toISOString() }} />
         ) : null}
         {stream?.status === 'error' && stream.error ? (
           <div className="discussion-error" role="alert" data-testid="discussion-error">

@@ -30,6 +30,8 @@ export function useNodeConclusions(nodeId: string | undefined) {
 
 export interface DiscussionStream {
   status: 'streaming' | 'stopped' | 'error';
+  /** 推理模型还在思考、尚未输出正文 */
+  thinking: boolean;
   text: string;
   model: string;
   error: { code: string; message: string } | null;
@@ -69,16 +71,18 @@ export const useDiscussion = create<DiscussionState>((set, get) => {
     send: async ({ nodeId, runId, body }) => {
       if (get().streams[nodeId]?.status === 'streaming') return;
       const controller = new AbortController();
-      set((state) => ({ streams: { ...state.streams, [nodeId]: { status: 'streaming', text: '', model: '', error: null, controller } } }));
+      set((state) => ({ streams: { ...state.streams, [nodeId]: { status: 'streaming', thinking: false, text: '', model: '', error: null, controller } } }));
       let failed: { code: string; message: string } | null = null;
       try {
         await streamDiscussion(nodeId, body, (event) => {
           if (event.t === 'start') {
             patch(nodeId, { model: event.model });
             if (event.userMessage) append(nodeId, event.userMessage);
+          } else if (event.t === 'thinking') {
+            patch(nodeId, { thinking: true });
           } else if (event.t === 'delta') {
             const current = get().streams[nodeId];
-            if (current) patch(nodeId, { text: current.text + event.text });
+            if (current) patch(nodeId, { text: current.text + event.text, thinking: false });
           } else if (event.t === 'done') {
             append(nodeId, event.message);
             patch(nodeId, { text: '' });
