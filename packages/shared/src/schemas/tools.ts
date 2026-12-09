@@ -20,16 +20,22 @@ export const ListChaptersOutputSchema = z.object({
       ordinal: z.number().int().positive(),
       title: z.string(),
       chars: z.number().int().nonnegative(),
+      /** 章内段号上限：read_blocks 的 from/to 取 1..paragraphs */
+      paragraphs: z.number().int().nonnegative(),
     }),
   ),
 });
 export type ListChaptersOutput = z.infer<typeof ListChaptersOutputSchema>;
 
+/**
+ * 按章读取优先：只要给了 chapter 就按章内段号读，from 缺省或 ≤ 0 视为 1，to 缺省读到 from 后 99 段；
+ * 混带的 blockFrom/blockTo 会被忽略。按 blockFrom/blockTo 读取只用于跨章连续读取。
+ */
 export const ReadBlocksInputSchema = z.union([
   z.object({
     chapter: z.number().int().positive(),
-    from: z.number().int().positive(),
-    to: z.number().int().positive(),
+    from: z.number().int().nonnegative().optional(),
+    to: z.number().int().positive().optional(),
     maxChars: z.number().int().positive().optional(),
   }),
   z.object({
@@ -50,6 +56,12 @@ export const ReadBlocksOutputSchema = z.object({
   ),
   truncated: z.boolean(),
   chars: z.number().int().nonnegative(),
+  /** 实际读到的章与章内段号范围，供模型续读 */
+  chapter: z.number().int().positive().optional(),
+  from: z.number().int().positive().optional(),
+  to: z.number().int().positive().optional(),
+  paragraphs: z.number().int().nonnegative().optional(),
+  nextFrom: z.number().int().positive().optional(),
 });
 export type ReadBlocksOutput = z.infer<typeof ReadBlocksOutputSchema>;
 
