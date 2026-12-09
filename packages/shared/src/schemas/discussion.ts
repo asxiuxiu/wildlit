@@ -69,6 +69,8 @@ export type DiscussRequest = z.infer<typeof DiscussRequestSchema>;
 
 export const DiscussEventSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('start'), threadId: z.string(), userMessage: ThreadMessageSchema.nullable(), model: z.string() }),
+  /** 推理模型先输出思考再输出正文：收到第一段思考时发一次，界面据此显示「正在思考」，思考内容不转发 */
+  z.object({ t: z.literal('thinking') }),
   z.object({ t: z.literal('delta'), text: z.string() }),
   z.object({ t: z.literal('ref'), index: z.number().int().nonnegative(), ref: MessageRefSchema }),
   z.object({ t: z.literal('done'), messageId: z.string(), message: ThreadMessageSchema }),
