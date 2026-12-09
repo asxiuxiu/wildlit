@@ -6,5 +6,7 @@ export * from './schemas/source';
 export * from './schemas/tools';
 export * from './schemas/run';
 export * from './schemas/graph';
+export * from './schemas/discussion';
+export * from './discussion/quickPrompts';
 export * from './graph/project';
 export * from './graph/undo';

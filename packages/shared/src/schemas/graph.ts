@@ -36,6 +36,10 @@ export const GraphEvidenceSchema = z.object({
   mismatchReason: z.enum(['unresolved', 'text_mismatch', 'block_missing']).nullable(),
   locatedBy: z.string(),
   createdAt: z.string(),
+  /** supports 支持 / contradicts 反对 / illustrates 例证 */
+  role: z.enum(['supports', 'contradicts', 'illustrates']),
+  /** 谁加的这条证据：AI 建节点时附带，或用户手动添加 */
+  origin: NodeOriginSchema,
 });
 export type GraphEvidence = z.infer<typeof GraphEvidenceSchema>;
 
@@ -61,6 +65,18 @@ export const GraphNodeSchema = z.object({
   updatedAt: z.string(),
   /** 创建它的工具调用（RUN-009 反查） */
   createdBy: z.object({ seq: z.number().int(), tool: z.string() }).nullable(),
+  /**
+   * 可能过期时，记录以来已变化的下层节点 id（读取时算）；
+   * 旧数据没有下层快照、无法逐个指出时为 null。有效时为空数组。
+   */
+  staleChildren: z.array(z.string()).nullable(),
+  /** 用户亲手改过审阅状态 */
+  reviewedByUser: z.boolean(),
+  /** 挂在这个节点上的用户结论（不含已删除与已被新版本取代的） */
+  conclusionCount: z.number().int().nonnegative(),
+  primaryConclusion: z.object({ id: z.string(), bodyMd: z.string(), review: NodeReviewSchema }).nullable(),
+  /** 讨论消息数（用户 + AI） */
+  messageCount: z.number().int().nonnegative(),
 });
 export type GraphNode = z.infer<typeof GraphNodeSchema>;
 
