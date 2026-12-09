@@ -24,3 +24,26 @@ export function describeSchema(schema: ZodType): string {
     default: return 'unknown';
   }
 }
+
+export interface AttrFieldDescription {
+  key: string;
+  kind: 'string' | 'string[]' | 'enum' | 'boolean' | 'int';
+  options?: string[];
+}
+
+/** 把 attrs 的对象 schema 拆成逐字段说明，供界面生成属性编辑器（界面不能直接引用 zod schema） */
+export function describeFields(schema: ZodType): AttrFieldDescription[] {
+  const def = defOf(schema);
+  if (def.typeName !== 'ZodObject') return [];
+  return Object.entries(def.shape?.() ?? {}).map(([key, value]): AttrFieldDescription => {
+    let field = defOf(value);
+    if (field.typeName === 'ZodOptional') field = defOf(field.innerType!);
+    switch (field.typeName) {
+      case 'ZodEnum': return { key, kind: 'enum', options: field.values ?? [] };
+      case 'ZodBoolean': return { key, kind: 'boolean' };
+      case 'ZodNumber': return { key, kind: 'int' };
+      case 'ZodArray': return { key, kind: 'string[]' };
+      default: return { key, kind: 'string' };
+    }
+  });
+}

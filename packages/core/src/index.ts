@@ -76,6 +76,13 @@ export type {
 export { RELATION_TYPE_REGISTRY, getRelationType, isValidRelationType } from './lens/relationTypes';
 export type { RelationTypeDef } from './lens/relationTypes';
 
-export { stableHash, contentHash, childrenHash, computeValidity, CHILD_RELATION } from './graph/validity';
-export type { HashableNode, ChildLink, ValidityInput, ValidityEdge } from './graph/validity';
-export { describeSchema } from './lens/describe';
+export { stableHash, contentHash, childrenHash, CHILD_RELATION } from './graph/validity';
+export type { HashableNode, ChildLink } from './graph/validity';
+export { computeStaleness, computeValidity, linkHash } from './node/staleness';
+export type { Staleness, StalenessNode, StalenessEdge, ValidityInput, ValidityEdge } from './node/staleness';
+export { describeSchema, describeFields } from './lens/describe';
+export type { AttrFieldDescription } from './lens/describe';
+export { STRUCTURAL_RELATIONS } from './lens/relationTypes';
+export { assembleDiscussionContext, DISCUSSION_CONTEXT_LIMIT, DISCUSSION_HISTORY_LIMIT, buildDiscussionSystem } from './discussion/context';
+export type { DiscussionContextInput, DiscussionContext } from './discussion/context';
+export { extractQuotes, QUOTE_OPEN, QUOTE_CLOSE } from './discussion/quotes';

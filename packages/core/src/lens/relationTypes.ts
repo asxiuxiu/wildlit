@@ -3,6 +3,11 @@ export interface RelationTypeDef {
   label: string;
   /** from 与 to 的方向含义，写进提示词 */
   guide: string;
+  /**
+   * 结构关系：from 是上层判断，to 是撑起它的下层节点，参与失效计算（ARCHITECTURE §4.3）。
+   * 不进拆书提示词，只由用户在编辑关系时添加。
+   */
+  structural?: boolean;
 }
 
 export const RELATION_TYPE_REGISTRY: Record<string, RelationTypeDef> = {
@@ -12,7 +17,11 @@ export const RELATION_TYPE_REGISTRY: Record<string, RelationTypeDef> = {
   reinforces: { type: 'reinforces', label: '强化', guide: 'from 加强 to 的效果或可信度' },
   pays_off: { type: 'pays_off', label: '兑现', guide: 'to 兑现 from 立下的期待或承诺' },
   escalates: { type: 'escalates', label: '升级', guide: 'to 把 from 的压力或代价推高' },
+  contains: { type: 'contains', label: '包含', guide: 'from 是上层判断，to 是撑起它的下层节点；to 变了，from 可能不再准确', structural: true },
 };
+
+/** 镜头关系之外，用户总能添加的结构关系 */
+export const STRUCTURAL_RELATIONS = Object.values(RELATION_TYPE_REGISTRY).filter((def) => def.structural).map((def) => def.type);
 
 export function getRelationType(type: string): RelationTypeDef | undefined {
   return RELATION_TYPE_REGISTRY[type];

@@ -2,6 +2,7 @@
  * 有效性计算（ARCHITECTURE §4.3）：
  *   content_hash(node)  = h(type | title | summary | sorted(evidence quotes) | attrs)
  *   children_hash(node) = h(sorted([(edge.type, content_hash(child), children_hash(child))]))
+ *   其中 children_hash(child) 取下层自己记录的值，失效只向上传播一层（见 node/staleness.ts）
  *   validity            = 写入时记录的 children_hash 与当前重算值相同 ? fresh : potentially_stale
  *
  * 读取时算，不入库；没有子节点时 children_hash 为空串。
@@ -59,52 +60,4 @@ export function childrenHash(children: ChildLink[]): string {
   if (children.length === 0) return '';
   const parts = children.map((child) => `${child.edgeType}:${child.contentHash}:${child.childrenHash}`).sort();
   return stableHash(parts.join(';'));
-}
-
-export interface ValidityInput {
-  id: string;
-  storedChildrenHash: string;
-  content: HashableNode;
-}
-
-export interface ValidityEdge {
-  from: string;
-  to: string;
-  type: string;
-}
-
-/**
- * 对整张图计算每个节点的有效性。子链深度上限 8，超出视为数据异常并抛错，不静默截断。
- */
-export function computeValidity(nodes: ValidityInput[], edges: ValidityEdge[]): Map<string, 'fresh' | 'potentially_stale'> {
-  const byId = new Map(nodes.map((node) => [node.id, node]));
-  const childEdges = new Map<string, ValidityEdge[]>();
-  for (const edge of edges) {
-    if (edge.type !== CHILD_RELATION || !byId.has(edge.from) || !byId.has(edge.to)) continue;
-    const list = childEdges.get(edge.from) ?? [];
-    list.push(edge);
-    childEdges.set(edge.from, list);
-  }
-  const contentCache = new Map<string, string>();
-  const childrenCache = new Map<string, string>();
-  const content = (id: string): string => {
-    let value = contentCache.get(id);
-    if (value === undefined) {
-      value = contentHash(byId.get(id)!.content);
-      contentCache.set(id, value);
-    }
-    return value;
-  };
-  const children = (id: string, depth: number): string => {
-    const cached = childrenCache.get(id);
-    if (cached !== undefined) return cached;
-    if (depth > 8) throw new Error('GRAPH_TOO_DEEP');
-    const links = (childEdges.get(id) ?? []).map((edge) => ({ edgeType: edge.type, contentHash: content(edge.to), childrenHash: children(edge.to, depth + 1) }));
-    const value = childrenHash(links);
-    childrenCache.set(id, value);
-    return value;
-  };
-  const result = new Map<string, 'fresh' | 'potentially_stale'>();
-  for (const node of nodes) result.set(node.id, children(node.id, 0) === node.storedChildrenHash ? 'fresh' : 'potentially_stale');
-  return result;
 }
