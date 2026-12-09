@@ -357,6 +357,8 @@ children_hash(node) = sha1(sorted([ (edge.type, content_hash(child), children_ha
 validity(node)      = children_hash(node) == 写入时记录值 ? fresh : potentially_stale
 ```
 
+其中 `children_hash(child)` 取下层**自己记录的值**（不是当前重算值），所以失效只向上传播一层：孙节点变了只让子节点可能过期，用户确认子节点后父节点才出现提示（S4 §5.3）。依赖只沿结构关系「包含」，叙事关系不算。
+
 读取时算，不入库。上层被标「可能过期」后，用户可以选择「重新检查」（发起一次局部 run）或「确认仍有效」（把 `children_hash` 更新为当前值）。**任何自动重写都是被禁止的**——`DEC-024` 的「不静默改写」在代码里就是：没有一条路径会在读取时写 `node.summary_md`。
 
 ### 4.4 章节区间校验
