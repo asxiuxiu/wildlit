@@ -1,5 +1,6 @@
 import type { RunEvent, RunScope, ModelRef, RunBudget } from '@inkframe/shared';
 import type { Repos } from '@inkframe/db';
+import { publishRunEvent } from './events';
 
 export interface JournalEntry {
   seq: number;
@@ -34,16 +35,17 @@ export class RunJournal {
   emit(event: RunEventInput): RunEvent {
     const fullEvent = { ...event, seq: this.nextSeq() } as RunEvent;
     this.persist(fullEvent);
+    publishRunEvent(this.runId, fullEvent);
     for (const listener of this.listeners) {
       listener(fullEvent);
     }
     return fullEvent;
   }
 
+  /** 先落库再转发（S2 §四），断线重连靠 run_event 续传。 */
   private persist(event: RunEvent): void {
-    if (event.t === 'tool.start' || event.t === 'tool.end') {
-      return;
-    }
+    const { seq, t, ...rest } = event;
+    this.repos.runEvents.insert({ runId: this.runId, seq, t, payload: JSON.stringify({ seq, t, ...rest }) });
   }
 
   onEvent(listener: (event: RunEvent) => void): () => void {

@@ -1,0 +1,155 @@
+import type { Repos, ChapterRow, EvidenceRow } from '@inkframe/db';
+import { blockTextOf, computeValidity, getNodeType, getRelationType } from '@inkframe/core';
+import type { GraphEdge, GraphEvidence, GraphNode, RunGraphResponse } from '@inkframe/shared';
+
+function findChapter(chapters: ChapterRow[], blockId: number): ChapterRow | undefined {
+  let lo = 0;
+  let hi = chapters.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const chapter = chapters[mid]!;
+    if (blockId < chapter.startBlock) hi = mid - 1;
+    else if (blockId > chapter.endBlock) lo = mid + 1;
+    else return chapter;
+  }
+  return undefined;
+}
+
+/**
+ * 读取时复核证据（ARCHITECTURE §4.2 漂移复核的只读部分）：
+ * 记录的偏移处必须仍是记录的引文，否则判失配，界面只显示「待定位」与快照，不猜位置。
+ * 这里不写库（G6），重新定位在 S4 开放。
+ */
+function verify(
+  evidence: EvidenceRow,
+  text: string,
+  blocks: Map<number, { offset: number; length: number }>,
+): GraphEvidence['mismatchReason'] {
+  if (evidence.status !== 'resolved') return 'unresolved';
+  const first = blocks.get(evidence.blockId);
+  if (!first) return 'block_missing';
+  const own = blockTextOf(text, first);
+  if (own.slice(evidence.charStart, evidence.charEnd) === evidence.quote) return null;
+  // 跨段引文：定位器把相邻段拼接后匹配，偏移相对首段
+  let joined = own;
+  for (let id = evidence.blockId + 1; joined.length < evidence.charEnd; id += 1) {
+    const next = blocks.get(id);
+    if (!next) break;
+    joined += blockTextOf(text, next);
+  }
+  return joined.slice(evidence.charStart, evidence.charEnd) === evidence.quote ? null : 'text_mismatch';
+}
+
+export function buildRunGraph(repos: Repos, runId: string): RunGraphResponse | undefined {
+  const run = repos.runs.get(runId);
+  if (!run) return undefined;
+  const nodes = repos.nodes.listByRun(runId);
+  const edges = repos.edges.listByRun(runId);
+  const chapters = repos.chapters.list(run.bookId);
+  const text = repos.contents.getText(run.bookId) ?? '';
+
+  const evidenceByOwner = new Map<string, EvidenceRow[]>();
+  const blockIds = new Set<number>();
+  for (const node of nodes) {
+    const list = repos.evidence.listByNode(node.id);
+    evidenceByOwner.set(node.id, list);
+    for (const item of list) for (let i = 0; i < 4; i += 1) blockIds.add(item.blockId + i);
+  }
+  for (const edge of edges) {
+    const list = repos.evidence.listByEdge(edge.id);
+    evidenceByOwner.set(edge.id, list);
+    for (const item of list) for (let i = 0; i < 4; i += 1) blockIds.add(item.blockId + i);
+  }
+  const blocks = new Map(
+    repos.blocks.byIds([...blockIds]).filter((block) => block.bookId === run.bookId).map((block) => [block.id, block]),
+  );
+
+  const createdBy = new Map<string, { seq: number; tool: string }>();
+  for (const call of repos.toolCalls.listByRun(runId)) {
+    if (!call.ok || !call.result) continue;
+    try {
+      const result = JSON.parse(call.result) as { nodeId?: unknown; edgeId?: unknown };
+      if (typeof result.nodeId === 'string' && !createdBy.has(result.nodeId)) createdBy.set(result.nodeId, { seq: call.seq, tool: call.tool });
+      if (typeof result.edgeId === 'string' && !createdBy.has(result.edgeId)) createdBy.set(result.edgeId, { seq: call.seq, tool: call.tool });
+    } catch {
+      // 旧记录结果不是 JSON 时跳过反查
+    }
+  }
+
+  const evidence: Record<string, GraphEvidence[]> = {};
+  for (const [owner, list] of evidenceByOwner) {
+    const ownerKind = nodes.some((node) => node.id === owner) ? 'node' : 'edge';
+    evidence[owner] = list
+      .map((item): GraphEvidence => {
+        const mismatchReason = verify(item, text, blocks);
+        const chapter = mismatchReason === null ? findChapter(chapters, item.blockId) : undefined;
+        const located = mismatchReason === null && chapter !== undefined;
+        return {
+          id: item.id,
+          ownerKind,
+          ownerId: owner,
+          quote: item.quote,
+          located,
+          anchor: located
+            ? { chapterOrdinal: chapter!.ordinal, chapterTitle: chapter!.title, paragraph: item.blockId - chapter!.startBlock + 1, blockId: item.blockId, charStart: item.charStart, charEnd: item.charEnd }
+            : null,
+          mismatchReason: located ? null : (mismatchReason ?? 'block_missing'),
+          locatedBy: item.locatedBy,
+          createdAt: item.createdAt,
+        };
+      })
+      .sort((a, b) => {
+        // 多证据按剧情顺序（GRAPH-021）：已定位的按位置，待定位的排在后面
+        if (a.anchor && b.anchor) return a.anchor.blockId - b.anchor.blockId || a.anchor.charStart - b.anchor.charStart;
+        if (a.anchor) return -1;
+        if (b.anchor) return 1;
+        return a.createdAt < b.createdAt ? -1 : 1;
+      });
+  }
+
+  const validity = computeValidity(
+    nodes.map((node) => ({
+      id: node.id,
+      storedChildrenHash: node.childrenHash,
+      content: { type: node.type, title: node.title, summary: node.summary, attrs: JSON.parse(node.attrs) as unknown, quotes: (evidenceByOwner.get(node.id) ?? []).map((item) => item.quote) },
+    })),
+    edges.map((edge) => ({ from: edge.fromNode, to: edge.toNode, type: edge.type })),
+  );
+
+  const graphNodes = nodes.map((node): GraphNode => {
+    const first = (evidence[node.id] ?? []).find((item) => item.anchor);
+    return {
+      id: node.id,
+      runId: node.runId,
+      type: node.type,
+      typeLabel: getNodeType(node.type)?.label ?? node.type,
+      title: node.title,
+      summary: node.summary,
+      attrs: JSON.parse(node.attrs) as Record<string, unknown>,
+      origin: node.origin,
+      review: node.review,
+      validity: validity.get(node.id) ?? 'fresh',
+      incomplete: node.incomplete,
+      chapterOrdinal: first?.anchor?.chapterOrdinal ?? null,
+      firstBlockId: first?.anchor?.blockId ?? null,
+      createdAt: node.createdAt,
+      updatedAt: node.updatedAt,
+      createdBy: createdBy.get(node.id) ?? null,
+    };
+  });
+
+  const graphEdges = edges.map((edge): GraphEdge => ({
+    id: edge.id,
+    runId: edge.runId,
+    from: edge.fromNode,
+    to: edge.toNode,
+    type: edge.type,
+    typeLabel: getRelationType(edge.type)?.label ?? edge.type,
+    note: edge.note,
+    origin: edge.origin,
+    review: edge.review,
+    createdAt: edge.createdAt,
+  }));
+
+  return { runId, bookId: run.bookId, nodes: graphNodes, edges: graphEdges, evidence };
+}

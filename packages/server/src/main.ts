@@ -6,6 +6,7 @@ import { integrityCheck, openStore } from '@inkframe/db';
 import { createApp } from './app';
 import { InspectStore } from './inspectStore';
 import type { AppContext } from './context';
+import { failInterruptedRuns } from './agent/harness/run';
 
 const VERSION = '0.1.0';
 
@@ -26,6 +27,8 @@ export function bootstrap(dataDir = defaultDataDir()): {
   if (!integrityCheck(repos.db)) {
     throw new Error('数据库完整性检查失败，请从备份恢复或移除损坏的数据库文件');
   }
+
+  failInterruptedRuns(repos);
 
   const token = process.env.INKFRAME_TOKEN ?? randomBytes(24).toString('hex');
   const inspect = new InspectStore();

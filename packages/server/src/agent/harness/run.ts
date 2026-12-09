@@ -135,6 +135,66 @@ function targetForCall(repos: Repos, bookId: string, tool: string, input: unknow
   return { chapterOrdinal: chapter.ordinal, chapterTitle: chapter.title, blockId, charStart: 0, charEnd: 0, quote: '' };
 }
 
+function effectiveArgs(rawArguments: string | undefined, input: unknown): unknown {
+  if (rawArguments === undefined) return input;
+  try {
+    return JSON.parse(rawArguments || '{}') as unknown;
+  } catch {
+    return input;
+  }
+}
+
+/** 进程退出时仍在进行的运行无法续上：标失败并保留已建节点（ARCHITECTURE §八「流中断」） */
+export function failInterruptedRuns(repos: Repos, idleMs = 10 * 60_000): number {
+  const now = Date.now();
+  // 只处理长时间没有任何活动的运行，避免误伤另一个进程（例如 CLI）正在驱动的运行
+  const stuck = repos.runs.listActive().filter((run) => {
+    if (activeRuns.has(run.id)) return false;
+    const row = repos.db.prepare(
+      `SELECT MAX(at) AS at FROM (SELECT MAX(at) AS at FROM tool_call WHERE run_id = ? UNION ALL SELECT MAX(at) FROM run_event WHERE run_id = ?)`,
+    ).get(run.id, run.id) as { at: string | null };
+    const last = Math.max(new Date(row.at ?? 0).getTime(), new Date(run.startedAt ?? 0).getTime());
+    return now - last > idleMs;
+  });
+  for (const run of stuck) {
+    repos.nodes.markIncomplete(run.id);
+    repos.runs.update(run.id, { status: 'failed', error: 'INTERRUPTED: 本地服务在运行中停止，已保留产生的节点', endedAt: new Date().toISOString() });
+  }
+  return stuck.length;
+}
+
+type AnchorSummaryShape = { chapterOrdinal: number; chapterTitle: string; blockId: number; charStart: number; charEnd: number; quote: string };
+
+function anchorFor(chapters: Array<{ ordinal: number; title: string; startBlock: number; endBlock: number }>, evidence: { blockId: number; charStart: number; charEnd: number; quote: string }): AnchorSummaryShape | undefined {
+  const chapter = chapters.find((item) => evidence.blockId >= item.startBlock && evidence.blockId <= item.endBlock);
+  if (!chapter) return undefined;
+  return { chapterOrdinal: chapter.ordinal, chapterTitle: chapter.title, blockId: evidence.blockId, charStart: evidence.charStart, charEnd: evidence.charEnd, quote: evidence.quote };
+}
+
+/** tool.end 的 created / evidence：画布据此在对象真正落库后才显示节点与边。 */
+function createdFor(repos: Repos, bookId: string, tool: string, result: unknown): { created?: { kind: 'node' | 'edge'; id: string; type: string; title: string }; evidence?: Array<{ index: number; status: 'resolved' | 'unresolved'; anchor?: AnchorSummaryShape }> } {
+  if (!result || typeof result !== 'object' || !('ok' in result) || result.ok !== true) return {};
+  if (tool === 'create_node' && 'nodeId' in result && typeof result.nodeId === 'string') {
+    const node = repos.nodes.get(result.nodeId);
+    if (!node) return {};
+    const chapters = repos.chapters.list(bookId);
+    const stored = repos.evidence.listByNode(node.id);
+    return {
+      created: { kind: 'node', id: node.id, type: node.type, title: node.title },
+      evidence: stored.map((item, index) => {
+        const anchor = anchorFor(chapters, item);
+        return { index, status: item.status, ...(anchor ? { anchor } : {}) };
+      }),
+    };
+  }
+  if (tool === 'create_edge' && 'edgeId' in result && typeof result.edgeId === 'string' && !('duplicate' in result && result.duplicate)) {
+    const edge = repos.edges.get(result.edgeId);
+    if (!edge) return {};
+    return { created: { kind: 'edge', id: edge.id, type: edge.type, title: `${edge.fromNode} → ${edge.toNode}` } };
+  }
+  return {};
+}
+
 export async function runHarness(options: HarnessOptions): Promise<void> {
   const { repos, runId, bookId, bookTitle, lens, scope, model, budget, onEvent, onScopeExpandRequest } = options;
   const existing = activeRuns.get(runId);
@@ -215,7 +275,10 @@ export async function runHarness(options: HarnessOptions): Promise<void> {
       const results: Extract<ChatMessage['content'], unknown[]>[number][] = [];
       for (const call of response.toolCalls) {
         throwIfCancelled(active, abortController.signal);
-        journal.emit({ t: 'tool.start', callId: call.id, tool: call.name, args: call.input, ...(targetForCall(repos, bookId, call.name, call.input) ? { target: targetForCall(repos, bookId, call.name, call.input) } : {}) });
+        // OpenAI 协议的参数在 rawArguments 里；记录与事件都用模型真正给出的参数
+        const callArgs = effectiveArgs(call.rawArguments, call.input);
+        const target = targetForCall(repos, bookId, call.name, callArgs);
+        journal.emit({ t: 'tool.start', callId: call.id, tool: call.name, args: callArgs, ...(target ? { target } : {}) });
         const startedAt = performance.now();
         let result: unknown;
         let ok = true;
@@ -294,8 +357,8 @@ export async function runHarness(options: HarnessOptions): Promise<void> {
         }
         const durationMs = Math.round(performance.now() - startedAt);
         const payload = toolResultPayload(result);
-        journal.recordToolCall({ tool: call.name, args: call.input, result: payload.value, ok, error: errorText, durationMs });
-        journal.emit({ t: 'tool.end', callId: call.id, ok, summary: summaryFor(call.name, result), durationMs, ...(errorText ? { error: { code: 'TOOL_ERROR', message: errorText } } : {}) });
+        journal.recordToolCall({ tool: call.name, args: callArgs, result: payload.value, ok, error: errorText, durationMs });
+        journal.emit({ t: 'tool.end', callId: call.id, ok, summary: summaryFor(call.name, result), durationMs, ...(ok ? createdFor(repos, bookId, call.name, result) : {}), ...(errorText ? { error: { code: 'TOOL_ERROR', message: errorText } } : {}) });
         results.push({ type: 'tool_result', toolUseId: call.id, content: JSON.stringify(payload.value), isError: payload.error });
       }
       messages.push({ role: 'user', content: results });

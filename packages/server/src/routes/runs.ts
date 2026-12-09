@@ -4,6 +4,9 @@ import { badRequest, notFound } from '../http';
 import type { Router } from '../router';
 import { RunScopeSchema, RunBudgetSchema, ModelRefSchema } from '@inkframe/shared';
 import { startRun, pauseRun, resumeRun, cancelRun, decideRunScope, getRunSnapshot } from '../agent/harness/run';
+import { subscribeRunEvents } from '../agent/harness/events';
+
+const TERMINAL = new Set(['done', 'failed', 'cancelled']);
 
 const CreateRunRequestSchema = z.object({
   bookId: z.string(),
@@ -93,6 +96,56 @@ export function registerRunRoutes(router: Router, ctx: AppContext): void {
         at: call.at,
       })),
     };
+  });
+
+  /**
+   * RunEvent 流（SSE）。先回放 run_event 中 seq > after 的事件，再转发实时事件；
+   * 收到 run.end 或运行已结束且回放完毕时关闭。
+   */
+  router.get('/v1/runs/:id/events', (request) => {
+    const runId = request.params.id!;
+    const run = ctx.repos.runs.get(runId);
+    if (!run) throw notFound('运行不存在');
+    const after = Number(request.url.searchParams.get('after') ?? '0');
+    let last = Number.isFinite(after) && after > 0 ? Math.floor(after) : 0;
+    const { res, req } = request;
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'Access-Control-Allow-Origin': '*',
+    });
+    res.write(': connected\n\n');
+
+    let closed = false;
+    const buffered: Array<{ seq: number; payload: string; t: string }> = [];
+    let replaying = true;
+    const close = (): void => {
+      if (closed) return;
+      closed = true;
+      unsubscribe();
+      clearInterval(heartbeat);
+      res.end();
+    };
+    const write = (seq: number, t: string, payload: string): void => {
+      if (closed || seq <= last) return;
+      last = seq;
+      res.write(`id: ${seq}\nevent: ${t}\ndata: ${payload}\n\n`);
+      if (t === 'run.end') close();
+    };
+    const unsubscribe = subscribeRunEvents(runId, (event) => {
+      const payload = JSON.stringify(event);
+      if (replaying) buffered.push({ seq: event.seq, t: event.t, payload });
+      else write(event.seq, event.t, payload);
+    });
+    const heartbeat = setInterval(() => { if (!closed) res.write(': ping\n\n'); }, 15_000);
+    req.on('close', close);
+
+    for (const row of ctx.repos.runEvents.listAfter(runId, last)) write(row.seq, row.t, row.payload);
+    replaying = false;
+    for (const item of buffered) write(item.seq, item.t, item.payload);
+    if (!closed && TERMINAL.has(ctx.repos.runs.get(runId)?.status ?? '')) close();
+    return undefined;
   });
 
   router.post('/v1/runs/:id/pause', (request) => {

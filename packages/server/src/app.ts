@@ -15,6 +15,7 @@ import { registerSettingsRoutes } from './routes/settings';
 import { registerSourceRoutes } from './routes/sources';
 import { registerRunRoutes } from './routes/runs';
 import { registerLensRoutes } from './routes/lens';
+import { registerGraphRoutes } from './routes/graph';
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
@@ -82,6 +83,7 @@ export function createApp(ctx: AppContext): Server {
   registerSourceRoutes(router, ctx);
   registerRunRoutes(router, ctx);
   registerLensRoutes(router, ctx);
+  registerGraphRoutes(router, ctx);
 
   return createServer(async (req, res) => {
     let url: URL;
@@ -126,12 +128,18 @@ export function createApp(ctx: AppContext): Server {
         params: matched.params,
         body,
       });
+      // 流式接口（SSE）自行写响应
+      if (res.headersSent) return;
       if (result === undefined || result === null) {
         send(res, 200, result ?? null);
         return;
       }
       send(res, 200, result);
     } catch (error) {
+      if (res.headersSent) {
+        res.end();
+        return;
+      }
       handleError(res, error);
     }
   });
