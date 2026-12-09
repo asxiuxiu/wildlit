@@ -14,6 +14,8 @@ export default defineConfig({
   },
   test: {
     include: ['packages/*/test/**/*.test.ts'],
+    // 真实模型跑测走 pnpm test:real，不进日常单测
+    exclude: ['**/node_modules/**', '**/*.real.test.ts'],
     testTimeout: 120000,
     hookTimeout: 120000,
     pool: 'forks',

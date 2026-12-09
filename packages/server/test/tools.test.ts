@@ -77,7 +77,11 @@ describe('read_blocks 容错（真实模型走查暴露的问题）', () => {
 describe('attrs 说明', () => {
   it('提示词列出每种类型的 attrs 字段与枚举值', () => {
     const prompt = buildLensPrompt(LensSpecSchema.parse(golden3));
-    expect(prompt).toContain('first_conflict（首个冲突）attrs: { opponent: string, trigger: string, escalation: string }');
+    expect(prompt).toContain('first_conflict（首个冲突）');
+    expect(prompt).toContain('attrs：{ opponent: string, trigger: string, escalation: string }');
+    // 每个角度带「看什么」，关系带方向含义
+    expect(prompt).toContain('看什么：第一个真正的冲突');
+    expect(prompt).toContain('pays_off（兑现）：to 兑现 from');
     expect(prompt).toContain('"weak"|"medium"|"strong"');
   });
 
@@ -96,7 +100,25 @@ describe('参数错误说明', () => {
     const short = parseToolInput('create_node', undefined, { type: 'expectation', title: '期待', summary: '足够长的摘要文本内容', evidence: [{ quote: '太短的引文' }], attrs: {} });
     expect(short.ok).toBe(false);
     expect(!short.ok && short.error.message).toContain('evidence.0.quote 只有 5 字');
-    const missing = parseToolInput('create_edge', '{}', {});
+    const empty = parseToolInput('create_edge', '{}', {});
+    expect(!empty.ok && empty.error.message).toContain('参数为空');
+    const missing = parseToolInput('create_edge', '{"to":"n_1"}', {});
     expect(!missing.ok && missing.error.message).toContain('缺少必填字段 from');
+    expect(parseToolInput('create_edge', '{"from":"n_1","to":"n_2","type":"causes","note":"理由"}', {}).ok).toBe(true);
+  });
+});
+
+describe('create_edge 每对节点一条', () => {
+  it('同一对节点再连另一种关系或反方向时拒绝，并说明已有关系；完全相同的仍返回已有 id', async () => {
+    const { createEdge } = await import('../src/agent/tools/createEdge');
+    const ctx = setup();
+    const a = ctx.repos.nodes.insert({ runId: ctx.runId, bookId: ctx.bookId, type: 'opening_mode', title: '甲', summary: '摘要摘要摘要摘要摘要', attrs: '{}' });
+    const b = ctx.repos.nodes.insert({ runId: ctx.runId, bookId: ctx.bookId, type: 'expectation', title: '乙', summary: '摘要摘要摘要摘要摘要', attrs: '{}' });
+    const first = createEdge(ctx, { from: a.id, to: b.id, type: 'causes', note: '甲导致乙' });
+    expect(first.ok).toBe(true);
+    expect(createEdge(ctx, { from: a.id, to: b.id, type: 'causes', note: '再来一次' })).toMatchObject({ ok: true, duplicate: true });
+    const other = createEdge(ctx, { from: b.id, to: a.id, type: 'foreshadows', note: '反方向' });
+    expect(other).toMatchObject({ ok: false, reason: 'pair_exists' });
+    expect(ctx.repos.edges.listByRun(ctx.runId)).toHaveLength(1);
   });
 });

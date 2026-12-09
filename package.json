@@ -20,6 +20,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "test:real": "vitest run --config vitest.real.config.ts && playwright test --config playwright.real.config.ts",
     "bench": "tsx bench/run.ts",
     "anchors": "node packages/cli/dist/main.js"
   },

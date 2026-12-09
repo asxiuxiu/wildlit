@@ -2,6 +2,8 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: './e2e',
+  // 真实模型跑测走 pnpm test:real
+  testIgnore: '**/*.real.spec.ts',
   timeout: 180_000,
   expect: { timeout: 15_000 },
   workers: 1,
