@@ -17,7 +17,18 @@ export interface JumpTarget {
   highlight?: { charStart: number; charEnd: number };
 }
 
+/** 轻量结果提示；带撤销时 action 在 ttl 内可点（例如删证据 5 秒内撤销） */
+export interface Toast {
+  id: number;
+  message: string;
+  action?: { label: string; run: () => void | Promise<void> };
+  ttlMs: number;
+}
+
 interface UiState {
+  toast: Toast | null;
+  showToast: (toast: Omit<Toast, 'id' | 'ttlMs'> & { ttlMs?: number }) => void;
+  dismissToast: (id?: number) => void;
   view: View;
   setView: (view: View) => void;
   sidebarCollapsed: boolean;
@@ -39,7 +50,12 @@ interface UiState {
   setStatus: (status: { left: string; right?: string }) => void;
 }
 
+let toastSeq = 0;
+
 export const useUi = create<UiState>((set) => ({
+  toast: null,
+  showToast: (toast) => set({ toast: { ttlMs: 5000, ...toast, id: (toastSeq += 1) } }),
+  dismissToast: (id) => set((state) => (id === undefined || state.toast?.id === id ? { toast: null } : {})),
   view: { kind: 'library' },
   setView: (view) => set({ view, searchOpen: false }),
   sidebarCollapsed: false,

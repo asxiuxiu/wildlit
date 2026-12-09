@@ -135,6 +135,12 @@ export function AnalysisPage() {
         <button type="button" className="btn btn-sm graph-drawer-toggle" data-drawer="sidebar" aria-label="打开分析索引">索引</button>
         <button type="button" className="btn btn-sm graph-drawer-toggle" data-drawer="inspector" aria-label="打开节点详情">详情</button>
       </div>
+      {run.data?.target ? (
+        <p className="recheck-banner" data-testid="recheck-banner">
+          <span>重新检查「{run.data.target.title}」：只回答这一个角度，原节点与你的结论没有改动。</span>
+          <button type="button" className="btn-text" onClick={() => { const target = run.data!.target!; useGraphUi.setState({ selection: target.nodeId }); setView({ kind: 'analysis', bookId, runId: target.runId }); }}>回到原节点</button>
+        </p>
+      ) : null}
       {fullGraph ? <FilterBar graph={fullGraph} filters={filters} onChange={setFilters} /> : null}
     </header>
   );
@@ -197,7 +203,7 @@ export function AnalysisPage() {
       <div className="graph-body">{body}</div>
       {run.data?.status === 'awaiting_scope' && run.data.scopeRequest ? <ScopeRequestDialog runId={run.data.id} request={run.data.scopeRequest} chapters={chapters.data ?? []} /> : null}
       {starting ? <StartRunDialog bookId={bookId} defaultFrom={run.data?.scope.chapterFrom ?? 1} defaultTo={run.data?.scope.chapterTo ?? 3} onCancel={() => setStarting(false)} onStarted={(id) => { setStarting(false); setView({ kind: 'analysis', bookId, runId: id }); useGraphUi.setState({ selection: null }); }} /> : null}
-      {mismatch ? <MismatchDialog evidence={mismatch} onClose={() => setMismatch(null)} /> : null}
+      {mismatch ? <MismatchDialog evidence={mismatch} runId={runId} onClose={() => setMismatch(null)} /> : null}
     </div>
   );
 }

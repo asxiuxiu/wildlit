@@ -94,3 +94,20 @@ export function useViewState(key: string | null) {
 
   return { state: query.data ?? null, loaded: query.isSuccess, save, flush };
 }
+
+export function useLensList() {
+  return useQuery({ queryKey: ['lens'], queryFn: async () => { await api.seedBuiltinLens(); return api.listLens(); }, staleTime: 60_000 });
+}
+
+/** 运行所用镜头的类型定义（属性字段、关系类型），编辑节点用 */
+export function useRunLensTypes(lensId: string | undefined) {
+  const lenses = useLensList();
+  const lens = lenses.data?.find((item) => item.id === lensId);
+  const types = useQuery({
+    queryKey: ['lens-types', lens?.key, lens?.version],
+    queryFn: () => api.getLensTypes(lens!.key, lens!.version),
+    enabled: lens !== undefined,
+    staleTime: Infinity,
+  });
+  return { lens: lens ?? null, types: types.data ?? null };
+}

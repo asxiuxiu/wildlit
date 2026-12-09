@@ -6,6 +6,7 @@ import { Rail } from './Rail';
 import { Resizer } from './Resizer';
 import { StatusBar } from './StatusBar';
 import { TopBar } from './TopBar';
+import { ToastHost } from './Toast';
 
 interface ShellProps {
   children: ReactNode;
@@ -29,6 +30,10 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
   const [coreDown, setCoreDown] = useState(false);
   const [restarting, setRestarting] = useState(false);
   const [compact, setCompact] = useState(() => window.innerWidth < 960);
+  const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
+  // 上下文面板不窄于 280px（交互契约 §2.4：960–1279px 时上下文 280–320px），面板库只认百分比，按可用宽度换算
+  const contentWidth = Math.max(1, viewportWidth - 56 - 32);
+  const inspectorMin = Math.min(32, Math.max(19, Math.ceil((280 / contentWidth) * 100)));
   const [drawer, setDrawer] = useState<'sidebar' | 'inspector' | null>(null);
   const hasSidebar = sidebar !== undefined;
 
@@ -43,14 +48,24 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
   }, [inspectorCollapsed]);
 
   useEffect(() => {
+    // 窄屏自动收起的面板，回到宽屏时再展开；用户自己收起的保持收起
+    let autoCollapsed: { sidebar: boolean; inspector: boolean } | null = null;
     const onResize = (): void => {
       const nextCompact = window.innerWidth < 960;
       setCompact(nextCompact);
+      setViewportWidth(window.innerWidth);
+      const ui = useUi.getState();
       if (nextCompact) {
+        if (!autoCollapsed) autoCollapsed = { sidebar: !ui.sidebarCollapsed, inspector: !ui.inspectorCollapsed };
         setSidebarCollapsed(true);
         setInspectorCollapsed(true);
       } else {
         setDrawer(null);
+        if (autoCollapsed) {
+          if (autoCollapsed.sidebar) setSidebarCollapsed(false);
+          if (autoCollapsed.inspector) setInspectorCollapsed(false);
+          autoCollapsed = null;
+        }
       }
     };
     onResize();
@@ -128,7 +143,7 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
           </Panel>
           {inspector ? <Resizer /> : null}
           {inspector ? (
-            <Panel id="inspector" order={3} defaultSize={layout === 'analysis' ? 25 : 23} minSize={19} maxSize={32} collapsible collapsedSize={0} ref={inspectorRef} onCollapse={() => setInspectorCollapsed(true)} onExpand={() => setInspectorCollapsed(false)}>
+            <Panel id="inspector" order={3} defaultSize={Math.max(inspectorMin, layout === 'analysis' ? 25 : 23)} minSize={inspectorMin} maxSize={32} collapsible collapsedSize={0} ref={inspectorRef} onCollapse={() => setInspectorCollapsed(true)} onExpand={() => setInspectorCollapsed(false)}>
               <aside className="inspector" aria-label="上下文" tabIndex={-1} data-region="inspector">{inspector}</aside>
             </Panel>
           ) : null}
@@ -144,6 +159,7 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
           </div>
         </div>
       ) : null}
+      <ToastHost />
       <StatusBar />
     </div>
   );

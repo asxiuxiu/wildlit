@@ -1,4 +1,20 @@
 import type {
+  AddEdgeRequest,
+  AddEvidenceRequest,
+  Conclusion,
+  CreateConclusionRequest,
+  DiscussEvent,
+  DiscussRequest,
+  GraphNode,
+  LensTypesResponse,
+  NodeRevision,
+  PatchConclusionRequest,
+  PatchNodeRequest,
+  RecheckRequest,
+  RelocateResponse,
+  ReviewStatsResponse,
+  ThreadMessage,
+  ThreadSummary,
   BlockText,
   BookSummary,
   ChapterDraft,
@@ -112,6 +128,17 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (text ? JSON.parse(text) : null) as T;
 }
 
+/** 重新检查运行的目标节点 */
+export interface RunTarget {
+  nodeId: string;
+  runId: string;
+  title: string;
+  type: string;
+}
+
+const node = (id: string): string => `/v1/nodes/${encodeURIComponent(id)}`;
+const json = (method: string, body?: unknown): RequestInit => ({ method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+
 export const api = {
   health: () => request<{ ok: boolean; version: string }>('/v1/health'),
 
@@ -221,6 +248,7 @@ export const api = {
       scope: RunScope;
       modelRef: ModelRef;
       depth: RunDepth;
+      target: RunTarget | null;
       status: RunStatus;
       paused: boolean;
       stopReason: string | null;
@@ -283,10 +311,103 @@ export const api = {
     request<{ ok: boolean; updatedAt: string }>(`/v1/view-state/${encodeURIComponent(key)}`, { method: 'PUT', body: JSON.stringify(state) }),
 
   listBookRuns: (bookId: string) =>
-    request<Array<{ id: string; lensId: string; lensVersion: number; depth: RunDepth; status: RunStatus; startedAt: string | null; endedAt: string | null }>>(
+    request<Array<{ id: string; lensId: string; lensVersion: number; depth: RunDepth; target: RunTarget | null; status: RunStatus; startedAt: string | null; endedAt: string | null }>>(
       `/v1/books/${encodeURIComponent(bookId)}/runs`,
     ),
+
+  getLensTypes: (key: string, version: number) =>
+    request<LensTypesResponse>(`/v1/lens/${encodeURIComponent(key)}/${version}/types`),
+
+  getReviewStats: (key: string, version: number, filter: { depth?: RunDepth; modelId?: string } = {}) => {
+    const params = new URLSearchParams();
+    if (filter.depth) params.set('depth', filter.depth);
+    if (filter.modelId) params.set('modelId', filter.modelId);
+    const query = params.toString();
+    return request<ReviewStatsResponse>(`/v1/lens/${encodeURIComponent(key)}/${version}/review-stats${query ? `?${query}` : ''}`);
+  },
+
+  patchNode: (id: string, patch: PatchNodeRequest, updatedAt: string) =>
+    request<{ node: GraphNode }>(node(id), { ...json('PATCH', patch), headers: { 'If-Unmodified-Since': updatedAt } }),
+
+  listRevisions: (id: string) => request<NodeRevision[]>(`${node(id)}/revisions`),
+
+  revert: (id: string, revisionId: string) => request<{ node: GraphNode }>(`${node(id)}/revert`, json('POST', { revisionId })),
+
+  addEvidence: (id: string, input: AddEvidenceRequest) => request<{ evidenceId: string; node: GraphNode }>(`${node(id)}/evidence`, json('POST', input)),
+
+  removeEvidence: (id: string, evidenceId: string, reason?: string) =>
+    request<{ node: GraphNode }>(`${node(id)}/evidence/${encodeURIComponent(evidenceId)}`, json('DELETE', reason ? { reason } : {})),
+
+  restoreEvidence: (id: string, evidenceId: string) =>
+    request<{ node: GraphNode }>(`${node(id)}/evidence/${encodeURIComponent(evidenceId)}/restore`, json('POST')),
+
+  relocateEvidence: (evidenceId: string) => request<RelocateResponse>(`/v1/evidence/${encodeURIComponent(evidenceId)}/relocate`, json('POST')),
+
+  addEdge: (id: string, input: AddEdgeRequest) => request<{ node: GraphNode }>(`${node(id)}/edges`, json('POST', input)),
+
+  removeEdge: (id: string, edgeId: string) => request<{ node: GraphNode }>(`${node(id)}/edges/${encodeURIComponent(edgeId)}`, json('DELETE')),
+
+  ackFresh: (id: string) => request<{ ok: boolean; node: GraphNode }>(`${node(id)}/ack-fresh`, json('POST')),
+
+  recheck: (id: string, input: RecheckRequest) => request<{ runId: string }>(`${node(id)}/recheck`, json('POST', input)),
+
+  ensureThread: (nodeId: string) => request<ThreadSummary>('/v1/threads', json('POST', { targetKind: 'node', targetId: nodeId })),
+
+  listThreads: (nodeId: string) => request<ThreadSummary[]>(`/v1/threads?targetKind=node&targetId=${encodeURIComponent(nodeId)}`),
+
+  listMessages: (threadId: string) => request<ThreadMessage[]>(`/v1/threads/${encodeURIComponent(threadId)}/messages`),
+
+  listConclusions: (nodeId: string) => request<Conclusion[]>(`${node(nodeId)}/conclusions`),
+
+  createConclusion: (threadId: string, input: CreateConclusionRequest) =>
+    request<{ conclusionId: string; conclusion: Conclusion }>(`/v1/threads/${encodeURIComponent(threadId)}/conclusions`, json('POST', input)),
+
+  patchConclusion: (id: string, patch: PatchConclusionRequest) => request<Conclusion>(`/v1/conclusions/${encodeURIComponent(id)}`, json('PATCH', patch)),
+
+  deleteConclusion: (id: string) => request<{ ok: boolean; promoted: string | null }>(`/v1/conclusions/${encodeURIComponent(id)}`, json('DELETE')),
 };
+
+/**
+ * 节点讨论（SSE over POST）。abort 即停止生成：服务端保留已输出部分并标「未完成」。
+ * 返回的 Promise 在流结束（或被中止）时完成。
+ */
+export async function streamDiscussion(nodeId: string, body: DiscussRequest, onEvent: (event: DiscussEvent) => void, signal: AbortSignal): Promise<void> {
+  const { port, token } = getHandshake();
+  let response: Response;
+  try {
+    response = await fetch(`http://127.0.0.1:${port}${node(nodeId)}/discuss`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Inkframe-Token': token },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch {
+    if (signal.aborted) return;
+    throw new ApiError('SERVICE_DOWN', '本地服务已停止，请点击重启');
+  }
+  if (!response.ok || !response.body) {
+    let detail: { error?: ApiErrorShape } | undefined;
+    try { detail = (await response.json()) as { error?: ApiErrorShape }; } catch { detail = undefined; }
+    throw new ApiError(detail?.error?.code ?? 'INTERNAL', detail?.error?.message ?? `请求失败（HTTP ${response.status}）`);
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value;
+      for (let index = buffer.indexOf('\n\n'); index !== -1; index = buffer.indexOf('\n\n')) {
+        const data = buffer.slice(0, index).split('\n').find((line) => line.startsWith('data: '));
+        buffer = buffer.slice(index + 2);
+        if (data) onEvent(JSON.parse(data.slice(6)) as DiscussEvent);
+      }
+    }
+  } catch (error) {
+    if (signal.aborted) return;
+    throw error instanceof ApiError ? error : new ApiError('NETWORK', '讨论连接中断，已输出的部分会保留');
+  }
+}
 
 /**
  * 订阅运行事件（SSE）。EventSource 不能带 token 头，所以用 fetch 读流。

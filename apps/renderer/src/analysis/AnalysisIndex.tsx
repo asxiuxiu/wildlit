@@ -70,7 +70,7 @@ export function AnalysisIndex({ onSelect }: { onSelect?: () => void }) {
                     onClick={() => { setView({ kind: 'analysis', bookId, runId: item.id }); useGraphUi.setState({ selection: null }); onSelect?.(); }}
                   >
                     <span className="index-glyph" aria-hidden="true">{STATUS_GLYPH[item.status] ?? '○'}</span>
-                    <span className="index-text">{lensName.get(item.lensId) ?? '镜头'}{item.depth === 'deep' ? <span className="index-sub" data-testid="run-depth">·深入</span> : null}<span className="sr-only"> · {RUN_STATUS_LABEL[item.status]}</span></span>
+                    <span className="index-text">{item.target ? <span data-testid="run-recheck" title={`重新检查「${item.target.title}」`}>重新检查 · {item.target.title}</span> : lensName.get(item.lensId) ?? '镜头'}{item.depth === 'deep' ? <span className="index-sub" data-testid="run-depth">·深入</span> : null}<span className="sr-only"> · {RUN_STATUS_LABEL[item.status]}</span></span>
                     <span className="meta mono">{shortDateTime(item.startedAt)}</span>
                   </button>
                 </li>

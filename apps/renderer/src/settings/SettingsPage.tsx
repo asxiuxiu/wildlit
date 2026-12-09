@@ -1,9 +1,27 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ModelRef } from '@inkframe/shared';
 import { api } from '../lib/api';
+import { useState } from 'react';
+import { LensStatsPage } from './LensStatsPage';
 import { SourcesPage } from './SourcesPage';
 
+type SettingsTab = 'models' | 'lens';
+
 export function SettingsPage() {
+  const [tab, setTab] = useState<SettingsTab>(() => (window.localStorage.getItem('inkframe:settings:tab') === 'lens' ? 'lens' : 'models'));
+  const choose = (next: SettingsTab): void => { window.localStorage.setItem('inkframe:settings:tab', next); setTab(next); };
+  return (
+    <div className="settings-shell">
+      <div className="settings-tabs" role="tablist" aria-label="设置分区">
+        <button type="button" role="tab" aria-selected={tab === 'models'} className="inspector-tab" onClick={() => choose('models')} data-testid="settings-tab-models">模型</button>
+        <button type="button" role="tab" aria-selected={tab === 'lens'} className="inspector-tab" onClick={() => choose('lens')} data-testid="settings-tab-lens">镜头</button>
+      </div>
+      <div className="settings-scroll">{tab === 'models' ? <ModelSettings /> : <LensStatsPage />}</div>
+    </div>
+  );
+}
+
+function ModelSettings() {
   const queryClient = useQueryClient();
   const sources = useQuery({ queryKey: ['sources'], queryFn: api.listSources });
   const defaultModel = useQuery({ queryKey: ['default-model'], queryFn: api.getDefaultModel });

@@ -88,3 +88,29 @@ export function stepEvidence(delta: number): boolean {
   graph.setEvidenceIndex(index);
   return showEvidence(data.bookId, next);
 }
+
+/**
+ * 从讨论里的原文引用跳转：同样压栈保存现场（检查器停在讨论标签），但不进入「逐条证据」模式，
+ * 因为引用不一定是节点的证据。未定位的引用不跳转。
+ */
+export function gotoRef(input: { bookId: string; runId: string; focusId: string; anchor: GraphEvidence['anchor'] }): boolean {
+  const anchor = input.anchor;
+  if (!anchor) return false;
+  const graph = useGraphUi.getState();
+  const ui = useUi.getState();
+  graph.push({
+    bookId: input.bookId,
+    runId: input.runId,
+    chapterOrdinal: ui.currentChapter ?? anchor.chapterOrdinal,
+    scrollTop: Math.max(0, viewScroll.current),
+    focus: { kind: 'evidence-row', id: input.focusId },
+    canvas: { zoom: graph.canvas.zoom, pan: { x: graph.canvas.x, y: graph.canvas.y } },
+    view: graph.view,
+    selection: graph.selection,
+    filters: graph.filters,
+  });
+  graph.setEvidenceFocus(null);
+  ui.requestJump({ bookId: input.bookId, chapterOrdinal: anchor.chapterOrdinal, blockId: anchor.blockId, highlight: { charStart: anchor.charStart, charEnd: anchor.charEnd } });
+  ui.setView({ kind: 'reader', bookId: input.bookId, chapterOrdinal: anchor.chapterOrdinal });
+  return true;
+}

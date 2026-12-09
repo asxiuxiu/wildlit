@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { emptyFilters, pushToken, type GraphFilters, type UndoToken, type ViewKey } from '@inkframe/shared';
+import { emptyFilters, pushToken, type GraphFilters, type QuickAsk, type UndoToken, type ViewKey } from '@inkframe/shared';
 
 export interface CanvasViewport {
   zoom: number;
@@ -14,7 +14,18 @@ export interface EvidenceFocus {
   index: number;
 }
 
+export type InspectorTab = 'detail' | 'evidence' | 'discuss' | 'revisions' | 'practice';
+
 interface GraphUiState {
+  /** 检查器当前标签：放在这里，跳到原文再返回时能回到同一标签 */
+  inspectorTab: InspectorTab;
+  setInspectorTab: (tab: InspectorTab) => void;
+  /** 讨论输入框草稿，按节点保存；快捷提问只预填这里，不直接发送 */
+  drafts: Record<string, { text: string; quick?: QuickAsk }>;
+  setDraft: (nodeId: string, text: string, quick?: QuickAsk) => void;
+  /** 递增即请求讨论输入框获得焦点（快捷提问、开始讨论） */
+  composerFocus: number;
+  focusComposer: () => void;
   view: ViewKey;
   setView: (view: ViewKey) => void;
   selection: string | null;
@@ -48,6 +59,12 @@ const storedView = (): ViewKey => {
 };
 
 export const useGraphUi = create<GraphUiState>((set, get) => ({
+  inspectorTab: 'detail',
+  setInspectorTab: (tab) => set({ inspectorTab: tab }),
+  drafts: {},
+  setDraft: (nodeId, text, quick) => set((state) => ({ drafts: { ...state.drafts, [nodeId]: { text, ...(quick ? { quick } : {}) } } })),
+  composerFocus: 0,
+  focusComposer: () => set((state) => ({ composerFocus: state.composerFocus + 1 })),
   view: storedView(),
   setView: (view) => { window.localStorage.setItem('inkframe:graph:view', view); set({ view }); },
   selection: null,

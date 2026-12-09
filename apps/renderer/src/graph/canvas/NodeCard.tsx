@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import type { GraphNode } from '@inkframe/shared';
-import { EvidenceCount, OriginTag, ReviewTag, ValidityTag } from '../StateBadges';
+import { EvidenceCount, OriginTag, ReviewTag, StateGlyph, ValidityTag } from '../StateBadges';
 
 export type NodeCardData = {
   node: GraphNode;
@@ -45,6 +45,7 @@ function NodeCardImpl({ data, selected }: NodeProps<NodeCardNode>) {
       <div className="node-card-bottom">
         {node.incomplete ? <span className="state-tag" data-axis="incomplete">未完成</span> : <ReviewTag review={node.review} />}
         <ValidityTag validity={node.validity} />
+        {node.conclusionCount > 0 ? <span className="state-tag" data-axis="origin" data-value="user" title={`有我的结论 ${node.conclusionCount} 条`} data-testid="card-mine"><StateGlyph kind="dot" />我</span> : null}
         <span className="spacer" />
         {node.incomplete ? null : <EvidenceCount total={evidenceTotal} located={evidenceLocated} />}
       </div>

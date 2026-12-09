@@ -10,7 +10,8 @@ export function AnalysisInspector() {
   const graph = useRunGraph(runId);
   const run = useRunDetail(runId);
   const toggle = useUi((state) => state.toggleInspector);
-  return <NodeInspector graph={graph.data} model={run.data?.modelRef ?? null} loading={runId !== undefined && graph.isLoading} onCollapse={toggle} />;
+  const scope = run.data ? { from: run.data.scope.chapterFrom, to: run.data.scope.chapterTo } : null;
+  return <NodeInspector graph={graph.data} model={run.data?.modelRef ?? null} lensId={run.data?.lensId} scope={scope} loading={runId !== undefined && graph.isLoading} onCollapse={toggle} />;
 }
 
 /** 工作台底部：运行坞 */
