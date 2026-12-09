@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Db } from '../driver';
 
 export type RunStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'awaiting_scope';
+export type RunDepth = 'quick' | 'deep';
 
 export interface RunRow {
   id: string;
@@ -10,6 +11,7 @@ export interface RunRow {
   lensVersion: number;
   scope: string;
   modelRef: string;
+  depth: RunDepth;
   status: RunStatus;
   paused: boolean;
   stopReason: string | null;
@@ -27,6 +29,7 @@ interface RawRunRow {
   lens_version: number;
   scope: string;
   model_ref: string;
+  depth: RunDepth;
   status: RunStatus;
   paused: number;
   stop_reason: string | null;
@@ -45,6 +48,7 @@ function toRun(row: RawRunRow): RunRow {
     lensVersion: row.lens_version,
     scope: row.scope,
     modelRef: row.model_ref,
+    depth: row.depth,
     status: row.status,
     paused: row.paused === 1,
     stopReason: row.stop_reason,
@@ -65,15 +69,16 @@ export class RunRepo {
     lensVersion: number;
     scope: string;
     modelRef: string;
+    depth?: RunDepth;
   }): RunRow {
     const id = randomUUID();
     const now = new Date().toISOString();
     this.db
       .prepare(
-        `INSERT INTO run (id, book_id, lens_id, lens_version, scope, model_ref, status, started_at)
-         VALUES (?, ?, ?, ?, ?, ?, 'queued', ?)`,
+        `INSERT INTO run (id, book_id, lens_id, lens_version, scope, model_ref, depth, status, started_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?)`,
       )
-      .run(id, input.bookId, input.lensId, input.lensVersion, input.scope, input.modelRef, now);
+      .run(id, input.bookId, input.lensId, input.lensVersion, input.scope, input.modelRef, input.depth ?? 'quick', now);
     return this.get(id)!;
   }
 
