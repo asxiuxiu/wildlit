@@ -13,6 +13,8 @@ interface RunData {
   paused: boolean;
   tokenIn: number;
   tokenOut: number;
+  error: string | null;
+  scopeRequest: { reason: string; chapters: number[]; addedChars: number } | null;
   toolCalls: Array<{
     id: string;
     seq: number;
@@ -80,6 +82,18 @@ export function RunPanel({ runId }: RunPanelProps) {
         onResume={handleResume}
         onCancel={handleCancel}
       />
+      {run.error && <div className="error-message" role="alert">{run.error}</div>}
+      {run.scopeRequest && run.status === 'awaiting_scope' && (
+        <div className="scope-request" role="dialog" aria-modal="true" aria-label="需要读取更多原文">
+          <h3>需要读取更多原文</h3>
+          <p>{run.scopeRequest.reason}</p>
+          <p>将要读取：第 {run.scopeRequest.chapters.join('、')} 章 · {run.scopeRequest.addedChars} 字</p>
+          <div className="dialog-actions">
+            <button type="button" className="btn" autoFocus onClick={() => void api.decideRunScope(runId, false)}>拒绝</button>
+            <button type="button" className="btn btn-primary" onClick={() => void api.decideRunScope(runId, true)}>允许并继续</button>
+          </div>
+        </div>
+      )}
       <ToolCallList calls={run.toolCalls} />
     </div>
   );

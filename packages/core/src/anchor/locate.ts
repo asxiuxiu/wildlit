@@ -62,6 +62,21 @@ function searchNormalized(
   return found;
 }
 
+function searchJoined(blocks: BlockText[], needle: string): Candidate[] {
+  const text = blocks.map((block) => block.text).join('');
+  const offsets: number[] = [];
+  let offset = 0;
+  for (const block of blocks) {
+    offsets.push(offset);
+    offset += block.text.length;
+  }
+  return findAll(text, needle).map((hit) => {
+    let blockIndex = 0;
+    while (blockIndex + 1 < blocks.length && offsets[blockIndex + 1]! <= hit) blockIndex += 1;
+    return { blockIndex, charStart: hit - offsets[blockIndex]!, charEnd: hit + needle.length - offsets[blockIndex]! };
+  });
+}
+
 function unresolved(nearBlockId: number | undefined, candidates: number): LocatedAnchor {
   return {
     blockStart: nearBlockId ?? 0,
@@ -88,7 +103,7 @@ export function locateQuote(
   const quote = trimQuote(rawQuote);
   if (quote.length === 0 || blocks.length === 0) return unresolved(nearBlock, 0);
 
-  const normalizedNeedle = normalizeForMatch(quote).text;
+  const normalizedNeedle = normalizeForMatch(trimQuote(rawQuote)).text;
   const nearIndex =
     nearBlock === undefined ? -1 : blocks.findIndex((block) => block.id === nearBlock);
 
@@ -103,6 +118,7 @@ export function locateQuote(
 
   for (const range of ranges) {
     let candidates = searchRaw(blocks, range.from, range.to, quote);
+    if (candidates.length === 0) candidates = searchJoined(blocks.slice(range.from, range.to + 1), quote).map((candidate) => ({ ...candidate, blockIndex: candidate.blockIndex + range.from }));
     if (candidates.length === 0) {
       candidates = searchNormalized(blocks, range.from, range.to, normalizedNeedle);
     }

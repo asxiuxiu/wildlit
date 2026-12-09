@@ -14,8 +14,10 @@ export function readBlocks(ctx: ToolContext, input: ReadBlocksInput): ReadBlocks
   if ('chapter' in input) {
     const chapter = ctx.repos.chapters.list(ctx.bookId).find((c) => c.ordinal === input.chapter);
     if (!chapter) throw toolError('CHAPTER_NOT_FOUND', `第 ${input.chapter} 章不存在`);
+    if (!ctx.allowedChapters.has(chapter.ordinal)) throw toolError('OUT_OF_SCOPE', `第 ${input.chapter} 章不在允许范围内，请先申请扩大范围`);
     from = chapter.startBlock + input.from - 1;
-    to = chapter.startBlock + input.to - 1;
+    to = Math.min(chapter.endBlock, chapter.startBlock + input.to - 1);
+    if (input.from > chapter.endBlock - chapter.startBlock + 1) throw toolError('INVALID_BLOCK_RANGE', '起始段落超出本章范围');
     chapterOrdinal = chapter.ordinal;
   } else {
     from = input.blockFrom;

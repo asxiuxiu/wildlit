@@ -16,6 +16,7 @@ import { readAllPresets } from '../presets';
 import { listModels as listOpenAiModels } from '../providers/openaiChat';
 import { listModels as listAnthropicModels } from '../providers/anthropicChat';
 import { ProviderError } from '../providers/errors';
+import { probeChat } from '../providers/chat';
 import { decryptApiKey, deleteApiKey, encryptApiKey, hasApiKey } from '../secrets';
 import type { SourceRow } from '@inkframe/db';
 
@@ -146,6 +147,11 @@ export function registerSourceRoutes(router: Router, ctx: AppContext): void {
     let models: ModelInfo[] | null = null;
     try {
       models = await listModelsFor(row.protocol, row.baseUrl, apiKey);
+      const defaultModel = ModelRefSchema.nullable().parse(JSON.parse(ctx.repos.settings.getAll()['defaultModelRef'] ?? 'null'));
+      const model = defaultModel?.sourceId === id
+        ? { id: defaultModel.modelId }
+        : row.models.find((candidate) => models?.some((modelInfo) => modelInfo.id === candidate.id));
+      if (model) await probeChat({ protocol: row.protocol, baseUrl: row.baseUrl, apiKey, model: model.id });
       result = { ok: true, models };
     } catch (error) {
       if (error instanceof ProviderError) {

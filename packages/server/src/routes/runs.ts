@@ -3,6 +3,7 @@ import type { AppContext } from '../context';
 import { badRequest, notFound } from '../http';
 import type { Router } from '../router';
 import { RunScopeSchema, RunBudgetSchema, ModelRefSchema } from '@inkframe/shared';
+import { startRun, pauseRun, resumeRun, cancelRun, decideRunScope, getRunSnapshot } from '../agent/harness/run';
 
 const CreateRunRequestSchema = z.object({
   bookId: z.string(),
@@ -27,19 +28,14 @@ export function registerRunRoutes(router: Router, ctx: AppContext): void {
 
     const source = ctx.repos.sources.get(input.model.sourceId);
     if (!source) throw badRequest('模型来源不存在');
+    if (input.scope.bookId !== input.bookId) throw badRequest('运行范围与书籍不一致');
 
-    const run = ctx.repos.runs.insert({
-      bookId: input.bookId,
-      lensId: lens.id,
-      lensVersion: lens.version,
-      scope: JSON.stringify(input.scope),
-      modelRef: JSON.stringify(input.model),
-    });
-
-    return {
-      runId: run.id,
-      status: run.status,
-    };
+    try {
+      return await startRun(ctx.repos, input);
+    } catch (error) {
+      if (error instanceof Error && error.message === 'INVALID_SCOPE') throw badRequest('章节范围无效');
+      throw error;
+    }
   });
 
   router.get('/v1/runs/:id', (request) => {
@@ -61,6 +57,7 @@ export function registerRunRoutes(router: Router, ctx: AppContext): void {
       status: run.status,
       paused: run.paused,
       stopReason: run.stopReason,
+      ...getRunSnapshot(ctx.repos, runId),
       tokenIn: run.tokenIn,
       tokenOut: run.tokenOut,
       startedAt: run.startedAt,
@@ -104,7 +101,7 @@ export function registerRunRoutes(router: Router, ctx: AppContext): void {
     if (!run) throw notFound('运行不存在');
     if (run.status !== 'running') throw badRequest('只能暂停正在运行的任务');
 
-    ctx.repos.runs.update(runId, { paused: true });
+    pauseRun(ctx.repos, runId);
     return { ok: true };
   });
 
@@ -114,7 +111,7 @@ export function registerRunRoutes(router: Router, ctx: AppContext): void {
     if (!run) throw notFound('运行不存在');
     if (run.status !== 'running') throw badRequest('只能继续正在运行的任务');
 
-    ctx.repos.runs.update(runId, { paused: false });
+    resumeRun(ctx.repos, runId);
     return { ok: true };
   });
 
@@ -126,11 +123,22 @@ export function registerRunRoutes(router: Router, ctx: AppContext): void {
       throw badRequest('只能取消正在运行的任务');
     }
 
-    ctx.repos.nodes.markIncomplete(runId);
-    ctx.repos.runs.update(runId, {
-      status: 'cancelled',
-      endedAt: new Date().toISOString(),
-    });
+    cancelRun(ctx.repos, runId);
+    return { ok: true };
+  });
+
+  router.post('/v1/runs/:id/scope-decision', (request) => {
+    const runId = request.params.id!;
+    const parsed = z.object({ approved: z.boolean() }).safeParse(request.body);
+    if (!parsed.success) throw badRequest('范围决定不合法');
+    try {
+      decideRunScope(ctx.repos, runId, parsed.data.approved);
+    } catch (error) {
+      if (error instanceof Error && (error.message === 'NO_SCOPE_REQUEST' || error.message === 'RUN_NOT_ACTIVE')) {
+        throw badRequest('当前没有等待确认的范围申请');
+      }
+      throw error;
+    }
     return { ok: true };
   });
 

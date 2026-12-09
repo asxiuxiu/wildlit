@@ -15,13 +15,17 @@ export function AnalysisPage({ bookId, runId }: AnalysisPageProps) {
   const [showStartDialog, setShowStartDialog] = useState(!runId);
   const [currentRunId, setCurrentRunId] = useState(runId);
   const setView = useUi((state) => state.setView);
-
+  const [history, setHistory] = useState<Array<{ id: string; status: string; startedAt: string | null }>>([]);
   useEffect(() => {
     api.listBooks().then((books) => {
       const found = books.find((b) => b.id === bookId);
       if (found) setBook({ title: found.title });
     });
   }, [bookId]);
+
+  useEffect(() => {
+    void api.listBookRuns(bookId).then(setHistory);
+  }, [bookId, currentRunId]);
 
   const handleRunStarted = (newRunId: string) => {
     setCurrentRunId(newRunId);
@@ -43,6 +47,12 @@ export function AnalysisPage({ bookId, runId }: AnalysisPageProps) {
           <button type="button" className="btn btn-sm btn-primary" onClick={() => setShowStartDialog(true)}>
             新建分析
           </button>
+        )}
+        {history.length > 0 && (
+          <select className="select" aria-label="历史分析" value={currentRunId ?? ''} onChange={(event) => { setCurrentRunId(event.target.value); setShowStartDialog(false); }}>
+            <option value="">选择历史分析</option>
+            {history.map((run) => <option key={run.id} value={run.id}>{new Date(run.startedAt ?? '').toLocaleString('zh-CN')} · {run.status}</option>)}
+          </select>
         )}
       </header>
 

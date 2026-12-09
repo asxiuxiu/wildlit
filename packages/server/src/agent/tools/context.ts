@@ -6,6 +6,7 @@ export interface ToolContext {
   runId: string;
   bookId: string;
   scope: RunScope;
+  readBlocks?: Set<number>;
   allowedBlocks: Set<number>;
   allowedChapters: Set<number>;
   onScopeExpand?: (chapters: number[]) => Promise<boolean>;

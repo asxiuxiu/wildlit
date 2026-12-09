@@ -1,10 +1,19 @@
 import type { Repos } from '@inkframe/db';
 import type { ModelRef, RunBudget, RunScope, RunEvent } from '@inkframe/shared';
 import type { LensSpec } from '@inkframe/core';
-import { createBudget, checkBudget, addStep, type BudgetState } from './budget';
+import { blockTextOf, LensSpecSchema } from '@inkframe/core';
+import { completeChat, type ChatMessage, type ChatResponse } from '../../providers/chat';
+import { decryptApiKey } from '../../secrets';
+import { ProviderError } from '../../providers/errors';
+import { addChars, addStep, addTokens, checkBudget, createBudget, getUsage, type BudgetState } from './budget';
 import { createScope, expandScope, type ScopeState } from './scope';
 import { RunJournal } from './journal';
 import { buildFullPrompt } from './prompt';
+import type { ToolContext } from '../tools/context';
+import { ToolError } from '../tools/context';
+import { toolRegistry } from '../tools/registry';
+import { parseToolInput, toolDefinitions } from '../tools/definitions';
+import { randomUUID } from 'node:crypto';
 
 export interface HarnessOptions {
   repos: Repos;
@@ -15,6 +24,12 @@ export interface HarnessOptions {
   scope: RunScope;
   model: ModelRef;
   budget: RunBudget;
+  provider?: {
+    baseUrl: string;
+    apiKey: string;
+    protocol: 'openai-chat' | 'anthropic-chat';
+  };
+  chat?: (request: Parameters<typeof completeChat>[0]) => Promise<ChatResponse>;
   onEvent?: (event: RunEvent) => void;
   onScopeExpandRequest?: (chapters: number[], reason: string) => Promise<boolean>;
 }
@@ -27,149 +42,322 @@ export interface HarnessState {
   abortController: AbortController;
 }
 
+export interface ActiveRun {
+  state: HarnessState;
+  repos: Repos;
+  runId: string;
+  wake: () => void;
+  resolveScope?: (approved: boolean) => void;
+  scopeChapters: number[];
+  scopeReason: string;
+  readBlocks: Set<number>;
+  assistantText: string;
+}
+
+const activeRuns = new Map<string, ActiveRun>();
+
+export const DEFAULT_RUN_BUDGET: RunBudget = {
+  maxSteps: 60,
+  maxChars: 220_000,
+  maxTokensOut: 180_000,
+};
+
+class RunCancelled extends Error {}
+
+function getActive(runId: string): ActiveRun {
+  const active = activeRuns.get(runId);
+  if (!active) throw new Error('RUN_NOT_ACTIVE');
+  return active;
+}
+
+function throwIfCancelled(active: ActiveRun, signal: AbortSignal): void {
+  if (signal.aborted || active.state.status === 'cancelled') throw new RunCancelled();
+}
+
+async function waitForResume(active: ActiveRun): Promise<void> {
+  while (active.state.status !== 'cancelled') {
+    const run = active.repos.runs.get(active.runId);
+    if (run?.status === 'cancelled') {
+      active.state.abortController.abort();
+      throw new RunCancelled();
+    }
+    if (run && !run.paused) return;
+    await new Promise<void>((resolve) => {
+      active.wake = resolve;
+      setTimeout(resolve, 250);
+    });
+  }
+  throw new RunCancelled();
+}
+
+function readableError(error: unknown): { code: string; message: string } {
+  if (error instanceof ProviderError) return { code: error.code, message: error.message };
+  if (error instanceof ToolError) return { code: error.code, message: error.message };
+  if (error instanceof Error && error.message === 'SECRET_UNAVAILABLE') {
+    return { code: 'SECRET_UNAVAILABLE', message: '无法读取模型密钥，请重新保存来源或检查系统安全存储' };
+  }
+  return { code: 'HARNESS_ERROR', message: error instanceof Error ? error.message : String(error) };
+}
+
+function chapterChars(repos: Repos, bookId: string, chapters: number[]): number {
+  const text = repos.contents.getText(bookId);
+  if (!text) return 0;
+  const blocks = repos.blocks.offsets(bookId);
+  return repos.chapters.list(bookId)
+    .filter((chapter) => chapters.includes(chapter.ordinal))
+    .reduce((total, chapter) => total + blocks
+      .filter((block) => block.id >= chapter.startBlock && block.id <= chapter.endBlock)
+      .reduce((sum, block) => sum + blockTextOf(text, block).length, 0), 0);
+}
+
+function toolResultPayload(result: unknown): { value: unknown; error: boolean } {
+  if (result && typeof result === 'object' && 'ok' in result && result.ok === false) {
+    return { value: result, error: true };
+  }
+      return { value: result ?? { ok: true }, error: false };
+}
+
+function summaryFor(tool: string, result: unknown): string {
+  if (result && typeof result === 'object') {
+    if ('reason' in result && typeof result.reason === 'string') return result.reason;
+    if ('nodeId' in result && typeof result.nodeId === 'string') return `已创建节点 ${result.nodeId}`;
+    if ('edgeId' in result && typeof result.edgeId === 'string') return `已连接 ${result.edgeId}`;
+    if ('blocks' in result && Array.isArray(result.blocks) && 'chars' in result) return `读取 ${result.blocks.length} 段 · ${String(result.chars)} 字`;
+  }
+  return tool === 'conclude' ? '分析完成' : '调用完成';
+}
+
+function targetForCall(repos: Repos, bookId: string, tool: string, input: unknown): { chapterOrdinal: number; chapterTitle: string; blockId: number; charStart: number; charEnd: number; quote: string } | undefined {
+  if (tool !== 'read_blocks' || !input || typeof input !== 'object' || !('chapter' in input) || typeof input.chapter !== 'number' || !('from' in input) || typeof input.from !== 'number') return undefined;
+  const chapter = repos.chapters.list(bookId).find((item) => item.ordinal === input.chapter);
+  if (!chapter) return undefined;
+  const blockId = chapter.startBlock + input.from - 1;
+  return { chapterOrdinal: chapter.ordinal, chapterTitle: chapter.title, blockId, charStart: 0, charEnd: 0, quote: '' };
+}
+
 export async function runHarness(options: HarnessOptions): Promise<void> {
   const { repos, runId, bookId, bookTitle, lens, scope, model, budget, onEvent, onScopeExpandRequest } = options;
-
+  const existing = activeRuns.get(runId);
+  if (existing) return;
   const budgetState = createBudget(budget);
   const scopeState = createScope(repos, scope);
   const journal = new RunJournal(repos, runId);
   const abortController = new AbortController();
+  if (onEvent) journal.onEvent(onEvent);
+  const state: HarnessState = { status: 'running', budget: budgetState, scope: scopeState, journal, abortController };
+  const active: ActiveRun = { state, repos, runId, wake: () => undefined, scopeChapters: [], scopeReason: '', readBlocks: new Set(), assistantText: '' };
+  activeRuns.set(runId, active);
 
-  if (onEvent) {
-    journal.onEvent(onEvent);
-  }
-
-  const state: HarnessState = {
-    status: 'running',
-    budget: budgetState,
-    scope: scopeState,
-    journal,
-    abortController,
-  };
-
-  journal.emit({
-    t: 'run.start',
-    runId,
-    scope,
-    model,
-    budget,
-  });
-
-  repos.runs.update(runId, { status: 'running' });
-
-  try {
-    const _prompt = buildFullPrompt({
-      lens,
-      bookTitle,
-      chapterFrom: scope.chapterFrom,
-      chapterTo: scope.chapterTo,
-      totalChars: 0,
-    });
-
-    let step = 0;
-    const concluded = false;
-
-    while (!concluded && state.status === 'running') {
-      const budgetCheck = checkBudget(budgetState);
-      if (budgetCheck.exceeded) {
-        journal.emit({
-          t: 'run.end',
-          status: 'done',
-          stopReason: `budget:${budgetCheck.reason}`,
-          usage: {
-            tokensIn: budgetState.used.tokensIn,
-            tokensOut: budgetState.used.tokensOut,
-          },
-        });
-        repos.runs.update(runId, {
-          status: 'done',
-          stopReason: `budget:${budgetCheck.reason}`,
-          endedAt: new Date().toISOString(),
-        });
-        return;
-      }
-
-      step += 1;
-      addStep(budgetState);
-      journal.emit({ t: 'step.start', step });
-
-      const _toolContext = {
-        repos,
-        runId,
-        bookId,
-        scope,
-        allowedBlocks: scopeState.allowedBlocks,
-        allowedChapters: scopeState.allowedChapters,
-        onScopeExpand: onScopeExpandRequest
-          ? async (chapters: number[]) => {
-              state.status = 'awaiting_scope';
-              repos.runs.update(runId, { status: 'awaiting_scope' });
-              const approved = await onScopeExpandRequest(chapters, '需要读取更多原文');
-              if (approved) {
-                expandScope(scopeState, repos, chapters);
-                state.status = 'running';
-                repos.runs.update(runId, { status: 'running' });
-              } else {
-                state.status = 'running';
-                repos.runs.update(runId, { status: 'running' });
-              }
-              return approved;
-            }
-          : undefined,
-      };
-
-      break;
-    }
-
-    journal.emit({
-      t: 'run.end',
-      status: 'done',
-      usage: {
-        tokensIn: budgetState.used.tokensIn,
-        tokensOut: budgetState.used.tokensOut,
-      },
-    });
+  const finish = (status: 'done' | 'failed' | 'cancelled', stopReason?: string, error?: { code: string; message: string }): void => {
+    state.status = status;
+    if (status !== 'done') repos.nodes.markIncomplete(runId);
+    journal.emit({ t: 'run.end', status, ...(stopReason ? { stopReason } : {}), ...(error ? { error } : {}), usage: { tokensIn: budgetState.used.tokensIn, tokensOut: budgetState.used.tokensOut } });
     repos.runs.update(runId, {
-      status: 'done',
+      status,
+      ...(stopReason ? { stopReason } : {}),
+      ...(error ? { error: `${error.code}: ${error.message}` } : {}),
       endedAt: new Date().toISOString(),
       tokenIn: budgetState.used.tokensIn,
       tokenOut: budgetState.used.tokensOut,
     });
+  };
+
+  journal.emit({ t: 'run.start', runId, scope, model, budget });
+  repos.runs.update(runId, { status: 'running' });
+
+  try {
+    const totalChars = chapterChars(repos, bookId, Array.from(scopeState.allowedChapters));
+    const prompt = buildFullPrompt({ lens, bookTitle, chapterFrom: scope.chapterFrom, chapterTo: scope.chapterTo, totalChars });
+    const messages: ChatMessage[] = [...prompt.messages];
+    const provider = options.provider ?? await (async () => {
+      const source = repos.sources.get(model.sourceId);
+      if (!source) throw new Error('模型来源不存在');
+      return { baseUrl: source.baseUrl, protocol: source.protocol, apiKey: await decryptApiKey(model.sourceId) };
+    })();
+    const chat = options.chat ?? completeChat;
+    let concluded = false;
+
+    while (!concluded && state.status === 'running') {
+      throwIfCancelled(active, abortController.signal);
+      const budgetCheck = checkBudget(budgetState);
+      if (budgetCheck.exceeded) {
+        finish('done', `budget:${budgetCheck.reason}`);
+        return;
+      }
+      await waitForResume(active);
+      addStep(budgetState);
+      journal.emit({ t: 'step.start', step: budgetState.used.steps });
+      const response = await chat({
+        ...provider,
+        model: model.modelId,
+        system: prompt.system,
+        messages,
+        tools: toolDefinitions,
+        maxTokens: Math.min(8192, Math.max(1, budget.maxTokensOut - budgetState.used.tokensOut)),
+        signal: abortController.signal,
+      });
+      throwIfCancelled(active, abortController.signal);
+      addTokens(budgetState, response.usage.tokensIn, response.usage.tokensOut);
+      journal.emit({ t: 'budget', used: getUsage(budgetState) });
+      const assistantContent: ChatMessage['content'] = [];
+      if (response.text) {
+        active.assistantText += response.text;
+        journal.emit({ t: 'assistant', delta: response.text });
+        assistantContent.push({ type: 'text', text: response.text });
+      }
+      for (const call of response.toolCalls) assistantContent.push({ type: 'tool_use', id: call.id, name: call.name, input: call.input });
+      messages.push({ role: 'assistant', content: assistantContent });
+      if (response.toolCalls.length === 0) {
+        messages.push({ role: 'user', content: '你没有调用工具。请继续阅读、创建符合镜头要求的节点，完成后调用 conclude。不要只用文字描述。' });
+        continue;
+      }
+
+      const results: Extract<ChatMessage['content'], unknown[]>[number][] = [];
+      for (const call of response.toolCalls) {
+        throwIfCancelled(active, abortController.signal);
+        journal.emit({ t: 'tool.start', callId: call.id, tool: call.name, args: call.input, ...(targetForCall(repos, bookId, call.name, call.input) ? { target: targetForCall(repos, bookId, call.name, call.input) } : {}) });
+        const startedAt = performance.now();
+        let result: unknown;
+        let ok = true;
+        let errorText: string | undefined;
+        try {
+          const parsed = parseToolInput(call.name, call.rawArguments, call.input);
+          if (!parsed.ok) {
+            result = { ok: false, reason: parsed.error.code, hint: parsed.error.message };
+            errorText = parsed.error.message;
+            ok = false;
+          } else {
+            const context: ToolContext = {
+              repos, runId, bookId, scope: scopeState.scope,
+              allowedBlocks: scopeState.allowedBlocks,
+              allowedChapters: scopeState.allowedChapters,
+              readBlocks: active.readBlocks,
+              onScopeExpand: async (chapters) => {
+                if (onScopeExpandRequest) return onScopeExpandRequest(chapters, '需要读取更多原文');
+                const run = repos.runs.get(runId);
+                if (!run) throw new Error('运行不存在');
+                const requested = chapters.filter((chapter) => !scopeState.allowedChapters.has(chapter));
+                if (requested.length === 0) return true;
+                active.scopeChapters = requested;
+                active.scopeReason = (parsed.input as { reason?: string }).reason ?? '需要读取更多原文';
+                state.status = 'awaiting_scope';
+                repos.runs.update(runId, { status: 'awaiting_scope' });
+                journal.emit({ t: 'scope.request', requestId: randomUUID(), reason: active.scopeReason, chapters: requested, addedChars: chapterChars(repos, bookId, requested) });
+                journal.recordRejected({ reason: 'scope_request', payload: { reason: active.scopeReason, chapters: requested, addedChars: chapterChars(repos, bookId, requested) } });
+                const approved = await new Promise<boolean>((resolve) => {
+                  active.resolveScope = resolve;
+                  setTimeout(() => resolve(false), 30 * 60_000);
+                });
+                active.resolveScope = undefined;
+                if (repos.runs.get(runId)?.status === 'cancelled') throw new RunCancelled();
+                if (approved) expandScope(scopeState, repos, requested);
+                repos.runRejected.listByRun(runId).filter((entry) => entry.reason === 'scope_request').forEach((entry) => repos.db.prepare('DELETE FROM run_rejected WHERE id = ?').run(entry.id));
+                state.status = 'running';
+                repos.runs.update(runId, { status: 'running' });
+                return approved;
+              },
+            };
+            const tool = toolRegistry[call.name as keyof typeof toolRegistry];
+            result = await (tool as (ctx: ToolContext, input: never) => unknown)(context, parsed.input as never);
+            if (call.name === 'read_blocks') {
+              const read = result as { chars: number; blocks: Array<{ id: number }> };
+              addChars(budgetState, read.chars);
+              for (const block of read.blocks) active.readBlocks.add(block.id);
+            }
+            const payload = toolResultPayload(result);
+            ok = !payload.error;
+            if (!ok) {
+              if (call.name === 'create_node') journal.recordRejected({ reason: (result as { reason?: string }).reason ?? 'rejected', payload: result });
+              errorText = summaryFor(call.name, result);
+            }
+            if (call.name === 'conclude' && ok) {
+              const nodes = repos.nodes.listByRun(runId);
+              const missingTypes = lens.nodeTypes.filter((type) => !nodes.some((node) => node.type === type));
+              const missingCount = Math.max(0, lens.outputContract.minNodes - nodes.length);
+              if (lens.outputContract.requireEachNodeType && missingTypes.length > 0) {
+                result = { ok: false, reason: 'incomplete_output', hint: `尚缺节点类型：${missingTypes.join('、')}。请阅读相关原文并创建带证据的节点后再 conclude。` };
+                ok = false;
+                errorText = (result as { hint: string }).hint;
+              } else if (missingCount > 0) {
+                result = { ok: false, reason: 'incomplete_output', hint: `还需创建 ${missingCount} 个节点，当前有 ${nodes.length} 个。请继续分析原文。` };
+                ok = false;
+                errorText = (result as { hint: string }).hint;
+              } else concluded = true;
+            }
+          }
+        } catch (error) {
+          if (error instanceof RunCancelled) throw error;
+          const failure = readableError(error);
+          result = { ok: false, reason: failure.code, hint: failure.message };
+          errorText = failure.message;
+          ok = false;
+        }
+        const durationMs = Math.round(performance.now() - startedAt);
+        const payload = toolResultPayload(result);
+        journal.recordToolCall({ tool: call.name, args: call.input, result: payload.value, ok, error: errorText, durationMs });
+        journal.emit({ t: 'tool.end', callId: call.id, ok, summary: summaryFor(call.name, result), durationMs, ...(errorText ? { error: { code: 'TOOL_ERROR', message: errorText } } : {}) });
+        results.push({ type: 'tool_result', toolUseId: call.id, content: JSON.stringify(payload.value), isError: payload.error });
+      }
+      messages.push({ role: 'user', content: results });
+    }
+    if (concluded) finish('done');
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    journal.emit({
-      t: 'run.end',
-      status: 'failed',
-      usage: {
-        tokensIn: budgetState.used.tokensIn,
-        tokensOut: budgetState.used.tokensOut,
-      },
-      error: {
-        code: 'HARNESS_ERROR',
-        message: errorMessage,
-      },
-    });
-    repos.runs.update(runId, {
-      status: 'failed',
-      endedAt: new Date().toISOString(),
-      error: errorMessage,
-    });
-    throw error;
+    const cancelled = error instanceof RunCancelled || abortController.signal.aborted || repos.runs.get(runId)?.status === 'cancelled';
+    if (cancelled) finish('cancelled', 'user_cancelled');
+    else {
+      const failure = readableError(error);
+      finish('failed', undefined, failure);
+    }
+  } finally {
+    activeRuns.delete(runId);
   }
 }
 
-export function pauseRun(repos: Repos, runId: string): void {
-  repos.runs.update(runId, { paused: true });
+export function getRunSnapshot(repos: Repos, runId: string): { scopeRequest: { reason: string; chapters: number[]; addedChars: number } | null } {
+  const scopeRequest = repos.runRejected.listByRun(runId).filter((entry) => entry.reason === 'scope_request').at(-1);
+  return {
+    scopeRequest: repos.runs.get(runId)?.status === 'awaiting_scope' && scopeRequest
+      ? JSON.parse(scopeRequest.payload) as { reason: string; chapters: number[]; addedChars: number }
+      : null,
+  };
 }
 
+export async function startRun(repos: Repos, input: { bookId: string; lensKey: string; lensVersion: number; scope: RunScope; model: ModelRef; budget?: RunBudget }): Promise<{ runId: string; status: 'queued' }> {
+  const book = repos.books.get(input.bookId);
+  if (!book) throw new Error('BOOK_NOT_FOUND');
+  const lens = repos.lens.getByKey(input.lensKey, input.lensVersion);
+  if (!lens) throw new Error('LENS_NOT_FOUND');
+  if (!repos.sources.get(input.model.sourceId)) throw new Error('SOURCE_NOT_FOUND');
+  if (input.scope.bookId !== input.bookId || input.scope.chapterFrom > input.scope.chapterTo) throw new Error('INVALID_SCOPE');
+  const chapters = repos.chapters.list(input.bookId);
+  if (!chapters.some((chapter) => chapter.ordinal === input.scope.chapterFrom) || !chapters.some((chapter) => chapter.ordinal === input.scope.chapterTo)) throw new Error('INVALID_SCOPE');
+  const run = repos.runs.insert({ bookId: input.bookId, lensId: lens.id, lensVersion: lens.version, scope: JSON.stringify(input.scope), modelRef: JSON.stringify(input.model) });
+  setImmediate(() => void runHarness({
+    repos, runId: run.id, bookId: book.id, bookTitle: book.title,
+    lens: LensSpecSchema.parse(JSON.parse(lens.spec)), scope: input.scope, model: input.model,
+    budget: input.budget ?? DEFAULT_RUN_BUDGET,
+  }));
+  return { runId: run.id, status: 'queued' };
+}
+
+export function pauseRun(repos: Repos, runId: string): void { repos.runs.update(runId, { paused: true }); }
 export function resumeRun(repos: Repos, runId: string): void {
   repos.runs.update(runId, { paused: false });
+  activeRuns.get(runId)?.wake();
 }
-
 export function cancelRun(repos: Repos, runId: string): void {
   repos.nodes.markIncomplete(runId);
-  repos.runs.update(runId, {
-    status: 'cancelled',
-    endedAt: new Date().toISOString(),
-  });
+  repos.runs.update(runId, { status: 'cancelled', endedAt: new Date().toISOString() });
+  const active = activeRuns.get(runId);
+  if (active) {
+    active.state.status = 'cancelled';
+    active.state.abortController.abort();
+    active.resolveScope?.(false);
+    active.wake();
+  }
+}
+export function decideRunScope(repos: Repos, runId: string, approved: boolean): void {
+  const active = getActive(runId);
+  if (repos.runs.get(runId)?.status !== 'awaiting_scope' || !active.resolveScope) throw new Error('NO_SCOPE_REQUEST');
+  active.resolveScope(approved);
 }

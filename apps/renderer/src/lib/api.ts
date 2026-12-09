@@ -223,6 +223,7 @@ export const api = {
       startedAt: string | null;
       endedAt: string | null;
       error: string | null;
+      scopeRequest: { reason: string; chapters: number[]; addedChars: number } | null;
       nodes: Array<{
         id: string;
         type: string;
@@ -262,6 +263,9 @@ export const api = {
 
   cancelRun: (runId: string) =>
     request<{ ok: boolean }>(`/v1/runs/${encodeURIComponent(runId)}/cancel`, { method: 'POST' }),
+
+  decideRunScope: (runId: string, approved: boolean) =>
+    request<{ ok: boolean }>(`/v1/runs/${encodeURIComponent(runId)}/scope-decision`, { method: 'POST', body: JSON.stringify({ approved }) }),
 
   listBookRuns: (bookId: string) =>
     request<Array<{ id: string; lensId: string; lensVersion: number; status: RunStatus; startedAt: string | null; endedAt: string | null }>>(

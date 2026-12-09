@@ -1,5 +1,5 @@
 import type { CreateNodeInput, CreateNodeOutput } from '@inkframe/shared';
-import { locateQuote, isValidNodeType, getNodeType } from '@inkframe/core';
+import { locateQuote, isValidNodeType, getNodeType, LensSpecSchema } from '@inkframe/core';
 import { blockTextOf } from '@inkframe/core';
 import type { ToolContext } from './context';
 
@@ -38,7 +38,15 @@ export function createNode(ctx: ToolContext, input: CreateNodeInput): CreateNode
     };
   }
 
-  if (input.evidence.length === 0) {
+  const run = ctx.repos.runs.get(ctx.runId);
+  if (!run) return { ok: false, reason: 'run_not_found', hint: '运行不存在' };
+  const lens = ctx.repos.lens.get(run.lensId);
+  if (!lens) return { ok: false, reason: 'lens_not_found', hint: '镜头不存在' };
+  const spec = LensSpecSchema.parse(JSON.parse(lens.spec));
+  if (!spec.nodeTypes.includes(input.type)) {
+    return { ok: false, reason: 'invalid_node_type', hint: '该节点类型不属于当前镜头' };
+  }
+  if (spec.evidencePolicy === 'required' && input.evidence.length === 0) {
     return {
       ok: false,
       reason: 'evidence_required',
@@ -46,11 +54,13 @@ export function createNode(ctx: ToolContext, input: CreateNodeInput): CreateNode
     };
   }
 
+  if (input.evidence.length === 0) return { ok: false, reason: 'evidence_required', hint: '请提供原文证据' };
+
   const text = ctx.repos.contents.getText(ctx.bookId);
   if (!text) throw new Error('正文缺失');
 
   const allBlocks = ctx.repos.blocks.offsets(ctx.bookId);
-  const blockTexts = allBlocks.map((block) => ({
+  const blockTexts = allBlocks.filter((block) => ctx.allowedBlocks.has(block.id)).map((block) => ({
     id: block.id,
     text: blockTextOf(text, block),
     kind: block.kind,
@@ -79,7 +89,18 @@ export function createNode(ctx: ToolContext, input: CreateNodeInput): CreateNode
     }
 
     const located = locateQuote(blockTexts, ev.quote, ev.nearBlock);
-
+    const repeated = located.status === 'unresolved' && located.candidates > 1;
+    if (repeated && ev.nearBlock !== undefined) {
+      const near = blockTexts.find((block) => block.id === ev.nearBlock);
+      const exact = near?.text.indexOf(ev.quote) ?? -1;
+      if (near && exact !== -1) {
+        locatedEvidence.push({
+          index: i, status: 'resolved', blockId: near.id, charStart: exact,
+          charEnd: exact + ev.quote.length, quote: ev.quote, locatedBy: 'exact',
+        });
+        continue;
+      }
+    }
     if (located.status === 'unresolved') {
       return {
         ok: false,
@@ -97,6 +118,16 @@ export function createNode(ctx: ToolContext, input: CreateNodeInput): CreateNode
         index: i,
         quote: ev.quote,
         hint: '证据位置不在允许范围内，请先申请扩大范围',
+      };
+    }
+
+    if (ctx.readBlocks && !ctx.readBlocks.has(located.blockStart)) {
+      return {
+        ok: false,
+        reason: 'evidence_not_read',
+        index: i,
+        quote: ev.quote,
+        hint: '必须先用 read_blocks 阅读证据所在的段落，再创建节点',
       };
     }
 
