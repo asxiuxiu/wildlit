@@ -1,9 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { ModelRef } from '@inkframe/shared';
+import type { ModelRef, RunBudget, RunDepth } from '@inkframe/shared';
+import { RUN_BUDGETS } from '@inkframe/shared';
 import { Modal } from '../components/Modal';
 import { api, ApiError } from '../lib/api';
 import { useChapters } from '../graph/data';
+
+const DEPTHS: Array<{ key: RunDepth; label: string; text: string }> = [
+  { key: 'quick', label: '快速', text: '每个角度一个最关键的判断，连 6–10 条主链关系。' },
+  { key: 'deep', label: '深入', text: '同一角度可拆出不同机制，补跨章的铺垫与兑现；需要时会请你同意扩大范围。' },
+];
+
+function budgetText(budget: RunBudget): string {
+  return `${budget.maxSteps} 步 · 读取 ${budget.maxChars / 10_000} 万字 · 输出 ${budget.maxTokensOut / 10_000} 万 token，任一触顶即停止`;
+}
 
 interface StartRunDialogProps {
   bookId: string;
@@ -20,6 +30,7 @@ export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, onStart
   const [lensKey, setLensKey] = useState<string | null>(null);
   const [from, setFrom] = useState(defaultFrom);
   const [to, setTo] = useState(defaultTo);
+  const [depth, setDepth] = useState<RunDepth>('quick');
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,7 +47,7 @@ export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, onStart
     setStarting(true);
     setError(null);
     try {
-      const result = await api.createRun({ bookId, lensKey: key!, lensVersion: Number(version), scope: { bookId, chapterFrom: from, chapterTo: to }, model: model.data });
+      const result = await api.createRun({ bookId, lensKey: key!, lensVersion: Number(version), scope: { bookId, chapterFrom: from, chapterTo: to }, model: model.data, depth });
       onStarted(result.runId);
     } catch (err) {
       setError(err instanceof ApiError ? `${err.message}（${err.code}）` : '启动失败');
@@ -64,10 +75,22 @@ export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, onStart
           <ul className="range-preview">{range.slice(0, 5).map((chapter) => <li key={chapter.ordinal}><span>{chapter.title}</span><span className="mono meta">{chapter.chars.toLocaleString('zh-CN')} 字</span></li>)}</ul>
           {!valid && total > 0 ? <p className="field-error">范围需在 1–{total} 章之间，且不超过 5 章。</p> : null}
         </div>
+        <div className="form-field">
+          <span id="run-depth-label">深度</span>
+          <div className="depth-options" role="radiogroup" aria-labelledby="run-depth-label">
+            {DEPTHS.map((item) => (
+              <label key={item.key} className="depth-option" data-checked={depth === item.key} data-testid={`depth-${item.key}`}>
+                <input type="radio" name="run-depth" value={item.key} checked={depth === item.key} onChange={() => setDepth(item.key)} />
+                <span className="depth-option-label">{item.label}</span>
+                <span className="depth-option-text">{item.text}</span>
+              </label>
+            ))}
+          </div>
+        </div>
         <dl className="send-facts">
           <dt>将发送</dt><dd>{range.length} 章 · {chars.toLocaleString('zh-CN')} 字原文（由 Agent 按需读取）</dd>
           <dt>模型</dt><dd className="mono">{model.isLoading ? '…' : model.data ? `${model.data.modelId}` : '未配置默认模型'}</dd>
-          <dt>预算</dt><dd>60 步 · 读取 22 万字 · 输出 18 万 token，任一触顶即停止</dd>
+          <dt>预算</dt><dd>{budgetText(RUN_BUDGETS[depth])}</dd>
         </dl>
         {!model.isLoading && !model.data ? <p className="hint-bar">请先到「设置 · 模型来源」配置默认模型。</p> : null}
         {error ? <p className="field-error" role="alert">{error}</p> : null}

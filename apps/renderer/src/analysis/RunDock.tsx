@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ChapterRow, RunGraphResponse, RunStatus } from '@inkframe/shared';
+import type { ChapterRow, RunDepth, RunGraphResponse, RunStatus } from '@inkframe/shared';
+import { RUN_BUDGETS } from '@inkframe/shared';
 import { VirtualList } from '../components/VirtualList';
 import { api } from '../lib/api';
 import { queryClient } from '../lib/queryClient';
@@ -9,11 +10,11 @@ import { RUN_STATUS_LABEL, shortTime, stopReasonText } from '../graph/labels';
 import { useGraphUi } from '../graph/state';
 import { buildTimeline, type TimelineRow, type ToolCallRecord } from './timeline';
 
-const DEFAULT_BUDGET = { maxSteps: 60, maxChars: 220_000, maxTokensOut: 180_000 };
 
 export interface RunDetail {
   id: string;
   bookId: string;
+  depth: RunDepth;
   status: RunStatus;
   paused: boolean;
   stopReason: string | null;
@@ -71,7 +72,8 @@ export function RunDock({ run, graph, chapters }: RunDockProps) {
   const select = useGraphUi((state) => state.select);
   const inflight = useLive((state) => state.inflight);
   const usage = useLive((state) => state.usage);
-  const budget = useLive((state) => state.budget) ?? DEFAULT_BUDGET;
+  const liveBudget = useLive((state) => state.budget);
+  const budget = liveBudget ?? RUN_BUDGETS[run?.depth ?? 'quick'];
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [atBottom, setAtBottom] = useState(true);

@@ -8,6 +8,7 @@ import type {
   ProviderPreset,
   ReadPosition,
   RunBudget,
+  RunDepth,
   RunEvent,
   RunGraphResponse,
   RunScope,
@@ -208,7 +209,7 @@ export const api = {
   seedBuiltinLens: () =>
     request<{ seeded: boolean; message?: string }>('/v1/lens/seed-builtins', { method: 'POST' }),
 
-  createRun: (input: { bookId: string; lensKey: string; lensVersion: number; scope: RunScope; model: ModelRef; budget?: RunBudget }) =>
+  createRun: (input: { bookId: string; lensKey: string; lensVersion: number; scope: RunScope; model: ModelRef; depth?: RunDepth; budget?: RunBudget }) =>
     request<{ runId: string; status: RunStatus }>('/v1/runs', { method: 'POST', body: JSON.stringify(input) }),
 
   getRun: (runId: string) =>
@@ -219,6 +220,7 @@ export const api = {
       lensVersion: number;
       scope: RunScope;
       modelRef: ModelRef;
+      depth: RunDepth;
       status: RunStatus;
       paused: boolean;
       stopReason: string | null;
@@ -281,7 +283,7 @@ export const api = {
     request<{ ok: boolean; updatedAt: string }>(`/v1/view-state/${encodeURIComponent(key)}`, { method: 'PUT', body: JSON.stringify(state) }),
 
   listBookRuns: (bookId: string) =>
-    request<Array<{ id: string; lensId: string; lensVersion: number; status: RunStatus; startedAt: string | null; endedAt: string | null }>>(
+    request<Array<{ id: string; lensId: string; lensVersion: number; depth: RunDepth; status: RunStatus; startedAt: string | null; endedAt: string | null }>>(
       `/v1/books/${encodeURIComponent(bookId)}/runs`,
     ),
 };

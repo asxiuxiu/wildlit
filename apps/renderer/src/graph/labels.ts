@@ -1,4 +1,6 @@
-import type { NodeOrigin, NodeReview, NodeValidity, RunStatus } from '@inkframe/shared';
+import type { NodeOrigin, NodeReview, NodeValidity, RunDepth, RunStatus } from '@inkframe/shared';
+
+export const DEPTH_LABEL: Record<RunDepth, string> = { quick: '快速', deep: '深入' };
 
 export const REVIEW_LABEL: Record<NodeReview, string> = {
   draft: '草稿',

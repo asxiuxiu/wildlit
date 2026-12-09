@@ -80,6 +80,13 @@ test('S3：实时看图、三视图同一套节点、证据跳转与返回、失
     await win.getByTestId('analysis-empty').getByRole('button', { name: '开始分析' }).click();
     await expect(win.getByTestId('start-run-dialog')).toBeVisible();
     await win.getByRole('spinbutton', { name: '结束章' }).fill('2');
+    // 深度：默认快速，切到深入后预算随之变化
+    await expect(win.getByRole('radio', { name: /快速/ })).toBeChecked();
+    await expect(win.getByTestId('start-run-dialog')).toContainText('60 步');
+    await win.getByTestId('depth-deep').click();
+    await expect(win.getByRole('radio', { name: /深入/ })).toBeChecked();
+    await expect(win.getByTestId('start-run-dialog')).toContainText('100 步 · 读取 40 万字');
+    await win.screenshot({ path: join(shots, 's3-00-start-deep.png') });
     await win.getByTestId('start-run').click();
 
     // 运行中：先看到真实读取状态，再看到节点逐个出现
@@ -104,6 +111,7 @@ test('S3：实时看图、三视图同一套节点、证据跳转与返回、失
     }), { timeout: 5000 }).toBe(true);
     // 被拒绝的引文：调用行标「未创建」，图里没有这个节点
     await expect(win.getByTestId('run-dock').getByText('未创建')).toBeVisible();
+    await expect(win.locator('.index-item[data-current="true"]').getByTestId('run-depth')).toHaveText('·深入');
     await expect(win.getByText('这条引文不存在')).toHaveCount(1);
     await win.screenshot({ path: join(shots, 's3-02-flow-dark.png') });
 
@@ -125,6 +133,7 @@ test('S3：实时看图、三视图同一套节点、证据跳转与返回、失
     const opening = win.locator('.node-card').filter({ hasText: '夜色与铁锈味切入' });
     await opening.click();
     await expect(win.getByTestId('node-inspector')).toContainText('夜色与铁锈味切入');
+    await expect(win.getByTestId('node-question')).toHaveText('回答开篇第一段用什么把读者按进故事里？');
     const viewportBefore = await win.locator('.react-flow__viewport').getAttribute('style');
     await win.getByTestId('evidence-jump-0').click();
     await expect(win.getByTestId('evidence-highlight')).toBeVisible();

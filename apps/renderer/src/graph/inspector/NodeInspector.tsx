@@ -83,6 +83,7 @@ export function NodeInspector({ graph, model, loading, onCollapse }: NodeInspect
       <div className="inspector-scroll" key={node.id}>
         <div className="inspector-fade">
           <div className="inspector-type">{node.typeLabel}{node.chapterOrdinal ? ` · 第 ${node.chapterOrdinal} 章` : ' · 未归章'}</div>
+          {node.typeQuestion ? <p className="inspector-question" data-testid="node-question"><span className="inspector-question-label">回答</span>{node.typeQuestion}</p> : null}
           <h2 className="inspector-title">{node.title}</h2>
           <div className="axis-row" aria-label="状态">
             <span className="axis"><span className="axis-name">来源</span><OriginTag origin={node.origin} /></span>

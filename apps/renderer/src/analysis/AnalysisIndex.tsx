@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { useUi } from '../store';
 import { useBook, useBookRuns, useChapters, useRunDetail, useRunGraph } from '../graph/data';
-import { RUN_STATUS_LABEL, shortDateTime } from '../graph/labels';
+import { DEPTH_LABEL, RUN_STATUS_LABEL, shortDateTime } from '../graph/labels';
 import { useGraphUi } from '../graph/state';
 import { StartRunDialog } from './StartRunDialog';
 import { useActiveRun } from './useActiveRun';
@@ -66,11 +66,11 @@ export function AnalysisIndex({ onSelect }: { onSelect?: () => void }) {
                     data-current={item.id === runId}
                     data-status={item.status}
                     data-testid={`run-item-${item.id}`}
-                    title={`${lensName.get(item.lensId) ?? '镜头'} · ${RUN_STATUS_LABEL[item.status]} · ${shortDateTime(item.startedAt)}`}
+                    title={`${lensName.get(item.lensId) ?? '镜头'} · ${DEPTH_LABEL[item.depth]} · ${RUN_STATUS_LABEL[item.status]} · ${shortDateTime(item.startedAt)}`}
                     onClick={() => { setView({ kind: 'analysis', bookId, runId: item.id }); useGraphUi.setState({ selection: null }); onSelect?.(); }}
                   >
                     <span className="index-glyph" aria-hidden="true">{STATUS_GLYPH[item.status] ?? '○'}</span>
-                    <span className="index-text">{lensName.get(item.lensId) ?? '镜头'}<span className="sr-only"> · {RUN_STATUS_LABEL[item.status]}</span></span>
+                    <span className="index-text">{lensName.get(item.lensId) ?? '镜头'}{item.depth === 'deep' ? <span className="index-sub" data-testid="run-depth">·深入</span> : null}<span className="sr-only"> · {RUN_STATUS_LABEL[item.status]}</span></span>
                     <span className="meta mono">{shortDateTime(item.startedAt)}</span>
                   </button>
                 </li>
@@ -82,7 +82,7 @@ export function AnalysisIndex({ onSelect }: { onSelect?: () => void }) {
         {scope ? (
           <section className="index-section">
             <h3 className="index-label">范围</h3>
-            <p className="index-fact">第 {scope.chapterFrom}–{scope.chapterTo} 章 · <span className="mono">{run.data?.modelRef.modelId}</span></p>
+            <p className="index-fact">第 {scope.chapterFrom}–{scope.chapterTo} 章 · {run.data ? DEPTH_LABEL[run.data.depth] : ''} · <span className="mono">{run.data?.modelRef.modelId}</span></p>
           </section>
         ) : null}
 
