@@ -123,6 +123,7 @@ export function buildRunGraph(repos: Repos, runId: string): RunGraphResponse | u
       runId: node.runId,
       type: node.type,
       typeLabel: getNodeType(node.type)?.label ?? node.type,
+      typeQuestion: getNodeType(node.type)?.question ?? null,
       title: node.title,
       summary: node.summary,
       attrs: JSON.parse(node.attrs) as Record<string, unknown>,

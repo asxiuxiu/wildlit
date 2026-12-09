@@ -1,5 +1,6 @@
 import type { Repos } from '@inkframe/db';
-import type { ModelRef, RunBudget, RunScope, RunEvent } from '@inkframe/shared';
+import type { ModelRef, RunBudget, RunDepth, RunScope, RunEvent } from '@inkframe/shared';
+import { RUN_BUDGETS } from '@inkframe/shared';
 import type { LensSpec } from '@inkframe/core';
 import { blockTextOf, LensSpecSchema } from '@inkframe/core';
 import { completeChat, type ChatMessage, type ChatResponse } from '../../providers/chat';
@@ -8,7 +9,7 @@ import { ProviderError } from '../../providers/errors';
 import { addChars, addStep, addTokens, checkBudget, createBudget, getUsage, type BudgetState } from './budget';
 import { createScope, expandScope, type ScopeState } from './scope';
 import { RunJournal } from './journal';
-import { buildFullPrompt } from './prompt';
+import { ANGLE_LIMIT, buildFullPrompt } from './prompt';
 import type { ToolContext } from '../tools/context';
 import { ToolError } from '../tools/context';
 import { toolRegistry } from '../tools/registry';
@@ -24,6 +25,8 @@ export interface HarnessOptions {
   scope: RunScope;
   model: ModelRef;
   budget: RunBudget;
+  /** 不传时取运行记录上的深度 */
+  depth?: RunDepth;
   provider?: {
     baseUrl: string;
     apiKey: string;
@@ -55,12 +58,6 @@ export interface ActiveRun {
 }
 
 const activeRuns = new Map<string, ActiveRun>();
-
-export const DEFAULT_RUN_BUDGET: RunBudget = {
-  maxSteps: 60,
-  maxChars: 220_000,
-  maxTokensOut: 180_000,
-};
 
 class RunCancelled extends Error {}
 
@@ -172,8 +169,9 @@ export function failInterruptedRuns(repos: Repos, idleMs = 10 * 60_000): number 
 /**
  * 建节点成功后附上本次运行的进度事实（各类型已建数量、尚缺类型），只提供信息，不拦截建节点。
  * 真实模型走查里出现过同一类型连建十几个的循环：模型看不到自己已经建了什么。
+ * 同角度数量超过本档上限（快速 1、深入 3）时提醒。
  */
-function withProgress(result: unknown, nodes: Array<{ id: string; type: string; title: string; attrs: string }>, lens: LensSpec): unknown {
+function withProgress(result: unknown, nodes: Array<{ id: string; type: string; title: string; attrs: string }>, lens: LensSpec, depth: RunDepth): unknown {
   const counts: Record<string, number> = {};
   for (const node of nodes) counts[node.type] = (counts[node.type] ?? 0) + 1;
   const missing = lens.nodeTypes.filter((type) => !counts[type]);
@@ -182,8 +180,9 @@ function withProgress(result: unknown, nodes: Array<{ id: string; type: string; 
   const chapterOf = (attrs: string): unknown => { try { return (JSON.parse(attrs) as { chapter?: unknown }).chapter; } catch { return undefined; } };
   const latestChapter = latest ? chapterOf(latest.attrs) : undefined;
   const same = latest ? nodes.filter((node) => node.type === latest.type && (latestChapter === undefined || chapterOf(node.attrs) === latestChapter)).length : 0;
-  const repeated = latest && same >= 2
-    ? `本次运行已有 ${same} 个 ${latest.type} 节点${latestChapter !== undefined ? `（第 ${String(latestChapter)} 章）` : ''}。只有在它们说明的是不同机制时才继续建同类节点。`
+  const limit = ANGLE_LIMIT[depth];
+  const repeated = latest && same > limit
+    ? `本次运行已有 ${same} 个 ${latest.type} 节点${latestChapter !== undefined ? `（第 ${String(latestChapter)} 章）` : ''}，超过${depth === 'deep' ? '深入' : '快速'}分析每个角度 ${limit} 个的约定。只有在它们说明的是不同机制时才保留，不要再建同类节点。`
     : '';
   const next = missing.length > 0 ? `尚缺类型：${missing.join('、')}。` : '镜头要求的类型已齐，可以连接关系后 conclude。';
   // 列出已建节点（含 id），避免批量调用部分失败后重发成功的，也让 create_edge 用真实 id
@@ -227,6 +226,7 @@ export async function runHarness(options: HarnessOptions): Promise<void> {
   const { repos, runId, bookId, bookTitle, lens, scope, model, budget, onEvent, onScopeExpandRequest } = options;
   const existing = activeRuns.get(runId);
   if (existing) return;
+  const depth: RunDepth = options.depth ?? repos.runs.get(runId)?.depth ?? 'quick';
   const budgetState = createBudget(budget);
   const scopeState = createScope(repos, scope);
   const journal = new RunJournal(repos, runId);
@@ -250,12 +250,12 @@ export async function runHarness(options: HarnessOptions): Promise<void> {
     });
   };
 
-  journal.emit({ t: 'run.start', runId, scope, model, budget });
+  journal.emit({ t: 'run.start', runId, scope, model, budget, depth });
   repos.runs.update(runId, { status: 'running' });
 
   try {
     const totalChars = chapterChars(repos, bookId, Array.from(scopeState.allowedChapters));
-    const prompt = buildFullPrompt({ lens, bookTitle, chapterFrom: scope.chapterFrom, chapterTo: scope.chapterTo, totalChars });
+    const prompt = buildFullPrompt({ lens, bookTitle, chapterFrom: scope.chapterFrom, chapterTo: scope.chapterTo, totalChars, depth });
     const messages: ChatMessage[] = [...prompt.messages];
     const provider = options.provider ?? await (async () => {
       const source = repos.sources.get(model.sourceId);
@@ -361,7 +361,7 @@ export async function runHarness(options: HarnessOptions): Promise<void> {
               if (call.name === 'create_node') journal.recordRejected({ reason: (result as { reason?: string }).reason ?? 'rejected', payload: result });
               errorText = summaryFor(call.name, result);
             }
-            if (call.name === 'create_node' && ok) result = withProgress(result, repos.nodes.listByRun(runId), lens);
+            if (call.name === 'create_node' && ok) result = withProgress(result, repos.nodes.listByRun(runId), lens, depth);
             if (call.name === 'conclude' && ok) {
               const nodes = repos.nodes.listByRun(runId);
               const missingTypes = lens.nodeTypes.filter((type) => !nodes.some((node) => node.type === type));
@@ -414,7 +414,7 @@ export function getRunSnapshot(repos: Repos, runId: string): { scopeRequest: { r
   };
 }
 
-export async function startRun(repos: Repos, input: { bookId: string; lensKey: string; lensVersion: number; scope: RunScope; model: ModelRef; budget?: RunBudget }): Promise<{ runId: string; status: 'queued' }> {
+export async function startRun(repos: Repos, input: { bookId: string; lensKey: string; lensVersion: number; scope: RunScope; model: ModelRef; depth?: RunDepth; budget?: RunBudget }): Promise<{ runId: string; status: 'queued' }> {
   const book = repos.books.get(input.bookId);
   if (!book) throw new Error('BOOK_NOT_FOUND');
   const lens = repos.lens.getByKey(input.lensKey, input.lensVersion);
@@ -423,11 +423,12 @@ export async function startRun(repos: Repos, input: { bookId: string; lensKey: s
   if (input.scope.bookId !== input.bookId || input.scope.chapterFrom > input.scope.chapterTo) throw new Error('INVALID_SCOPE');
   const chapters = repos.chapters.list(input.bookId);
   if (!chapters.some((chapter) => chapter.ordinal === input.scope.chapterFrom) || !chapters.some((chapter) => chapter.ordinal === input.scope.chapterTo)) throw new Error('INVALID_SCOPE');
-  const run = repos.runs.insert({ bookId: input.bookId, lensId: lens.id, lensVersion: lens.version, scope: JSON.stringify(input.scope), modelRef: JSON.stringify(input.model) });
+  const run = repos.runs.insert({ bookId: input.bookId, lensId: lens.id, lensVersion: lens.version, scope: JSON.stringify(input.scope), modelRef: JSON.stringify(input.model), depth: input.depth ?? 'quick' });
   setImmediate(() => void runHarness({
     repos, runId: run.id, bookId: book.id, bookTitle: book.title,
     lens: LensSpecSchema.parse(JSON.parse(lens.spec)), scope: input.scope, model: input.model,
-    budget: input.budget ?? DEFAULT_RUN_BUDGET,
+    depth: input.depth ?? 'quick',
+    budget: input.budget ?? RUN_BUDGETS[input.depth ?? 'quick'],
   }));
   return { runId: run.id, status: 'queued' };
 }

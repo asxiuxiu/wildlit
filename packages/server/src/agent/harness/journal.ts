@@ -1,4 +1,4 @@
-import type { RunEvent, RunScope, ModelRef, RunBudget } from '@inkframe/shared';
+import type { RunEvent, RunScope, ModelRef, RunBudget, RunDepth } from '@inkframe/shared';
 import type { Repos } from '@inkframe/db';
 import { publishRunEvent } from './events';
 
@@ -9,7 +9,7 @@ export interface JournalEntry {
 }
 
 type RunEventInput =
-  | { t: 'run.start'; runId: string; scope: RunScope; model: ModelRef; budget: RunBudget }
+  | { t: 'run.start'; runId: string; scope: RunScope; model: ModelRef; budget: RunBudget; depth?: RunDepth }
   | { t: 'step.start'; step: number }
   | { t: 'assistant'; delta: string }
   | { t: 'tool.start'; callId: string; tool: string; args: unknown; target?: unknown }

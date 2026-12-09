@@ -9,7 +9,7 @@ import { readBlocks } from '../src/agent/tools/readBlocks';
 import { listChapters } from '../src/agent/tools/listChapters';
 import { createNode } from '../src/agent/tools/createNode';
 import { parseToolInput } from '../src/agent/tools/definitions';
-import { buildLensPrompt } from '../src/agent/harness/prompt';
+import { ANGLE_LIMIT, buildFullPrompt, buildLensPrompt } from '../src/agent/harness/prompt';
 import { LensSpecSchema } from '@inkframe/core';
 import golden3 from '../../core/src/lens/builtins/golden3.json';
 import type { ToolContext } from '../src/agent/tools/context';
@@ -83,6 +83,21 @@ describe('attrs 说明', () => {
     expect(prompt).toContain('看什么：第一个真正的冲突');
     expect(prompt).toContain('pays_off（兑现）：to 兑现 from');
     expect(prompt).toContain('"weak"|"medium"|"strong"');
+    // 每个角度带要回答的问题，检查器展示同一句
+    expect(prompt).toContain('回答：第一个冲突由谁触发，如何升级？');
+  });
+
+  it('快速与深入两档只在任务段不同，system 与镜头段共用', () => {
+    const lensSpec = LensSpecSchema.parse(golden3);
+    const ctx = { lens: lensSpec, bookTitle: '书', chapterFrom: 1, chapterTo: 3, totalChars: 1000 };
+    const quick = buildFullPrompt({ ...ctx, depth: 'quick' });
+    const deep = buildFullPrompt({ ...ctx, depth: 'deep' });
+    expect(quick.system).toBe(deep.system);
+    expect(quick.messages.slice(0, 2)).toEqual(deep.messages.slice(0, 2));
+    expect(quick.messages[2]!.content).toContain('每个角度只建一个节点');
+    expect(deep.messages[2]!.content).toContain(`每个角度 1–${ANGLE_LIMIT.deep} 个节点`);
+    expect(deep.messages[2]!.content).toContain('request_scope_expand');
+    expect(buildFullPrompt(ctx).messages[2]!.content).toBe(quick.messages[2]!.content);
   });
 
   it('invalid_attrs 的提示写明正确字段与模型给出的字段', () => {

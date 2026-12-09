@@ -13,10 +13,11 @@ import {
   type Chapter,
 } from '@inkframe/core';
 import { openStore, type Repos } from '@inkframe/db';
-import { runHarness, DEFAULT_RUN_BUDGET } from '@inkframe/server/agent/harness/run';
+import { runHarness } from '@inkframe/server/agent/harness/run';
 import { readDevKeys } from '@inkframe/server/presets';
 import { LensSpecSchema } from '@inkframe/core';
 import type { RunEvent, ModelRef } from '@inkframe/shared';
+import { RUN_BUDGETS } from '@inkframe/shared';
 
 interface Options {
   bookId?: string;
@@ -29,6 +30,7 @@ interface Options {
   sourceId?: string;
   modelId?: string;
   apiKey?: string;
+  depth?: string;
 }
 
 function defaultDataDir(): string {
@@ -64,6 +66,8 @@ function parseArgs(argv: string[]): { command: string; subcommand?: string; opti
       options.modelId = argv[++i];
     } else if (arg === '--api-key') {
       options.apiKey = argv[++i];
+    } else if (arg === '--depth') {
+      options.depth = argv[++i];
     }
   }
   return { command, subcommand, options };
@@ -189,7 +193,7 @@ function formatEvent(event: RunEvent): string {
   const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
   switch (event.t) {
     case 'run.start':
-      return `[${time}] 运行开始 · 范围 第${event.scope.chapterFrom}–${event.scope.chapterTo} 章 · 模型 ${event.model.modelId}`;
+      return `[${time}] 运行开始 · 范围 第${event.scope.chapterFrom}–${event.scope.chapterTo} 章 · ${event.depth === 'deep' ? '深入' : '快速'} · 模型 ${event.model.modelId}`;
     case 'step.start':
       return `[${time}] 步骤 ${event.step}`;
     case 'assistant':
@@ -255,6 +259,12 @@ async function runAnalysis(repos: Repos, options: Options): Promise<number> {
     return 1;
   }
 
+  const depth = options.depth ?? 'quick';
+  if (depth !== 'quick' && depth !== 'deep') {
+    console.error('--depth 只能是 quick 或 deep');
+    return 1;
+  }
+
   const model: ModelRef = { sourceId: options.sourceId, modelId: options.modelId };
   const scope = { bookId: options.bookId, chapterFrom: options.chapterFrom, chapterTo: options.chapterTo };
 
@@ -269,6 +279,7 @@ async function runAnalysis(repos: Repos, options: Options): Promise<number> {
     lensVersion: lens.version,
     scope: JSON.stringify(scope),
     modelRef: JSON.stringify(model),
+    depth,
   });
   const runId = run.id;
 
@@ -284,7 +295,8 @@ async function runAnalysis(repos: Repos, options: Options): Promise<number> {
       lens: LensSpecSchema.parse(JSON.parse(lens.spec)),
       scope,
       model,
-      budget: DEFAULT_RUN_BUDGET,
+      depth,
+      budget: RUN_BUDGETS[depth],
       provider: {
         baseUrl: source.baseUrl,
         apiKey,
@@ -328,7 +340,7 @@ function printHelp(): void {
 用法：
   inkframe anchors verify --book <bookId> [--sample 200] [--db <path>]
   inkframe run --book <bookId> --lens <key> --lens-version <n> --from <n> --to <n> \\
-    --source <sourceId> --model <modelId> [--api-key <key>] [--db <path>]
+    --source <sourceId> --model <modelId> [--depth quick|deep] [--api-key <key>] [--db <path>]
 
 环境变量：
   INKFRAME_DATA_DIR   数据目录（默认：Windows 下 %APPDATA%\\inkframe）

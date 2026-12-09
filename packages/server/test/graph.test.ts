@@ -90,6 +90,7 @@ describe('S3 图谱接口', () => {
     expect(data.edges).toHaveLength(1);
     const opening = data.nodes.find((node) => node.type === 'opening_mode')!;
     expect(opening).toMatchObject({ origin: 'ai', review: 'draft', validity: 'fresh', typeLabel: '开篇方式', chapterOrdinal: 1 });
+    expect(opening.typeQuestion).toBe('开篇第一段用什么把读者按进故事里？');
     expect(opening.createdBy?.tool).toBe('create_node');
     const evidence = data.evidence[opening.id]!;
     expect(evidence).toHaveLength(2);
@@ -112,7 +113,7 @@ describe('S3 图谱接口', () => {
     const context = await setup();
     await play(context);
     const events = await readSse(context.base, context.boot.ctx.token, context.runId);
-    expect(events[0]!.t).toBe('run.start');
+    expect(events[0]).toMatchObject({ t: 'run.start', depth: 'quick' });
     expect(events.at(-1)!.t).toBe('run.end');
     const seqs = events.map((event) => event.seq);
     expect(seqs).toEqual([...seqs].sort((a, b) => a - b));
@@ -142,6 +143,19 @@ describe('S3 图谱接口', () => {
     expect(events[0]!.t).toBe('run.start');
     expect(events.at(-1)!.t).toBe('run.end');
     expect(new Set(events.map((event) => event.seq)).size).toBe(events.length);
+  });
+
+  it('运行深度：不传时取运行记录；接口回传深度，非法值拒绝', async () => {
+    const context = await setup();
+    context.repos.db.prepare("UPDATE run SET depth = 'deep' WHERE id = ?").run(context.runId);
+    await play(context);
+    const events = await readSse(context.base, context.boot.ctx.token, context.runId);
+    expect(events[0]).toMatchObject({ t: 'run.start', depth: 'deep' });
+    expect((await context.get<{ depth: string }>(`/v1/runs/${context.runId}`)).data.depth).toBe('deep');
+    expect((await context.get<Array<{ depth: string }>>(`/v1/books/${context.bookId}/runs`)).data[0]!.depth).toBe('deep');
+    const bad = await context.get('/v1/runs', { method: 'POST', body: JSON.stringify({ bookId: context.bookId, lensKey: 'test', lensVersion: 1, scope: { bookId: context.bookId, chapterFrom: 1, chapterTo: 1 }, model: { sourceId: 'source', modelId: 'm' }, depth: 'thorough' }) });
+    expect(bad.status).toBe(400);
+    expect(context.repos.runs.insert({ bookId: context.bookId, lensId: context.repos.lens.getByKey('test', 1)!.id, lensVersion: 1, scope: '{}', modelRef: '{}' }).depth).toBe('quick');
   });
 
   it('证据失配：显示待定位，不给锚点；relocate 本阶段 405', async () => {

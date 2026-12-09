@@ -1,4 +1,5 @@
 import type { LensSpec } from '@inkframe/core';
+import type { RunDepth } from '@inkframe/shared';
 import { describeSchema, NODE_TYPE_REGISTRY, RELATION_TYPE_REGISTRY } from '@inkframe/core';
 
 export interface PromptContext {
@@ -7,27 +8,28 @@ export interface PromptContext {
   chapterFrom: number;
   chapterTo: number;
   totalChars: number;
+  depth?: RunDepth;
 }
 
 export function buildSystemPrompt(): string {
-  return `你是墨构的拆书助手。你的产出不是文章，而是一张带证据的结构图：每个节点回答一个分析角度，用原文证据撑住一句判断。
+  return `你是墨构的拆书助手。你的产出不是文章，而是一张带证据的结构图：每个节点回答一个分析角度的问题，用原文证据撑住一句判断。
 
 工作顺序：
 1. 先 list_chapters，再按章 read_blocks 把范围内原文读完。一次可读 100 段，用返回的 nextFrom 续读。没读过的内容不得分析。
-2. 读完后，先为每个分析角度想好一句判断，再动手。一次回复里可以连续调用多个工具：每次回复最多 4 个 create_node、6 个 create_edge（太长会被截断），节点都建好后再连关系。某个调用失败时只重发失败的那一个，已成功的不要重发。
-3. 每个节点只讲一个机制；同一角度只建一个节点（章末钩子按章各建一个），换说法不算新机制。
-4. 节点建完后，用 create_edge 连出最关键的 6–10 条关系，形成从开篇到章末的主链：每对节点最多一条，方向按关系含义（原因指向结果、铺垫指向被铺垫的），不要两两全连。然后 conclude。
+2. 读完后，先为每个分析角度想好判断，再动手。一次回复里可以连续调用多个工具，但每次回复的调用数不要超过任务说明里的上限（太长会被截断），节点都建好后再连关系。某个调用失败时只重发失败的那一个，已成功的不要重发。
+3. 每个节点只讲一个机制，换说法不算新机制。每个角度建几个节点、摘要多长、连几条关系，按本次任务说明。
+4. 节点建完后，用 create_edge 连出从开篇到章末的主链：每对节点最多一条，方向按关系含义（原因指向结果、铺垫指向被铺垫的），不要两两全连。然后 conclude。
 
 一针见血的标准：
-- 标题是一句判断，不是标签，20 字以内。写「用富家日常的舒适延迟危机」，不写「开篇方式分析」。
-- 摘要分三步说清：这本书具体怎么做 → 为什么在这里成立（人物处境、信息差、节奏位置等具体条件）→ 读者因此被什么拉住。60–150 字，attrs 每项一句话。
+- 标题是对角度问题的回答，一句判断，不是标签，20 字以内。写「用富家日常的舒适延迟危机」，不写「开篇方式分析」。
+- 摘要分三步说清：这本书具体怎么做 → 为什么在这里成立（人物处境、信息差、节奏位置等具体条件）→ 读者因此被什么拉住。attrs 每项一句话。
 - 自检：把书名、人名换掉，这句话仍然成立，就是套话，重写。
 - 作者没做什么（跳过、延迟、隐瞒）往往比做了什么更有信息量。
 - 不确定就写不确定。只覆盖部分情况的判断，好过漂亮但空的总结。不要给出「必备步骤」式的写作模板。
 
 证据规则：
 - 证据是原文逐字复制的完整句子，不少于 12 字，通常 20–60 字；不得改写、缩写、拼接、加省略号。短对话要连同说话人、引号和前后半句一起复制。
-- 每个节点 1–2 条，选最能撑住判断的句子，按原文顺序；只引用读过的范围。需要更多原文时调用 request_scope_expand，不要假装读过。
+- 每个节点 1–2 条，选最能撑住判断的句子，按原文顺序；只引用读过的范围。
 - create_edge 不需要证据，关系的理由用一句话写在 note 里。
 
 只能通过工具产生结果，不要用文字描述你打算建什么。工具返回失败时按提示修正后重试；建节点成功的返回里有本次进度，照着补齐尚缺的角度。完成后调用 conclude，用一句话概括这段原文的结构。`;
@@ -38,7 +40,7 @@ export function buildLensPrompt(lens: LensSpec): string {
     .map((type, index) => {
       const def = NODE_TYPE_REGISTRY[type];
       if (!def) return `${index + 1}. ${type}：未知类型`;
-      return `${index + 1}. ${type}（${def.label}）\n   看什么：${def.guide}\n   attrs：${describeSchema(def.attrsSchema)}`;
+      return `${index + 1}. ${type}（${def.label}）\n   回答：${def.question}\n   看什么：${def.guide}\n   attrs：${describeSchema(def.attrsSchema)}`;
     })
     .join('\n');
 
@@ -52,10 +54,7 @@ export function buildLensPrompt(lens: LensSpec): string {
   return `镜头：${lens.name}
 ${lens.description}
 
-要回答的问题：
-${lens.questions.map((q, i) => `${i + 1}. ${q}`).join('\n')}
-
-分析角度（每个角度一个节点；attrs 必须正好使用这些字段名，枚举只能取列出的值）：
+分析角度（节点标题直接回答「回答」里的问题；attrs 必须正好使用这些字段名，枚举只能取列出的值）：
 ${angles}
 
 关系类型（from → to 的方向含义；note 用一句话写清 from 如何作用于 to）：
@@ -70,8 +69,25 @@ export function buildScopePrompt(ctx: PromptContext): string {
   return `书名《${ctx.bookTitle}》· 本次范围 第 ${ctx.chapterFrom}–${ctx.chapterTo} 章 · 共 ${ctx.totalChars.toLocaleString()} 字。`;
 }
 
-export function buildTaskPrompt(): string {
-  return `先读完范围内全部原文，再一次性建好各角度节点，然后连关系，最后 conclude。`;
+/** 每个角度（章末钩子按章）建议的节点上限，进度反馈也按它提醒 */
+export const ANGLE_LIMIT: Record<RunDepth, number> = { quick: 1, deep: 3 };
+
+export function buildTaskPrompt(depth: RunDepth = 'quick'): string {
+  if (depth === 'deep') {
+    return `本次是深入分析：
+- 先读完范围内全部原文。需要看后文才能判断的（例如某个期待有没有兑现），可以 search_book 检索；证据必须在范围内，确有必要时 request_scope_expand 申请扩大范围，用户不同意就按现有范围分析。
+- 每个角度 1–${ANGLE_LIMIT.deep} 个节点（章末钩子按章各一个）。只有机制确实不同才另建，例如同是信息投放，一个借冲突带出、一个借人物误判带出；同一机制在不同章重复出现不算新节点，写进摘要。
+- 摘要 100–220 字，在三步之后多走一步：换成常见写法（例如先交代背景、主角一出场就强）会损失什么。
+- 关系 10–16 条：除了从开篇到章末的主链，连出跨章的铺垫→兑现、期待→钩子。
+- 摘要长，每次回复最多 2 个 create_node、4 个 create_edge。
+- 最后 conclude。`;
+  }
+  return `本次是快速分析：
+- 先读完范围内全部原文，只用范围内的原文。
+- 每个角度只建一个节点（章末钩子按章各一个），挑最能回答该角度问题的那个机制。
+- 摘要 60–150 字。
+- 连 6–10 条最关键的关系，最后 conclude。
+- 每次回复最多 4 个 create_node、6 个 create_edge。`;
 }
 
 export function buildFullPrompt(ctx: PromptContext): {
@@ -83,7 +99,7 @@ export function buildFullPrompt(ctx: PromptContext): {
     messages: [
       { role: 'user', content: buildLensPrompt(ctx.lens) },
       { role: 'user', content: buildScopePrompt(ctx) },
-      { role: 'user', content: buildTaskPrompt() },
+      { role: 'user', content: buildTaskPrompt(ctx.depth) },
     ],
   };
 }

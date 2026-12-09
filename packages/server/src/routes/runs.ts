@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { AppContext } from '../context';
 import { badRequest, notFound } from '../http';
 import type { Router } from '../router';
-import { RunScopeSchema, RunBudgetSchema, ModelRefSchema } from '@inkframe/shared';
+import { RunScopeSchema, RunBudgetSchema, RunDepthSchema, ModelRefSchema } from '@inkframe/shared';
 import { startRun, pauseRun, resumeRun, cancelRun, decideRunScope, getRunSnapshot, isRunInProcess } from '../agent/harness/run';
 import { subscribeRunEvents } from '../agent/harness/events';
 
@@ -14,6 +14,7 @@ const CreateRunRequestSchema = z.object({
   lensVersion: z.number().int().positive(),
   scope: RunScopeSchema,
   model: ModelRefSchema,
+  depth: RunDepthSchema.optional(),
   budget: RunBudgetSchema.optional(),
 });
 
@@ -57,6 +58,7 @@ export function registerRunRoutes(router: Router, ctx: AppContext): void {
       lensVersion: run.lensVersion,
       scope: JSON.parse(run.scope),
       modelRef: JSON.parse(run.modelRef),
+      depth: run.depth,
       status: run.status,
       paused: run.paused,
       stopReason: run.stopReason,
@@ -209,6 +211,7 @@ export function registerRunRoutes(router: Router, ctx: AppContext): void {
       id: run.id,
       lensId: run.lensId,
       lensVersion: run.lensVersion,
+      depth: run.depth,
       status: run.status,
       startedAt: run.startedAt,
       endedAt: run.endedAt,
