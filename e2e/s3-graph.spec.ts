@@ -94,6 +94,14 @@ test('S3：实时看图、三视图同一套节点、证据跳转与返回、失
     await expect(win.getByTestId('run-status')).toContainText('已完成', { timeout: 30_000 });
     expect(new Set(counts.filter((count) => count > 0 && count < 7)).size).toBeGreaterThan(1);
     await expect(win.locator('[data-testid^="flow-node-"]')).toHaveCount(7);
+    // 运行结束后整体重新分层并收入视野：所有节点都在画布可见区域内
+    await expect.poll(async () => win.evaluate(() => {
+      const box = document.querySelector('[data-testid="graph-canvas"]')!.getBoundingClientRect();
+      return Array.from(document.querySelectorAll('.react-flow__node')).every((node) => {
+        const rect = node.getBoundingClientRect();
+        return rect.left >= box.left - 1 && rect.right <= box.right + 1 && rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1;
+      });
+    }), { timeout: 5000 }).toBe(true);
     // 被拒绝的引文：调用行标「未创建」，图里没有这个节点
     await expect(win.getByTestId('run-dock').getByText('未创建')).toBeVisible();
     await expect(win.getByText('这条引文不存在')).toHaveCount(1);
