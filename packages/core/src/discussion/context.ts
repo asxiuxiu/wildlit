@@ -114,7 +114,7 @@ export function assembleDiscussionContext(input: DiscussionContextInput): Discus
   const material = [
     nodeBlock.text,
     keptEvidence.length > 0 ? `【证据】（节点引用的原文）\n${keptEvidence.map((item) => item.text).join('\n')}` : '【证据】无',
-    keptChapters.length > 0 ? `【所属章节原文】（证据所在段及前后段）\n${keptChapters.join('\n\n')}` : '',
+    keptChapters.length > 0 ? `【所属章节原文】（证据所在段及前后几段）\n${keptChapters.join('\n\n')}` : '',
   ].filter(Boolean).join('\n\n');
 
   const system = `${buildDiscussionSystem()}${input.hint ? `\n\n这一轮的侧重：${input.hint}` : ''}\n\n下面是讨论的材料。\n\n${material}`;

@@ -31,6 +31,9 @@ export function discussionModel(repos: Repos, runModel: string | undefined): Mod
   return null;
 }
 
+/** 证据所在段前后各取几段：真实模型跑测里 ±1 段只用了约 650 字，模型常说「给出的原文里看不到」 */
+const CONTEXT_RADIUS = 3;
+
 /** 节点、证据、证据所在段与前后段（按章分组）、历史消息 */
 export function contextInputFor(repos: Repos, nodeId: string, history: MessageRow[], hint?: string): DiscussionContextInput {
   const node = repos.nodes.get(nodeId)!;
@@ -40,7 +43,7 @@ export function contextInputFor(repos: Repos, nodeId: string, history: MessageRo
   const text = repos.contents.getText(node.bookId) ?? '';
   const chapters = repos.chapters.list(node.bookId);
   const wanted = new Set<number>();
-  for (const item of evidence) if (item.anchor) for (const id of [item.anchor.blockId - 1, item.anchor.blockId, item.anchor.blockId + 1]) wanted.add(id);
+  for (const item of evidence) if (item.anchor) for (let id = item.anchor.blockId - CONTEXT_RADIUS; id <= item.anchor.blockId + CONTEXT_RADIUS; id += 1) wanted.add(id);
   const blocks = repos.blocks.byIds([...wanted]).filter((block) => block.bookId === node.bookId).sort((a, b) => a.id - b.id);
   const grouped: DiscussionContextInput['chapters'] = [];
   for (const block of blocks) {
@@ -89,7 +92,8 @@ export interface DiscussOptions {
   provider?: { baseUrl: string; apiKey: string; protocol: 'openai-chat' | 'anthropic-chat' };
 }
 
-const REPLY_MAX_TOKENS = 1200;
+/** 推理模型先思考再回复，思考也计入输出 token；回复本身一般 300 字以内 */
+const REPLY_MAX_TOKENS = 4000;
 
 export async function discussNode(repos: Repos, nodeId: string, request: DiscussRequest, options: DiscussOptions): Promise<void> {
   const node = repos.nodes.get(nodeId);
@@ -128,7 +132,7 @@ export async function discussNode(repos: Repos, nodeId: string, request: Discuss
     }, (delta) => {
       text += delta;
       options.emit({ t: 'delta', text: delta });
-    });
+    }, () => options.emit({ t: 'thinking' }));
     text = result.text;
     aborted = result.aborted;
   } catch (error) {

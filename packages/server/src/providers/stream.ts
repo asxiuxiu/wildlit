@@ -1,6 +1,6 @@
 import type { ProviderProtocol } from '@inkframe/shared';
 import { chatUrl } from './chat';
-import { mapHttpStatus, mapNetworkError, providerError } from './errors';
+import { mapHttpStatus, mapNetworkError, providerError, ProviderError } from './errors';
 
 /**
  * 流式文字回复（讨论用，不带工具）。onDelta 逐段收到文字；signal 中止时返回已收到的部分，aborted=true。
@@ -25,13 +25,13 @@ export interface StreamChatResult {
   usage: { tokensIn: number; tokensOut: number };
 }
 
-export type StreamChat = (request: StreamChatRequest, onDelta: (text: string) => void) => Promise<StreamChatResult>;
+export type StreamChat = (request: StreamChatRequest, onDelta: (text: string) => void, onThinking?: () => void) => Promise<StreamChatResult>;
 
 function numberOrZero(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
-export const streamChat: StreamChat = async (request, onDelta) => {
+export const streamChat: StreamChat = async (request, onDelta, onThinking) => {
   const anthropic = request.protocol === 'anthropic-chat';
   const url = chatUrl(request.baseUrl, anthropic ? '/v1/messages' : '/v1/chat/completions');
   const headers: Record<string, string> = anthropic
@@ -53,6 +53,9 @@ export const streamChat: StreamChat = async (request, onDelta) => {
   };
 
   let text = '';
+  let thinking = false;
+  let truncated = false;
+  const think = (): void => { if (!thinking) { thinking = true; onThinking?.(); } };
   const usage = { tokensIn: 0, tokensOut: 0 };
   const userAborted = (): boolean => request.signal?.aborted === true && !timedOut;
   try {
@@ -89,18 +92,22 @@ export const streamChat: StreamChat = async (request, onDelta) => {
         if (type === 'content_block_delta') {
           const delta = parsed.delta as { type?: string; text?: unknown } | undefined;
           if (delta?.type === 'text_delta' && typeof delta.text === 'string' && delta.text) { text += delta.text; onDelta(delta.text); }
+          if (delta?.type === 'thinking_delta') think();
         } else if (type === 'message_start') {
           usage.tokensIn = numberOrZero((parsed.message as { usage?: { input_tokens?: unknown } } | undefined)?.usage?.input_tokens);
         } else if (type === 'message_delta') {
           usage.tokensOut = numberOrZero((parsed.usage as { output_tokens?: unknown } | undefined)?.output_tokens);
+          if ((parsed.delta as { stop_reason?: unknown } | undefined)?.stop_reason === 'max_tokens') truncated = true;
         } else if (type === 'error') {
           throw providerError('BAD_RESPONSE');
         }
         return;
       }
-      const choice = (parsed.choices as Array<{ delta?: { content?: unknown } }> | undefined)?.[0];
+      const choice = (parsed.choices as Array<{ delta?: { content?: unknown; reasoning_content?: unknown; reasoning?: unknown }; finish_reason?: unknown }> | undefined)?.[0];
       const piece = choice?.delta?.content;
       if (typeof piece === 'string' && piece) { text += piece; onDelta(piece); }
+      if (choice?.delta?.reasoning_content || choice?.delta?.reasoning) think();
+      if (choice?.finish_reason === 'length') truncated = true;
       const reported = parsed.usage as { prompt_tokens?: unknown; completion_tokens?: unknown } | undefined;
       if (reported) { usage.tokensIn = numberOrZero(reported.prompt_tokens); usage.tokensOut = numberOrZero(reported.completion_tokens); }
     };
@@ -124,7 +131,10 @@ export const streamChat: StreamChat = async (request, onDelta) => {
       if (timedOut) throw providerError('TIMEOUT');
       throw error instanceof Error && error.name === 'ProviderError' ? error : mapNetworkError(error);
     }
-    if (!text && !userAborted()) throw providerError('BAD_RESPONSE');
+    if (!text && !userAborted()) {
+      if (truncated || thinking) throw new ProviderError('BAD_RESPONSE', true, '模型在思考阶段就用完了输出上限，没有写出回复。可以重新回复，或换一个不带思考的模型。');
+      throw providerError('BAD_RESPONSE');
+    }
     return { text, aborted: userAborted(), usage };
   } finally {
     clearTimeout(idle);
