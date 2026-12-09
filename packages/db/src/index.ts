@@ -17,6 +17,10 @@ import { SourceRepo } from './repos/sourceRepo';
 import { ToolCallRepo } from './repos/toolCallRepo';
 import { ViewStateRepo } from './repos/viewStateRepo';
 import { RunEventRepo } from './repos/runEventRepo';
+import { ThreadRepo } from './repos/threadRepo';
+import { MessageRepo } from './repos/messageRepo';
+import { ConclusionRepo } from './repos/conclusionRepo';
+import { NodeRevisionRepo } from './repos/revisionRepo';
 
 export interface Repos {
   db: Db;
@@ -37,6 +41,10 @@ export interface Repos {
   evidence: EvidenceRepo;
   viewStates: ViewStateRepo;
   runEvents: RunEventRepo;
+  threads: ThreadRepo;
+  messages: MessageRepo;
+  conclusions: ConclusionRepo;
+  revisions: NodeRevisionRepo;
 }
 
 export function createRepos(db: Db): Repos {
@@ -59,6 +67,10 @@ export function createRepos(db: Db): Repos {
     evidence: new EvidenceRepo(db),
     viewStates: new ViewStateRepo(db),
     runEvents: new RunEventRepo(db),
+    threads: new ThreadRepo(db),
+    messages: new MessageRepo(db),
+    conclusions: new ConclusionRepo(db),
+    revisions: new NodeRevisionRepo(db),
   };
 }
 
@@ -103,3 +115,13 @@ export { ViewStateRepo } from './repos/viewStateRepo';
 export type { ViewStateRow } from './repos/viewStateRepo';
 export { RunEventRepo } from './repos/runEventRepo';
 export type { RunEventRow } from './repos/runEventRepo';
+export { ThreadRepo } from './repos/threadRepo';
+export type { ThreadRow, ThreadTargetKind } from './repos/threadRepo';
+export { MessageRepo } from './repos/messageRepo';
+export type { MessageRow } from './repos/messageRepo';
+export { ConclusionRepo } from './repos/conclusionRepo';
+export type { ConclusionRow, ConclusionReview } from './repos/conclusionRepo';
+export { NodeRevisionRepo } from './repos/revisionRepo';
+export type { NodeRevisionRow } from './repos/revisionRepo';
+export type { NodeContentPatch } from './repos/nodeRepo';
+export type { EvidenceRole } from './repos/evidenceRepo';

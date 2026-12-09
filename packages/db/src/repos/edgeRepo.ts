@@ -12,6 +12,8 @@ export interface EdgeRow {
   origin: 'ai' | 'user';
   review: 'draft' | 'discussing' | 'needs_reread' | 'disputed' | 'confirmed';
   createdAt: string;
+  /** 用户删除关系时记录，行保留以便回滚 */
+  removedAt: string | null;
 }
 
 interface RawEdgeRow {
@@ -25,6 +27,7 @@ interface RawEdgeRow {
   origin: EdgeRow['origin'];
   review: EdgeRow['review'];
   created_at: string;
+  removed_at: string | null;
 }
 
 function toEdge(row: RawEdgeRow): EdgeRow {
@@ -39,6 +42,7 @@ function toEdge(row: RawEdgeRow): EdgeRow {
     origin: row.origin,
     review: row.review,
     createdAt: row.created_at,
+    removedAt: row.removed_at ?? null,
   };
 }
 
@@ -52,16 +56,27 @@ export class EdgeRepo {
     toNode: string;
     type: string;
     note: string;
+    origin?: EdgeRow['origin'];
+    review?: EdgeRow['review'];
   }): EdgeRow {
     const id = `e_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
     const now = new Date().toISOString();
     this.db
       .prepare(
-        `INSERT INTO edge (id, run_id, book_id, from_node, to_node, type, note, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO edge (id, run_id, book_id, from_node, to_node, type, note, origin, review, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(id, input.runId, input.bookId, input.fromNode, input.toNode, input.type, input.note, now);
+      .run(id, input.runId, input.bookId, input.fromNode, input.toNode, input.type, input.note, input.origin ?? 'ai', input.review ?? 'draft', now);
     return this.get(id)!;
+  }
+
+  remove(id: string): void {
+    this.db.prepare('UPDATE edge SET removed_at = ? WHERE id = ? AND removed_at IS NULL').run(new Date().toISOString(), id);
+  }
+
+  restore(id: string, note?: string): void {
+    if (note === undefined) this.db.prepare('UPDATE edge SET removed_at = NULL WHERE id = ?').run(id);
+    else this.db.prepare('UPDATE edge SET removed_at = NULL, note = ? WHERE id = ?').run(note, id);
   }
 
   get(id: string): EdgeRow | undefined {
@@ -79,21 +94,21 @@ export class EdgeRepo {
   /** 两个节点之间（任一方向、任一类型）已有的关系 */
   findBetween(a: string, b: string): EdgeRow | undefined {
     const row = this.db
-      .prepare('SELECT * FROM edge WHERE (from_node = ? AND to_node = ?) OR (from_node = ? AND to_node = ?) LIMIT 1')
+      .prepare('SELECT * FROM edge WHERE ((from_node = ? AND to_node = ?) OR (from_node = ? AND to_node = ?)) AND removed_at IS NULL LIMIT 1')
       .get(a, b, b, a) as RawEdgeRow | undefined;
     return row ? toEdge(row) : undefined;
   }
 
   listByRun(runId: string): EdgeRow[] {
     const rows = this.db
-      .prepare('SELECT * FROM edge WHERE run_id = ? ORDER BY created_at')
+      .prepare('SELECT * FROM edge WHERE run_id = ? AND removed_at IS NULL ORDER BY created_at')
       .all(runId) as RawEdgeRow[];
     return rows.map(toEdge);
   }
 
   listByBook(bookId: string): EdgeRow[] {
     const rows = this.db
-      .prepare('SELECT * FROM edge WHERE book_id = ? ORDER BY created_at')
+      .prepare('SELECT * FROM edge WHERE book_id = ? AND removed_at IS NULL ORDER BY created_at')
       .all(bookId) as RawEdgeRow[];
     return rows.map(toEdge);
   }

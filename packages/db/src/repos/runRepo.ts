@@ -20,6 +20,8 @@ export interface RunRow {
   startedAt: string | null;
   endedAt: string | null;
   error: string | null;
+  /** 重新检查运行的目标节点；普通运行为 null */
+  targetNodeId: string | null;
 }
 
 interface RawRunRow {
@@ -38,6 +40,7 @@ interface RawRunRow {
   started_at: string | null;
   ended_at: string | null;
   error: string | null;
+  target_node_id: string | null;
 }
 
 function toRun(row: RawRunRow): RunRow {
@@ -57,6 +60,7 @@ function toRun(row: RawRunRow): RunRow {
     startedAt: row.started_at,
     endedAt: row.ended_at,
     error: row.error,
+    targetNodeId: row.target_node_id ?? null,
   };
 }
 
@@ -70,15 +74,16 @@ export class RunRepo {
     scope: string;
     modelRef: string;
     depth?: RunDepth;
+    targetNodeId?: string;
   }): RunRow {
     const id = randomUUID();
     const now = new Date().toISOString();
     this.db
       .prepare(
-        `INSERT INTO run (id, book_id, lens_id, lens_version, scope, model_ref, depth, status, started_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?)`,
+        `INSERT INTO run (id, book_id, lens_id, lens_version, scope, model_ref, depth, status, started_at, target_node_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?)`,
       )
-      .run(id, input.bookId, input.lensId, input.lensVersion, input.scope, input.modelRef, input.depth ?? 'quick', now);
+      .run(id, input.bookId, input.lensId, input.lensVersion, input.scope, input.modelRef, input.depth ?? 'quick', now, input.targetNodeId ?? null);
     return this.get(id)!;
   }
 
