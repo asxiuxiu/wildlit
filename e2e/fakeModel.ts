@@ -28,12 +28,14 @@ const SCRIPT: Call[] = [
   { name: 'conclude', input: () => ({ summary: '以身体感知切入，用不停的计数把期待推到章末。' }) },
 ];
 
+export const DISCUSS_REPLY = ['你说的', '「失控」', '更贴原文。', `原文写 [[${q(1, 3)}]]，`, '这句', '先于', '任何疼痛描写；', '而 [[他从来没有说过这样一句话]] ', '只是我的转述，', '不能当证据。'];
+
 export interface FakeModel {
   baseUrl: string;
   close: () => Promise<void>;
 }
 
-export async function startFakeModel(stepDelayMs = 350): Promise<FakeModel> {
+export async function startFakeModel(stepDelayMs = 350, streamDelayMs = 90): Promise<FakeModel> {
   const server: Server = createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => { body += chunk; });
@@ -43,8 +45,24 @@ export async function startFakeModel(stepDelayMs = 350): Promise<FakeModel> {
         res.end(JSON.stringify({ data: [{ id: 'fake-model' }] }));
         return;
       }
-      const parsed = JSON.parse(body || '{}') as { messages?: Array<{ role: string; content?: unknown }> };
+      const parsed = JSON.parse(body || '{}') as { messages?: Array<{ role: string; content?: unknown }>; stream?: boolean };
       const messages = parsed.messages ?? [];
+      // 讨论：流式文字回复，一条真实引文 + 一条原文里没有的引文（验证降级为「未定位」）
+      if (parsed.stream) {
+        res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+        const pieces = [...DISCUSS_REPLY];
+        const timer = setInterval(() => {
+          const piece = pieces.shift();
+          if (piece === undefined || res.destroyed) {
+            clearInterval(timer);
+            if (!res.destroyed) res.end('data: [DONE]\n\n');
+            return;
+          }
+          res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`);
+        }, streamDelayMs);
+        res.on('close', () => clearInterval(timer));
+        return;
+      }
       const ids: string[] = [];
       for (const message of messages) {
         if (message.role !== 'tool' || typeof message.content !== 'string') continue;
