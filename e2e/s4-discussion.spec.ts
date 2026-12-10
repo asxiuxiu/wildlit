@@ -246,7 +246,8 @@ test('S4：讨论、我的结论、编辑与修订、失效提示、冲突、审
     await expect(win.getByTestId('node-editor')).toHaveCount(0);
     expect((await graph()).nodes.find((node) => node.id === other.id)!.title).toBe('规则藏在重复的声响里');
     // ── 证据增删：删证据 5 秒内可撤销 ──
-    await card(win, '第一章末的计数未停').click();
+    // 1440×900 下这张卡在画布左下角，可能被画布控件挡住；直接派发点击，不依赖视口位置
+    await card(win, '第一章末的计数未停').dispatchEvent('click');
     await win.getByTestId('inspector-tab-evidence').click();
     await expect(win.locator('[data-testid^="evidence-row-"]')).toHaveCount(1);
     await win.getByTestId('evidence-remove-0').click();

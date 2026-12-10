@@ -32,6 +32,17 @@ const repoRoot = resolve(__dirname, '../../..');
 if (process.env.INKFRAME_USER_DATA) {
   app.setPath('userData', process.env.INKFRAME_USER_DATA);
 }
+
+/**
+ * 测试在后台跑：窗口放到屏幕外、不抢焦点，也不因被遮挡而停止渲染。
+ * 只由 Playwright 配置设置，正常启动不受影响。
+ */
+const background = process.env.INKFRAME_BACKGROUND_WINDOW === '1';
+if (background) {
+  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+  app.commandLine.appendSwitch('disable-renderer-backgrounding');
+  app.commandLine.appendSwitch('disable-background-timer-throttling');
+}
 const serverEntry = join(repoRoot, 'packages', 'server', 'dist', 'main.js');
 const rendererEntry = join(repoRoot, 'apps', 'renderer', 'dist', 'index.html');
 const preloadEntry = join(__dirname, 'preload.js');
@@ -203,16 +214,18 @@ async function createWindow(): Promise<void> {
     backgroundColor: '#141516',
     show: false,
     autoHideMenuBar: true,
+    ...(background ? { x: -10000, y: -10000, skipTaskbar: true, focusable: true } : {}),
     title: '墨构 INKFRAME',
     webPreferences: {
       preload: preloadEntry,
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      ...(background ? { backgroundThrottling: false } : {}),
     },
   });
   windowRef = win;
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => (background ? win.showInactive() : win.show()));
   win.on('closed', () => {
     if (windowRef === win) windowRef = null;
   });
