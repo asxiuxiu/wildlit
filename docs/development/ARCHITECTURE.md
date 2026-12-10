@@ -303,6 +303,10 @@ CREATE TABLE method (
 CREATE TABLE method_link (method_id TEXT, kind TEXT, ref_id TEXT,
   PRIMARY KEY (method_id, kind, ref_id));
 
+-- S7 落地（009_methods.sql）：method 另有 source_kind/source_id/source_label、draft_id、updated_at、deleted_at，
+-- origin 用 CHECK 限定为 'user'；method_link 另有 label、book_id、created_at；
+-- method_draft 是 AI 建议唯一的写入处（status pending|ready|failed），与 method 物理分开
+
 -- 只存视图状态，导出时默认剔除
 CREATE TABLE view_state (
   key TEXT PRIMARY KEY,             -- `${viewKind}:${scopeKey}`
@@ -518,11 +522,17 @@ GET  /v1/versions/:id/diff?against=                // 两侧可为版本 id 或 
 POST /v1/exercises/:id/rewrite {fromVersionId?}    // 新建一轮，服务端复制用户自己的版本
 POST /v1/exercises/:id/close   GET /v1/practice/recovery
 
+GET  /v1/methods?q=&sourceKind=&bookId=   GET /v1/methods/:id   GET /v1/methods/source-preview?kind=&id=
+POST /v1/methods  PUT /v1/methods/:id  DELETE /v1/methods/:id   // 唯一写 method 的入口，缺必填项 400 METHOD_INCOMPLETE
+POST /v1/methods/:id/links {kind,refId}  DELETE /v1/methods/:id/links/:kind/:refId  GET /v1/methods/linked?kind=&refId=
+POST /v1/methods/suggest {source}                  // 只写 method_draft
+GET  /v1/method-drafts  GET /v1/method-drafts/:id  DELETE /v1/method-drafts/:id
+
 GET  /v1/view-state/:key        PUT /v1/view-state/:key
 POST /v1/backup                 POST /v1/restore
 ```
 
-**约束**：所有 GET 都是纯读，不触发任何 AI 调用（`DEC-052`、`GRAPH-025`）。AI 只在 `POST /v1/runs`、`POST /v1/nodes/:id/discuss`、`POST /v1/attempts/:id/submit` 三个显式入口发生。
+**约束**：所有 GET 都是纯读，不触发任何 AI 调用（`DEC-052`、`GRAPH-025`）。AI 只在 `POST /v1/runs`、`POST /v1/nodes/:id/discuss`、`POST /v1/attempts/:id/submit`（含 `feedback/retry`）、`POST /v1/methods/suggest` 这几个显式入口发生。
 
 ---
 
