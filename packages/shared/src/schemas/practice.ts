@@ -103,7 +103,8 @@ export type FeedbackStatus = z.infer<typeof FeedbackStatusSchema>;
 
 /** 来源 → 默认练习定义（GET，不调用模型） */
 export const ExerciseDraftQuerySchema = z.object({
-  sourceKind: z.enum(['node', 'conclusion']),
+  /** method：从方法出发（S7 §3），预填目标与反馈关注 */
+  sourceKind: z.enum(['node', 'conclusion', 'method']),
   sourceId: z.string().min(1),
   /** 图谱多选：逗号分隔的节点 id，sourceId 为其中第一个 */
   nodeIds: z.string().optional(),
@@ -113,7 +114,8 @@ export type ExerciseDraftQuery = z.infer<typeof ExerciseDraftQuerySchema>;
 export const ExerciseDraftSchema = z.object({
   sourceKind: ExerciseSourceKindSchema,
   sourceId: z.string(),
-  bookId: z.string(),
+  /** 从方法出发且方法没有关联任何书时为 null */
+  bookId: z.string().nullable(),
   title: z.string(),
   source: ExerciseSourceSnapshotSchema,
   spec: ExerciseSpecSchema,
@@ -129,7 +131,7 @@ export const ExerciseDraftSchema = z.object({
 export type ExerciseDraft = z.infer<typeof ExerciseDraftSchema>;
 
 export const CreateExerciseRequestSchema = z.object({
-  sourceKind: z.enum(['node', 'conclusion']),
+  sourceKind: z.enum(['node', 'conclusion', 'method']),
   sourceId: z.string().min(1),
   title: z.string().trim().min(1).max(60).optional(),
   spec: ExerciseSpecSchema,

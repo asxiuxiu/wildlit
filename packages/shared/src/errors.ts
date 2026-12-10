@@ -21,6 +21,7 @@ export const ERROR_MESSAGES = {
   ATTEMPT_CLOSED: '这一轮已关闭，只能查看',
   ATTEMPT_EDITING: '还有一轮正在编辑：先提交或冻结它',
   EXERCISE_CLOSED: '这个练习已结束，只能查看',
+  METHOD_INCOMPLETE: '方法还缺必填项',
   ECONNREFUSED: '连接被拒绝。确认地址正确，且该服务正在运行。',
   ENOTFOUND: '无法解析该地址。检查域名拼写或网络代理。',
   TIMEOUT: '连接超时。可能是网络慢或服务无响应。',
