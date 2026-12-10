@@ -17,7 +17,7 @@ function defaultDataDir() {
 const dbPath = join(defaultDataDir(), 'inkframe.db');
 const repos = openStore(dbPath);
 const inspect = new InspectStore();
-const ctx = { repos, inspect, chapterChars: new Map(), dataDir: defaultDataDir(), token: '', version: '' };
+const ctx = { repos, inspect, chapterChars: new Map(), dataDir: defaultDataDir(), backupDir: '', exportDir: '', restoreDir: '', token: '', version: '' };
 
 // 1. 导入书籍
 const corpusPath = join(process.cwd(), 'corpus', '《极道天魔》作者：滚开.txt');

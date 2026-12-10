@@ -20,12 +20,12 @@ import {
 } from '@inkframe/shared';
 import { HttpError, badRequest, notFound } from '../http';
 import { completeChat as defaultCompleteChat, type ChatRequest, type ChatResponse } from '../providers/chat';
-import { ProviderError } from '../providers/errors';
 import { decryptApiKey } from '../secrets';
 import { buildFeedbackPrompt, parseFeedbackOutput } from '../agent/practice/feedbackPrompt';
 import { guardFeedback } from '../agent/practice/feedbackGuard';
 import { discussionModel } from './discussion';
 import { buildRunGraph } from './graph';
+import { modelFailure } from './modelFailure';
 
 /**
  * 练习（S5）。写入路径：
@@ -402,12 +402,6 @@ function feedbackContent(repos: Repos, attempt: AttemptRow, kind: ArtifactKind, 
   return parsed.ok ? parsed.content : currentContent(repos, attempt, kind);
 }
 
-function failureOf(error: unknown): { code: string; message: string } {
-  if (error instanceof ProviderError) return { code: error.code, message: error.message };
-  if (error instanceof Error && error.message === 'SECRET_UNAVAILABLE') return { code: 'SECRET_UNAVAILABLE', message: '无法读取模型密钥：请到「设置 · 模型来源」重新填写 API Key 后重试' };
-  return { code: 'INTERNAL', message: error instanceof Error ? error.message : String(error) };
-}
-
 async function generateFeedback(repos: Repos, feedbackId: string, model: ModelRef, deps: FeedbackDeps): Promise<void> {
   const row = repos.practice.getFeedback(feedbackId)!;
   const { attempt, exercise, spec } = exerciseOfAttempt(repos, row.attemptId);
@@ -442,7 +436,7 @@ async function generateFeedback(repos: Repos, feedbackId: string, model: ModelRe
       repos.practice.finishFeedback(feedbackId, { report: JSON.stringify(mergeReport(hard, guarded.feedback)), status: 'ready' });
     })();
   } catch (error) {
-    fail(failureOf(error));
+    fail(modelFailure(repos, error, model.sourceId));
   }
 }
 

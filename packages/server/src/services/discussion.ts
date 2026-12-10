@@ -7,6 +7,7 @@ import { streamChat as defaultStreamChat, type StreamChat } from '../providers/s
 import { notFound } from '../http';
 import { buildRunGraph, anchorIn } from './graph';
 import { locateInBook } from './nodeEdit';
+import { isSecretError, secretUnreadableMessage } from './modelFailure';
 
 /**
  * 节点讨论（S4 §二）。只写 message 表：用户消息先落库，AI 回复结束（或被停止）后整条落库。
@@ -138,7 +139,7 @@ export async function discussNode(repos: Repos, nodeId: string, request: Discuss
   } catch (error) {
     if (options.signal.aborted) aborted = true;
     else if (error instanceof ProviderError) failure = { code: error.code, message: error.message };
-    else if (error instanceof Error && error.message === 'SECRET_UNAVAILABLE') failure = { code: 'SECRET_UNAVAILABLE', message: '无法读取模型密钥，请重新保存来源' };
+    else if (isSecretError(error)) failure = { code: 'SECRET_UNAVAILABLE', message: secretUnreadableMessage(repos, model.sourceId) };
     else failure = { code: 'INTERNAL', message: error instanceof Error ? error.message : String(error) };
   }
 

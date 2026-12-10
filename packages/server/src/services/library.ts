@@ -13,6 +13,7 @@ import {
 import type { BookRow, ChapterRow } from '@inkframe/db';
 import { transaction } from '@inkframe/db';
 import {
+  DEFAULT_APPEARANCE,
   DEFAULT_TYPOGRAPHY,
   SettingsSchema,
   type BookSummary,
@@ -24,6 +25,7 @@ import {
   type Typography,
 } from '@inkframe/shared';
 import { badRequest, HttpError, notFound } from '../http';
+import { diag, setDiagnosticsEnabled } from '../diagnostics';
 import type { AppContext } from '../context';
 import type { InspectSession } from '../inspectStore';
 
@@ -56,14 +58,25 @@ export function inspectFile(
     throw new HttpError(400, 'FILE_NOT_FOUND', '选择的不是一个文件');
   }
 
+  // 导入各步耗时进诊断日志（S8 §0.2：偶发卡在「正在解析…」时能看出是哪一步）
+  let mark = performance.now();
+  const step = (code: string, count?: number): void => {
+    const now = performance.now();
+    diag(code, { ms: now - mark, ...(count === undefined ? {} : { count }) });
+    mark = now;
+  };
   const bytes = readFileSync(input.path);
+  step('import.read', bytes.length);
   const decoded = decodeText(bytes, input.charset ?? 'auto');
+  step('import.decode', decoded.text.length);
   if (decoded.text.trim() === '') {
     throw new HttpError(400, 'EMPTY_CONTENT', '文件内容为空');
   }
 
   const built = buildBlocks(decoded.text, { mergeSoftWraps: input.mergeSoftWraps });
+  step('import.blocks', built.blocks.length);
   const detected = detectChapters(built.blocks, built.text);
+  step('import.detect', detected.chapters.length);
 
   const token = randomUUID();
   const sha256 = createHash('sha256').update(bytes).digest('hex');
@@ -178,9 +191,11 @@ export function commitInspection(
       );
     });
   } catch (error) {
+    diag(`import.commit:${error instanceof DomainError ? error.code : 'DB_ERROR'}`, { ms: performance.now() - started });
     if (error instanceof DomainError) throw error;
     throw new HttpError(500, 'DB_ERROR', '导入写入失败，已回滚', String(error));
   }
+  diag('import.commit', { ms: performance.now() - started, count: session.blocks.length });
 
   ctx.inspect.delete(token);
   return {
@@ -383,8 +398,10 @@ export function getSettings(ctx: AppContext): Settings {
     }
   }
   return SettingsSchema.parse({
-    typography: { ...DEFAULT_TYPOGRAPHY, ...(parsed.typography ?? {}) },
+    typography: { ...DEFAULT_TYPOGRAPHY, paper: 'auto', ...(parsed.typography ?? {}) },
     theme: parsed.theme ?? 'dark',
+    appearance: { ...DEFAULT_APPEARANCE, ...(parsed.appearance ?? {}) },
+    diagnostics: parsed.diagnostics ?? true,
   });
 }
 
@@ -397,8 +414,11 @@ export function updateSettings(ctx: AppContext, patch: SettingsPatch): Settings 
   const next = SettingsSchema.parse({
     typography,
     theme: patch.theme ?? current.theme,
+    appearance: { ...DEFAULT_APPEARANCE, ...current.appearance, ...(patch.appearance ?? {}) },
+    diagnostics: patch.diagnostics ?? current.diagnostics ?? true,
   });
   ctx.repos.settings.putMany({ [SETTINGS_KEY]: JSON.stringify(next) });
+  setDiagnosticsEnabled(next.diagnostics !== false);
   return next;
 }
 

@@ -29,10 +29,12 @@ function listModelsFor(protocol: ProviderProtocol, baseUrl: string, apiKey: stri
 async function toSummary(row: SourceRow, dataDir: string): Promise<SourceSummary> {
   let hasKey = false;
   let maskedKey: string | null = null;
+  let keyUnreadable = false;
   try {
     const result = await hasApiKey(row.id);
     hasKey = result.maskedKey !== null;
     maskedKey = result.maskedKey;
+    keyUnreadable = result.unreadable === true;
   } catch {
     hasKey = false;
     maskedKey = null;
@@ -46,6 +48,7 @@ async function toSummary(row: SourceRow, dataDir: string): Promise<SourceSummary
     baseUrl: row.baseUrl,
     hasKey,
     maskedKey,
+    keyUnreadable,
     hasDevKey,
     models: row.models,
     lastTest: row.lastTest,

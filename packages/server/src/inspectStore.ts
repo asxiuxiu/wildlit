@@ -62,6 +62,11 @@ export class InspectStore {
     return this.sessions.size;
   }
 
+  /** 缓存清理：丢掉所有未确认的解析结果，过期计时照常 */
+  clear(): void {
+    this.sessions.clear();
+  }
+
   dispose(): void {
     clearInterval(this.timer);
     this.sessions.clear();

@@ -1,0 +1,255 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Db } from '@inkframe/db';
+import { EXPORT_FORMAT_VERSION, type ExportFormat, type ExportResult, type ImportResult } from '@inkframe/shared';
+import { HttpError } from '../http';
+import { diag } from '../diagnostics';
+
+/**
+ * 导出（S8 §3）：白名单序列化。每张表的 toExport 显式列出导出的列（SELECT 只取这些列），
+ * 不 SELECT *、不 JSON.stringify 整行、不靠循环「排除」敏感字段（S8 §7）。
+ * 不导出：book.source_path、密钥（本来就不在库里）、view_state、settings、tool_call / run_event（含工具原始参数）、
+ * message.refs 与模型原始响应（只留正文）、AI 方法草稿、诊断日志、搜索索引。
+ */
+
+type Row = Record<string, unknown>;
+
+interface TableExport {
+  table: string;
+  /** 导出的列：顺序即 JSON 里的字段顺序 */
+  columns: readonly string[];
+  /** 在 SELECT 结果上再做的字段变换（只缩减，不增加敏感信息） */
+  transform?: (row: Row) => Row;
+}
+
+const modelIdOnly = (raw: unknown): string => {
+  try { return JSON.stringify({ sourceId: '', modelId: (JSON.parse(String(raw)) as { modelId?: string }).modelId ?? '' }); } catch { return JSON.stringify({ sourceId: '', modelId: '' }); }
+};
+
+/** 导出与导入共用的表定义；顺序满足外键依赖 */
+const TABLES: readonly TableExport[] = [
+  { table: 'book', columns: ['id', 'title', 'source_sha256', 'source_charset', 'char_count', 'imported_at'] },
+  { table: 'content', columns: ['book_id', 'text'] },
+  { table: 'block', columns: ['id', 'book_id', 'offset', 'length', 'kind'] },
+  { table: 'chapter', columns: ['id', 'book_id', 'ordinal', 'title', 'start_block', 'end_block', 'source', 'confidence', 'volume'] },
+  { table: 'run', columns: ['id', 'book_id', 'lens_id', 'lens_version', 'scope', 'model_ref', 'status', 'stop_reason', 'token_in', 'token_out', 'started_at', 'ended_at', 'error', 'depth', 'target_node_id'], transform: (row) => ({ ...row, model_ref: modelIdOnly(row.model_ref) }) },
+  { table: 'node', columns: ['id', 'run_id', 'book_id', 'type', 'title', 'summary', 'attrs', 'status', 'incomplete', 'created_at', 'origin', 'review', 'children_hash', 'updated_at', 'reviewed_by_user', 'children_seen'] },
+  { table: 'edge', columns: ['id', 'run_id', 'book_id', 'from_node', 'to_node', 'type', 'note', 'created_at', 'origin', 'review', 'removed_at'] },
+  { table: 'evidence', columns: ['id', 'node_id', 'edge_id', 'block_id', 'char_start', 'char_end', 'quote', 'status', 'located_by', 'created_at', 'role', 'origin', 'removed_at', 'removed_reason'] },
+  { table: 'thread', columns: ['id', 'book_id', 'target_kind', 'target_id', 'created_at'] },
+  { table: 'message', columns: ['id', 'thread_id', 'role', 'author_model', 'content', 'status', 'at'] },
+  { table: 'conclusion', columns: ['id', 'book_id', 'thread_id', 'target_kind', 'target_id', 'body_md', 'applies_when', 'not_when', 'review', 'primary_flag', 'supersedes', 'at', 'deleted_at'] },
+  { table: 'exercise', columns: ['id', 'book_id', 'source_kind', 'source_id', 'title', 'spec', 'source_snapshot', 'status', 'created_at', 'closed_at'] },
+  { table: 'attempt', columns: ['id', 'exercise_id', 'round', 'status', 'autosave', 'autosaved_at', 'submitted_at', 'created_at', 'closed_at', 'base_version_id', 'review', 'reviewed_at'] },
+  { table: 'artifact', columns: ['id', 'attempt_id', 'kind', 'content', 'created_at', 'updated_at'] },
+  { table: 'artifact_version', columns: ['id', 'artifact_id', 'seq', 'snapshot', 'frozen', 'label', 'created_at'] },
+  { table: 'feedback', columns: ['id', 'attempt_id', 'version_id', 'report', 'model_ref', 'status', 'error', 'created_at', 'ready_at'], transform: (row) => ({ ...row, model_ref: modelIdOnly(row.model_ref) }) },
+  { table: 'method', columns: ['id', 'name', 'claim_md', 'applies_when', 'not_when', 'explanation', 'origin', 'source_kind', 'source_id', 'source_label', 'created_at', 'updated_at'] },
+  { table: 'method_link', columns: ['method_id', 'kind', 'ref_id', 'label', 'book_id', 'created_at'] },
+];
+
+const quote = (column: string): string => `"${column}"`;
+
+/** 每张表在「整个工作区 / 一本书」范围下的 WHERE */
+function scopeWhere(table: string, bookId: string | undefined): { where: string; args: unknown[] } {
+  if (table === 'method') return { where: bookId ? 'deleted_at IS NULL AND id IN (SELECT method_id FROM method_link WHERE book_id = ?)' : 'deleted_at IS NULL', args: bookId ? [bookId] : [] };
+  if (table === 'method_link') return { where: bookId ? 'method_id IN (SELECT method_id FROM method_link WHERE book_id = ?) AND method_id IN (SELECT id FROM method WHERE deleted_at IS NULL)' : 'method_id IN (SELECT id FROM method WHERE deleted_at IS NULL)', args: bookId ? [bookId] : [] };
+  if (!bookId) return { where: '1 = 1', args: [] };
+  const byBook: Record<string, string> = {
+    book: 'id = ?', content: 'book_id = ?', block: 'book_id = ?', chapter: 'book_id = ?', run: 'book_id = ?', node: 'book_id = ?', edge: 'book_id = ?', thread: 'book_id = ?', conclusion: 'book_id = ?', exercise: 'book_id = ?',
+    evidence: 'COALESCE(node_id IN (SELECT id FROM node WHERE book_id = ?), 0) OR COALESCE(edge_id IN (SELECT id FROM edge WHERE book_id = ?), 0)',
+    message: 'thread_id IN (SELECT id FROM thread WHERE book_id = ?)',
+    attempt: 'exercise_id IN (SELECT id FROM exercise WHERE book_id = ?)',
+    artifact: 'attempt_id IN (SELECT a.id FROM attempt a JOIN exercise e ON e.id = a.exercise_id WHERE e.book_id = ?)',
+    artifact_version: 'artifact_id IN (SELECT f.id FROM artifact f JOIN attempt a ON a.id = f.attempt_id JOIN exercise e ON e.id = a.exercise_id WHERE e.book_id = ?)',
+    feedback: 'attempt_id IN (SELECT a.id FROM attempt a JOIN exercise e ON e.id = a.exercise_id WHERE e.book_id = ?)',
+  };
+  const where = byBook[table]!;
+  return { where, args: Array.from({ length: where.split('?').length - 1 }, () => bookId) };
+}
+
+function toExport(db: Db, spec: TableExport, bookId: string | undefined): Row[] {
+  const { where, args } = scopeWhere(spec.table, bookId);
+  const rows = db.prepare(`SELECT ${spec.columns.map(quote).join(', ')} FROM ${spec.table} WHERE ${where} ORDER BY rowid`).all(...args) as Row[];
+  return spec.transform ? rows.map(spec.transform) : rows;
+}
+
+export interface ExportDoc {
+  format: 'inkframe-export';
+  version: number;
+  exportedAt: string;
+  appVersion: string;
+  scope: { bookId: string | null };
+  lenses: Array<{ id: string; key: string; version: number; name: string; spec: string; builtin: number }>;
+  tables: Record<string, Row[]>;
+}
+
+export function buildExport(db: Db, input: { bookId?: string; appVersion: string }): ExportDoc {
+  if (input.bookId && !db.prepare('SELECT 1 FROM book WHERE id = ?').get(input.bookId)) throw new HttpError(404, 'NOT_FOUND', '书不存在');
+  const tables = Object.fromEntries(TABLES.map((spec) => [spec.table, toExport(db, spec, input.bookId)]));
+  const lensIds = [...new Set((tables.run ?? []).map((row) => row.lens_id as string))];
+  const lenses = lensIds.map((id) => db.prepare('SELECT id, key, version, name, spec, builtin FROM lens WHERE id = ?').get(id) as ExportDoc['lenses'][number]).filter(Boolean);
+  return { format: 'inkframe-export', version: EXPORT_FORMAT_VERSION, exportedAt: new Date().toISOString(), appVersion: input.appVersion, scope: { bookId: input.bookId ?? null }, lenses, tables };
+}
+
+/* ---------- Markdown：人读合集，书 → 章 → 节点，证据用引用块 ---------- */
+
+const quoteBlock = (text: string): string => text.split('\n').map((line) => `> ${line}`).join('\n');
+const parse = <T>(raw: unknown, fallback: T): T => { try { return JSON.parse(String(raw)) as T; } catch { return fallback; } };
+
+export function renderMarkdown(doc: ExportDoc): string {
+  const t = doc.tables;
+  const out: string[] = ['# 墨构 INKFRAME 导出', '', `导出于 ${doc.exportedAt} · 应用版本 ${doc.appVersion}`, ''];
+  for (const book of t.book ?? []) {
+    out.push(`## ${book.title as string}`, '', `${(book.char_count as number).toLocaleString('zh-CN')} 字 · 编码 ${book.source_charset as string}`, '');
+    const chapters = (t.chapter ?? []).filter((row) => row.book_id === book.id).sort((a, b) => (a.ordinal as number) - (b.ordinal as number));
+    const chapterOf = (blockId: number): Row | undefined => chapters.find((row) => blockId >= (row.start_block as number) && blockId <= (row.end_block as number));
+    const nodes = (t.node ?? []).filter((row) => row.book_id === book.id);
+    const evidenceOf = (nodeId: unknown): Row[] => (t.evidence ?? []).filter((row) => row.node_id === nodeId && !row.removed_at);
+    const grouped = new Map<string, Row[]>();
+    for (const node of nodes) {
+      const first = evidenceOf(node.id)[0];
+      const chapter = first ? chapterOf(first.block_id as number) : undefined;
+      const key = chapter ? String(chapter.ordinal) : '';
+      grouped.set(key, [...(grouped.get(key) ?? []), node]);
+    }
+    for (const chapter of chapters) {
+      const list = grouped.get(String(chapter.ordinal));
+      if (!list?.length) continue;
+      out.push(`### ${chapter.title as string}`, '');
+      for (const node of list) {
+        out.push(`#### ${node.title as string}`, '', `${node.origin === 'user' ? '我' : 'AI'} · ${node.type as string} · ${node.review as string}`, '', node.summary as string, '');
+        for (const item of evidenceOf(node.id)) out.push(quoteBlock(item.quote as string), '');
+        for (const conclusion of (t.conclusion ?? []).filter((row) => row.target_id === node.id && !row.deleted_at)) {
+          out.push(`**我的结论**：${conclusion.body_md as string}`);
+          if (conclusion.applies_when) out.push(`- 适用：${conclusion.applies_when as string}`);
+          if (conclusion.not_when) out.push(`- 不适用：${conclusion.not_when as string}`);
+          out.push('');
+        }
+      }
+    }
+    const loose = grouped.get('');
+    if (loose?.length) {
+      out.push('### 未定位到章节的节点', '');
+      for (const node of loose) out.push(`- **${node.title as string}**：${node.summary as string}`);
+      out.push('');
+    }
+  }
+  if ((t.method ?? []).length > 0) {
+    out.push('## 方法', '');
+    for (const method of t.method ?? []) {
+      out.push(`### ${method.name as string}`, '', `**主张**：${method.claim_md as string}`, '');
+      if (method.applies_when) out.push(`- 适用：${method.applies_when as string}`);
+      out.push(`- 不适用：${method.not_when as string}`, `- 我的解释：${method.explanation as string}`, `- 来源：${method.source_label as string}`);
+      for (const link of (t.method_link ?? []).filter((row) => row.method_id === method.id && row.kind !== 'book')) out.push(`- 案例：${link.label as string}`);
+      out.push('');
+    }
+  }
+  if ((t.exercise ?? []).length > 0) {
+    out.push('## 练习', '');
+    for (const exercise of t.exercise ?? []) {
+      const spec = parse<{ goal?: string }>(exercise.spec, {});
+      out.push(`### ${exercise.title as string}`, '', `训练目标：${spec.goal ?? ''}`, '');
+      for (const attempt of (t.attempt ?? []).filter((row) => row.exercise_id === exercise.id)) {
+        out.push(`#### 第 ${attempt.round as number} 轮`, '');
+        const artifactIds = (t.artifact ?? []).filter((row) => row.attempt_id === attempt.id).map((row) => row.id);
+        for (const version of (t.artifact_version ?? []).filter((row) => artifactIds.includes(row.artifact_id))) {
+          const content = parse<{ fields?: Record<string, string>; paragraphs?: string[] }>(version.snapshot, {});
+          out.push(`**${version.frozen ? '冻结' : version.label as string} · ${version.created_at as string}**`, '');
+          if (content.fields) for (const [key, value] of Object.entries(content.fields)) if (value.trim()) out.push(`- ${key}：${value}`);
+          if (content.paragraphs) for (const paragraph of content.paragraphs) if (paragraph.trim()) out.push(paragraph, '');
+          out.push('');
+        }
+        if (attempt.review) out.push(`复盘：${attempt.review as string}`, '');
+      }
+    }
+  }
+  return `${out.join('\n').replace(/\n{3,}/g, '\n\n').trim()}\n`;
+}
+
+function stamp(date = new Date()): string {
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+}
+
+export function writeExport(db: Db, input: { format: ExportFormat; bookId?: string; exportDir: string; appVersion: string }): ExportResult {
+  const started = performance.now();
+  const doc = buildExport(db, input);
+  const body = input.format === 'json' ? JSON.stringify(doc) : renderMarkdown(doc);
+  mkdirSync(input.exportDir, { recursive: true });
+  const name = `inkframe-export-${stamp()}.${input.format}`;
+  const path = join(input.exportDir, name);
+  writeFileSync(path, body);
+  const counts = Object.fromEntries(Object.entries(doc.tables).map(([table, rows]) => [table, rows.length]));
+  const ms = Math.round(performance.now() - started);
+  diag(`export.${input.format}`, { ms, count: Buffer.byteLength(body) });
+  return { name, path, size: Buffer.byteLength(body), counts, ms };
+}
+
+/* ---------- 导入 export.json：按表校验后单事务写入 ---------- */
+
+function invalid(message: string): HttpError {
+  return new HttpError(400, 'BAD_REQUEST', `导入文件不合法：${message}`);
+}
+
+export function importExport(db: Db, path: string, onImported: (bookIds: string[]) => void): ImportResult {
+  const started = performance.now();
+  let doc: ExportDoc;
+  try { doc = JSON.parse(readFileSync(path, 'utf8')) as ExportDoc; } catch { throw invalid('不是 JSON'); }
+  if (doc?.format !== 'inkframe-export' || typeof doc.version !== 'number' || !doc.tables || typeof doc.tables !== 'object') throw invalid('不是墨构的导出文件');
+  if (doc.version > EXPORT_FORMAT_VERSION) throw invalid(`格式 v${doc.version} 比当前应用新`);
+  // 只认白名单里的表与列，多余的一律不写
+  for (const spec of TABLES) {
+    const rows = doc.tables[spec.table] ?? [];
+    if (!Array.isArray(rows)) throw invalid(`${spec.table} 不是列表`);
+    for (const row of rows) if (!row || typeof row !== 'object') throw invalid(`${spec.table} 里有不合法的行`);
+  }
+  const t = (table: string): Row[] => doc.tables[table] ?? [];
+
+  const conflicts: string[] = [];
+  for (const [table, label] of [['book', '书'], ['exercise', '练习'], ['method', '方法']] as const) {
+    for (const row of t(table)) if (db.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).get(row.id)) conflicts.push(`${label}「${String(row.title ?? row.name ?? row.id)}」`);
+  }
+  if (conflicts.length > 0) throw new HttpError(409, 'IMPORT_CONFLICT', `这些内容已在当前工作区：${conflicts.slice(0, 5).join('、')}${conflicts.length > 5 ? ' 等' : ''}`);
+
+  // block.id 全书库单调递增：与现有 id 冲突时整体平移，章节区间与证据跟着平移，相对关系不变
+  const importedIds = t('block').map((row) => Number(row.id));
+  const existingMax = (db.prepare('SELECT COALESCE(MAX(id), 0) AS n FROM block').get() as { n: number }).n;
+  const shift = importedIds.length > 0 && Math.min(...importedIds) <= existingMax ? existingMax - Math.min(...importedIds) + 1 : 0;
+  const shifted = (value: unknown): unknown => (typeof value === 'number' ? value + shift : value);
+
+  const lensIdMap = new Map<string, string>();
+  const insert = (spec: TableExport, row: Row): void => {
+    const values = spec.columns.map((column) => (row[column] === undefined ? null : row[column]));
+    db.prepare(`INSERT INTO ${spec.table} (${spec.columns.map(quote).join(', ')}) VALUES (${spec.columns.map(() => '?').join(', ')})`).run(...values);
+  };
+  const counts: Record<string, number> = {};
+  db.transaction(() => {
+    for (const lens of doc.lenses ?? []) {
+      const existing = db.prepare('SELECT id FROM lens WHERE key = ? AND version = ?').get(lens.key, lens.version) as { id: string } | undefined;
+      if (existing) { lensIdMap.set(lens.id, existing.id); continue; }
+      db.prepare('INSERT INTO lens (id, key, version, name, spec, builtin, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(lens.id, lens.key, lens.version, lens.name, lens.spec, lens.builtin, new Date().toISOString());
+      lensIdMap.set(lens.id, lens.id);
+    }
+    for (const spec of TABLES) {
+      for (const raw of t(spec.table)) {
+        let row = raw;
+        if (spec.table === 'block') row = { ...row, id: shifted(row.id) };
+        if (spec.table === 'chapter') row = { ...row, start_block: shifted(row.start_block), end_block: shifted(row.end_block) };
+        if (spec.table === 'evidence') row = { ...row, block_id: shifted(row.block_id) };
+        if (spec.table === 'run') {
+          const lensId = lensIdMap.get(String(row.lens_id));
+          if (!lensId) throw invalid('分析运行引用的镜头不在文件里');
+          row = { ...row, lens_id: lensId, model_ref: modelIdOnly(row.model_ref) };
+        }
+        insert(spec, row);
+      }
+      counts[spec.table] = t(spec.table).length;
+    }
+  })();
+  const bookIds = t('book').map((row) => String(row.id));
+  onImported(bookIds);
+  const ms = Math.round(performance.now() - started);
+  diag('import.json', { ms, count: Object.values(counts).reduce((sum, value) => sum + value, 0) });
+  return { counts, bookIds, ms };
+}

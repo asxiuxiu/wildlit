@@ -23,6 +23,8 @@ import { registerRecheckRoutes } from './routes/recheck';
 import { registerExerciseRoutes } from './routes/exercises';
 import { registerAttemptRoutes } from './routes/attempts';
 import { registerMethodRoutes } from './routes/methods';
+import { registerWorkspaceRoutes } from './routes/workspace';
+import { diag } from './diagnostics';
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
@@ -80,6 +82,10 @@ function sendError(
 }
 
 export function createApp(ctx: AppContext): Server {
+  return serve(ctx, buildRouter(ctx));
+}
+
+function buildRouter(ctx: AppContext): Router {
   const router = new Router();
   registerInspectRoutes(router, ctx);
   registerBookRoutes(router, ctx);
@@ -98,7 +104,12 @@ export function createApp(ctx: AppContext): Server {
   registerExerciseRoutes(router, ctx);
   registerAttemptRoutes(router, ctx);
   registerMethodRoutes(router, ctx);
+  registerWorkspaceRoutes(router, ctx);
+  return router;
+}
 
+/** HTTP 外壳：鉴权、路由、错误；正常模式与数据库损坏的维护模式共用 */
+export function serve(ctx: Pick<AppContext, 'token' | 'version'>, router: Router, health: () => unknown = () => ({ ok: true, version: ctx.version })): Server {
   return createServer(async (req, res) => {
     let url: URL;
     try {
@@ -114,7 +125,7 @@ export function createApp(ctx: AppContext): Server {
     }
 
     if (url.pathname === '/v1/health') {
-      send(res, 200, { ok: true, version: ctx.version });
+      send(res, 200, health());
       return;
     }
 
@@ -180,5 +191,6 @@ function handleError(res: import('node:http').ServerResponse, error: unknown): v
     return;
   }
   console.error('[inkframe] unhandled error', error);
+  diag('http.error:INTERNAL');
   sendError(res, 500, 'INTERNAL', ERROR_MESSAGES.INTERNAL);
 }

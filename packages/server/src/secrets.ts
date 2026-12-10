@@ -6,6 +6,8 @@ export interface SecretEncryptResult {
 
 export interface SecretHasResult {
   maskedKey: string | null;
+  /** 密文在但解不开：要重新填写 */
+  unreadable?: boolean;
 }
 
 interface PendingEntry {
@@ -21,6 +23,7 @@ interface SecretResponse {
   available: boolean;
   maskedKey?: string | null;
   plaintext?: string;
+  unreadable?: boolean;
   error?: string;
 }
 
@@ -82,7 +85,8 @@ function call(
 
 const ipcBackend: SecretsBackend = {
   async encryptApiKey(sourceId, apiKey) {
-    const response = await call('encrypt', sourceId, apiKey);
+    // 首次保存时要等系统主密钥落盘（见 apps/desktop/src/main.ts），最长约 20 秒
+    const response = await call('encrypt', sourceId, apiKey, 25_000);
     if (!response.available) throw new Error('SECRET_UNAVAILABLE');
     if (!response.ok) throw new Error(response.error ?? 'encrypt failed');
     return { maskedKey: response.maskedKey ?? '' };
@@ -90,14 +94,15 @@ const ipcBackend: SecretsBackend = {
   async decryptApiKey(sourceId) {
     const response = await call('decrypt', sourceId);
     if (!response.available) throw new Error('SECRET_UNAVAILABLE');
-    if (!response.ok) throw new Error(response.error ?? 'decrypt failed');
+    // 解不开的原始报错（safeStorage 的英文）不往上传，统一成 SECRET_UNAVAILABLE，由调用方给中文提示
+    if (!response.ok) throw new Error('SECRET_UNAVAILABLE');
     return response.plaintext ?? '';
   },
   async hasApiKey(sourceId) {
     const response = await call('has', sourceId);
     if (!response.available) throw new Error('SECRET_UNAVAILABLE');
     if (!response.ok) throw new Error(response.error ?? 'has failed');
-    return { maskedKey: response.maskedKey ?? null };
+    return { maskedKey: response.maskedKey ?? null, unreadable: response.unreadable === true };
   },
   async deleteApiKey(sourceId) {
     const response = await call('delete', sourceId);

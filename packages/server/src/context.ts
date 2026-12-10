@@ -7,6 +7,10 @@ export interface AppContext {
   /** 章节字数缓存：章节列表是纯读，重切/删书时失效 */
   chapterChars: Map<string, Map<number, number>>;
   dataDir: string;
+  /** 备份、导出、恢复都在工作区之外：删掉工作区后备份还在（S8 验收 5） */
+  backupDir: string;
+  exportDir: string;
+  restoreDir: string;
   token: string;
   version: string;
 }

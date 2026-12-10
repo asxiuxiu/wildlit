@@ -6,6 +6,7 @@ import { blockTextOf, getNodeType, LensSpecSchema } from '@inkframe/core';
 import { completeChat, type ChatMessage, type ChatResponse } from '../../providers/chat';
 import { decryptApiKey } from '../../secrets';
 import { ProviderError } from '../../providers/errors';
+import { isSecretError, secretUnreadableMessage } from '../../services/modelFailure';
 import { addChars, addStep, addTokens, checkBudget, createBudget, getUsage, type BudgetState } from './budget';
 import { createScope, expandScope, type ScopeState } from './scope';
 import { RunJournal } from './journal';
@@ -94,12 +95,10 @@ async function waitForResume(active: ActiveRun): Promise<void> {
   throw new RunCancelled();
 }
 
-function readableError(error: unknown): { code: string; message: string } {
+function readableError(repos: Repos, error: unknown, sourceId?: string): { code: string; message: string } {
   if (error instanceof ProviderError) return { code: error.code, message: error.message };
   if (error instanceof ToolError) return { code: error.code, message: error.message };
-  if (error instanceof Error && error.message === 'SECRET_UNAVAILABLE') {
-    return { code: 'SECRET_UNAVAILABLE', message: '无法读取模型密钥，请重新保存来源或检查系统安全存储' };
-  }
+  if (isSecretError(error)) return { code: 'SECRET_UNAVAILABLE', message: secretUnreadableMessage(repos, sourceId) };
   return { code: 'HARNESS_ERROR', message: error instanceof Error ? error.message : String(error) };
 }
 
@@ -394,7 +393,7 @@ export async function runHarness(options: HarnessOptions): Promise<void> {
           }
         } catch (error) {
           if (error instanceof RunCancelled) throw error;
-          const failure = readableError(error);
+          const failure = readableError(repos, error, model.sourceId);
           result = { ok: false, reason: failure.code, hint: failure.message };
           errorText = failure.message;
           ok = false;
@@ -412,7 +411,7 @@ export async function runHarness(options: HarnessOptions): Promise<void> {
     const cancelled = error instanceof RunCancelled || abortController.signal.aborted || repos.runs.get(runId)?.status === 'cancelled';
     if (cancelled) finish('cancelled', 'user_cancelled');
     else {
-      const failure = readableError(error);
+      const failure = readableError(repos, error, model.sourceId);
       finish('failed', undefined, failure);
     }
   } finally {
