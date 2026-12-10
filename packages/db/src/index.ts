@@ -21,6 +21,7 @@ import { ThreadRepo } from './repos/threadRepo';
 import { MessageRepo } from './repos/messageRepo';
 import { ConclusionRepo } from './repos/conclusionRepo';
 import { NodeRevisionRepo } from './repos/revisionRepo';
+import { PracticeRepo } from './repos/practiceRepo';
 
 export interface Repos {
   db: Db;
@@ -45,6 +46,7 @@ export interface Repos {
   messages: MessageRepo;
   conclusions: ConclusionRepo;
   revisions: NodeRevisionRepo;
+  practice: PracticeRepo;
 }
 
 export function createRepos(db: Db): Repos {
@@ -71,6 +73,7 @@ export function createRepos(db: Db): Repos {
     messages: new MessageRepo(db),
     conclusions: new ConclusionRepo(db),
     revisions: new NodeRevisionRepo(db),
+    practice: new PracticeRepo(db),
   };
 }
 
@@ -125,3 +128,5 @@ export { NodeRevisionRepo } from './repos/revisionRepo';
 export type { NodeRevisionRow } from './repos/revisionRepo';
 export type { NodeContentPatch } from './repos/nodeRepo';
 export type { EvidenceRole } from './repos/evidenceRepo';
+export { PracticeRepo } from './repos/practiceRepo';
+export type { ExerciseRow, AttemptRow, ArtifactRow, FeedbackRow, ExerciseRowStatus, AttemptRowStatus, FeedbackRowStatus } from './repos/practiceRepo';
