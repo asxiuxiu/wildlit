@@ -104,6 +104,33 @@ test(`真实模型 · 界面边跑边看（${model?.presetKey ?? ''} · ${model?
       await win.keyboard.press('Backspace');
       await expect(win.getByTestId('discussion-panel')).toBeVisible();
     }
+
+    // S5：从这个节点创建练习，填开篇结构提交，等真实模型的反馈出现，点一条「定位」
+    await win.getByTestId('inspector-tab-practice').click();
+    await win.getByTestId('practice-from-node').click();
+    await win.getByTestId('create-start').click();
+    const fields: Record<string, string> = {
+      opening: '林遥醒来的时候，地铁末班车已经停了。站台广播还在报站，报的是一个她从没听过的站名：明天。',
+      protagonist: '夜班保洁林遥，在空无一人的站台上醒来，手里攥着一张不属于她的工牌。',
+      desire: '她想在天亮前离开车站，并弄清工牌上那个和她同名的人是谁。',
+      predicament: '所有出口都通向同一个站台；每过一个整点，她就会忘掉一件自己的事。',
+      firstConflict: '值班员拦住她，要她先在失物登记簿上签下自己的名字。',
+      infoDelivery: '规则通过广播和墙上的失物招领单透露：招领单上登记的，都是她已经忘掉的东西。',
+      expectation: '读者想知道：她会不会在天亮前忘掉自己的名字。',
+      hook: '登记簿最后一行，已经有人替她签好了名，笔迹是她自己的。',
+    };
+    for (const [key, value] of Object.entries(fields)) await win.getByTestId(`opening-${key}`).fill(value);
+    const submitted = Date.now();
+    await win.getByTestId('attempt-submit').click();
+    await expect(win.getByTestId('feedback-hard')).toContainText('全部满足');
+    await expect(win.getByTestId('feedback-structural')).toBeVisible({ timeout: 180_000 });
+    const structural = await win.getByTestId('feedback-structural').getByTestId('feedback-locate').count();
+    const subjective = await win.getByTestId('feedback-subjective').getByTestId('feedback-locate').count();
+    console.log(`[real-ui] 练习反馈 ${Math.round((Date.now() - submitted) / 1000)} s · 结构 ${structural} 条 · 主观 ${subjective} 条`);
+    expect(structural + subjective).toBeGreaterThan(0);
+    await win.screenshot({ path: join(shots, 'real-07-practice-feedback.png') });
+    await win.getByTestId('feedback-locate').first().click();
+    await expect(win.locator('[data-located="true"]')).toHaveCount(1);
   } finally {
     await app.close().catch(() => undefined);
     rmSync(dataDir, { recursive: true, force: true });

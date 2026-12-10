@@ -30,6 +30,16 @@ const SCRIPT: Call[] = [
 
 export const DISCUSS_REPLY = ['你说的', '「失控」', '更贴原文。', `原文写 [[${q(1, 3)}]]，`, '这句', '先于', '任何疼痛描写；', '而 [[他从来没有说过这样一句话]] ', '只是我的转述，', '不能当证据。'];
 
+/** 练习反馈：一条结构观察、一条主观效果、一条示范正文（必须被防代写扫描丢弃）、一条需要自己判断 */
+export const FEEDBACK_REPLY = JSON.stringify({
+  structural: [{ target: 'field:expectation', observation: '章末期待写的是「谁在数数」，但开篇第一段没有出现任何声响，期待缺少前面的铺垫。', evidence: '「是谁在数数」', confidence: 'medium' }],
+  subjective: [
+    { target: 'field:opening', observation: '第一句直接落在身体感受上，进入很快。', note: '取决于读者是否接受没有交代的开场。' },
+    { target: 'field:hook', observation: '可以改成：「雨下了整整一夜他在泥水里醒来手脚都被冻得发僵远处传来铁链拖地的声音一声接着一声越来越近他知道自己必须在天亮之前离开这里」', note: '示范' },
+  ],
+  gaps: ['首个冲突还没写，无法判断冲突是否升级'],
+});
+
 export interface FakeModel {
   baseUrl: string;
   close: () => Promise<void>;
@@ -47,6 +57,14 @@ export async function startFakeModel(stepDelayMs = 350, streamDelayMs = 90): Pro
       }
       const parsed = JSON.parse(body || '{}') as { messages?: Array<{ role: string; content?: unknown }>; stream?: boolean };
       const messages = parsed.messages ?? [];
+      const system = typeof messages[0]?.content === 'string' ? messages[0].content : '';
+      if (system.includes('写作练习的反馈者')) {
+        setTimeout(() => {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: FEEDBACK_REPLY } }], usage: { prompt_tokens: 900, completion_tokens: 300 } }));
+        }, Math.max(600, stepDelayMs));
+        return;
+      }
       // 讨论：流式文字回复，一条真实引文 + 一条原文里没有的引文（验证降级为「未定位」）
       if (parsed.stream) {
         res.writeHead(200, { 'Content-Type': 'text/event-stream' });
