@@ -287,6 +287,8 @@ CREATE TABLE feedback (
 );
 ```
 
+S5 落地（`007_practice.sql`）：`exercise` 多一列 `source_snapshot`（来源标签、证据、所属运行，来源被删后练习仍说得清从哪来）、不对 `book_id` / `source_id` 设外键；`attempt` 多 `autosaved_at`、`submitted_at`；`artifact` 多创建与更新时间；`feedback` 多 `status`（pending / ready / failed）、`error`、`ready_at`——提交时先落硬性条件，模型部分后台生成再合并；另有 `feedback_violation` 记防代写扫描丢弃的条目，只用于调提示词。`artifact_version` 留给 S6。
+
 ### 3.7 方法、视图状态、设置
 
 ```sql
@@ -497,9 +499,14 @@ PATCH /v1/nodes/:id            {title,summary,attrs,review}
 POST /v1/nodes/:id/discuss     {message}  (SSE)
 POST /v1/threads/:id/conclusions {bodyMd}
 
+GET  /v1/exercises/draft?sourceKind=&sourceId=&nodeIds=  → 默认练习定义（不调用模型）
 POST /v1/exercises             {sourceKind,sourceId,spec}
-POST /v1/attempts/:id/artifacts {kind,content}
-POST /v1/attempts/:id/submit                       → { feedbackId }
+GET  /v1/exercises?status=     GET /v1/exercises/:id
+POST /v1/exercises/:id/attempts                    → { attemptId, round }（非空内容 400 PREFILL_REJECTED）
+POST /v1/attempts/:id/artifacts {kind,content}     // 防预填
+POST /v1/attempts/:id/autosave  {content}
+POST /v1/attempts/:id/submit                       → { feedbackId }（硬性条件同步，模型反馈后台）
+GET  /v1/attempts/:id/feedback  POST /v1/attempts/:id/feedback/retry
 POST /v1/attempts/:id/freeze
 GET  /v1/attempts/:id/versions
 GET  /v1/versions/:id/diff?against=

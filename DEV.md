@@ -65,11 +65,19 @@ pnpm build          # 界面跑测用打包后的桌面应用
 pnpm test:real      # 先跑 harness 级跑测，再跑界面边跑边看
 ```
 
-- `packages/server/test/*.real.test.ts`：直接驱动 harness，输出完成状态、角度覆盖、模型轮次、失败调用、token，以及全部节点（含它回答的问题）与关系的文字，供人工对照 `docs/design/lens-rubrics/` 的评审样例判断分析质量；`discussion.real.test.ts` 另外围绕节点讨论三轮（问依据、提异议、补原文）并重新检查一个节点，输出每轮的问答原文与引文定位情况；
+- `packages/server/test/*.real.test.ts`：直接驱动 harness，输出完成状态、角度覆盖、模型轮次、失败调用、token，以及全部节点（含它回答的问题）与关系的文字，供人工对照 `docs/design/lens-rubrics/` 的评审样例判断分析质量；`discussion.real.test.ts` 另外围绕节点讨论三轮（问依据、提异议、补原文）并重新检查一个节点，输出每轮的问答原文与引文定位情况；`practice.real.test.ts` 用真实书原文建一个来源节点，对开篇结构与正文各提交一次，输出三段反馈全文与被丢弃的条目；
 
-- `e2e/*.real.spec.ts`：在桌面应用里导入真实书、发起运行，检查节点逐步出现、视图一致、证据跳转与返回、在检查器里和真实模型讨论一个节点，截图在 `e2e/.artifacts/shots/real-*.png`。
+- `e2e/*.real.spec.ts`：在桌面应用里导入真实书、发起运行，检查节点逐步出现、视图一致、证据跳转与返回、在检查器里和真实模型讨论一个节点、从节点新建练习并等真实反馈出现，截图在 `e2e/.artifacts/shots/real-*.png`。
 
 可选环境变量：`INKFRAME_REAL_PRESET`（默认 `samplegw`）、`INKFRAME_REAL_MODEL`（默认该预设的第一个模型）、`INKFRAME_REAL_FROM` / `INKFRAME_REAL_TO`（默认第 1–3 章）、`INKFRAME_REAL_DEPTH`（`quick` 默认 / `deep`，只作用于 harness 层跑测）。没有 dev key 或真实书时全部跳过；日常 `pnpm test` 与 `pnpm test:e2e` 不调用真实模型。
+
+## e2e 在后台运行
+
+`pnpm test:e2e` 与 `pnpm test:real` 的界面部分默认把桌面应用窗口放在屏幕外、不抢焦点（`INKFRAME_BACKGROUND_WINDOW=1`，见 `playwright.config.ts`），跑测时可以照常用电脑。想在前台看着跑：
+
+```bash
+INKFRAME_BACKGROUND_WINDOW=0 pnpm test:e2e
+```
 
 ## VSCode 调试
 
