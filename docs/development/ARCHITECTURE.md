@@ -287,7 +287,9 @@ CREATE TABLE feedback (
 );
 ```
 
-S5 落地（`007_practice.sql`）：`exercise` 多一列 `source_snapshot`（来源标签、证据、所属运行，来源被删后练习仍说得清从哪来）、不对 `book_id` / `source_id` 设外键；`attempt` 多 `autosaved_at`、`submitted_at`；`artifact` 多创建与更新时间；`feedback` 多 `status`（pending / ready / failed）、`error`、`ready_at`——提交时先落硬性条件，模型部分后台生成再合并；另有 `feedback_violation` 记防代写扫描丢弃的条目，只用于调提示词。`artifact_version` 留给 S6。
+S5 落地（`007_practice.sql`）：`exercise` 多一列 `source_snapshot`（来源标签、证据、所属运行，来源被删后练习仍说得清从哪来）、不对 `book_id` / `source_id` 设外键；`attempt` 多 `autosaved_at`、`submitted_at`；`artifact` 多创建与更新时间；`feedback` 多 `status`（pending / ready / failed）、`error`、`ready_at`——提交时先落硬性条件，模型部分后台生成再合并；另有 `feedback_violation` 记防代写扫描丢弃的条目，只用于调提示词。
+
+S6 落地（`008_versions.sql`）：`artifact_version` 按上表建，另加两个触发器——版本行不可 UPDATE、产物有冻结版本后不可改 `content`；每次提交一版（`frozen = 0`），冻结一版（`frozen = 1`）。`attempt.status` 的 CHECK 不改，关闭记在新列 `closed_at`（接口上 `status = 'closed'`），另有 `base_version_id`（重写的初值来源）、`review` / `reviewed_at`（可选复盘）；`feedback.version_id` 指向它针对的提交版本；`exercise.closed_at` 记结束练习。
 
 ### 3.7 方法、视图状态、设置
 
@@ -507,9 +509,14 @@ POST /v1/attempts/:id/artifacts {kind,content}     // 防预填
 POST /v1/attempts/:id/autosave  {content}
 POST /v1/attempts/:id/submit                       → { feedbackId }（硬性条件同步，模型反馈后台）
 GET  /v1/attempts/:id/feedback  POST /v1/attempts/:id/feedback/retry
-POST /v1/attempts/:id/freeze
-GET  /v1/attempts/:id/versions
-GET  /v1/versions/:id/diff?against=
+POST /v1/attempts/:id/reopen                       // 已提交的一轮继续修改
+POST /v1/attempts/:id/freeze   {content?}          // 冻结后只读
+DELETE /v1/attempts/:id/autosave                   // 丢弃自动保存
+PUT  /v1/attempts/:id/review   {body}              // 可选复盘
+GET  /v1/attempts/:id/versions GET /v1/exercises/:id/versions GET /v1/versions/:id
+GET  /v1/versions/:id/diff?against=                // 两侧可为版本 id 或 attempt:<id>
+POST /v1/exercises/:id/rewrite {fromVersionId?}    // 新建一轮，服务端复制用户自己的版本
+POST /v1/exercises/:id/close   GET /v1/practice/recovery
 
 GET  /v1/view-state/:key        PUT /v1/view-state/:key
 POST /v1/backup                 POST /v1/restore
