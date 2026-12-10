@@ -30,6 +30,7 @@ export function bootstrap(dataDir = defaultDataDir()): {
 
   failInterruptedRuns(repos);
   repos.practice.failPendingFeedback(JSON.stringify({ code: 'INTERRUPTED', message: '上次生成反馈时应用退出了，可以重试' }));
+  repos.methods.failPendingDrafts(JSON.stringify({ code: 'INTERRUPTED', message: '上次生成建议时应用退出了，可以重新请 AI 建议' }));
 
   const token = process.env.INKFRAME_TOKEN ?? randomBytes(24).toString('hex');
   const inspect = new InspectStore();

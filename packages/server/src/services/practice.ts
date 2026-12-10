@@ -63,6 +63,21 @@ export function parseContent(kind: ArtifactKind, raw: unknown): ArtifactContent 
   return parsed.content;
 }
 
+const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+
+/** 从方法出发：目标写明方法主张与不适用条件，反馈关注先取关联练习的，再取节点推导的 */
+function withMethod(derived: ReturnType<typeof deriveExerciseDraft>, source: ResolvedSource): ReturnType<typeof deriveExerciseDraft> {
+  if (!source.method) return derived;
+  const { name, claim, notWhen, focus } = source.method;
+  const feedbackFocus = [...new Set([...focus, ...derived.spec.feedbackFocus])].slice(0, 5);
+  return {
+    ...derived,
+    title: clip(`方法 · ${name}`, 60),
+    spec: { ...derived.spec, goal: clip(`在新情境中运用「${name}」：${claim.replace(/\s+/g, ' ')}。注意它在这种情况下不成立：${notWhen.replace(/\s+/g, ' ')}`, 300), feedbackFocus: feedbackFocus.length > 0 ? feedbackFocus : ['方法是否成立', '不适用条件'] },
+    derivedFrom: `你的方法「${name}」${source.nodes.length > 0 ? ` + ${derived.derivedFrom}` : ''}`,
+  };
+}
+
 const supportedConstraints = (): Record<string, Array<keyof ExerciseConstraints>> =>
   Object.fromEntries(registeredArtifactKinds().map((kind) => [kind, [...getArtifactDef(kind).constraints]]));
 
@@ -73,16 +88,54 @@ function pruneConstraints(kind: ArtifactKind, constraints: ExerciseConstraints):
 }
 
 interface ResolvedSource {
-  bookId: string;
-  runId: string;
+  bookId: string | null;
+  runId: string | null;
   lens: { name: string; exerciseHooks?: { artifactKinds: string[]; feedbackFocus: string[] } };
   nodes: Array<{ id: string; type: string; typeLabel: string; title: string; summary: string; attrs: Record<string, unknown> }>;
   conclusion: string | null;
   snapshot: ExerciseSourceSnapshot;
+  /** 从方法出发：预填目标与反馈关注（S7 §3） */
+  method?: { name: string; claim: string; notWhen: string; focus: string[] };
 }
 
-/** 来源（节点、多选节点、结论）→ 节点、镜头、证据与来源快照 */
+const GENERIC_LENS: ResolvedSource['lens'] = { name: '方法', exerciseHooks: { artifactKinds: ['opening', 'prose'], feedbackFocus: [] } };
+
+/** 方法 → 第一个还在的关联节点给镜头与证据；方法本身给标签、摘要、目标与关注点 */
+function resolveMethodSource(repos: Repos, methodId: string): ResolvedSource {
+  const method = repos.methods.getMethod(methodId);
+  if (!method) throw notFound('方法不存在');
+  const links = repos.methods.listLinks(methodId);
+  const nodeId = links.flatMap((link) => (link.kind === 'node' ? [link.refId] : link.kind === 'conclusion' ? [repos.conclusions.get(link.refId)?.targetId ?? ''] : [])).find((id) => id && repos.nodes.get(id));
+  const base = nodeId ? resolveSource(repos, { sourceKind: 'node', sourceId: nodeId }) : null;
+  const focus: string[] = [];
+  for (const link of links) {
+    if (link.kind !== 'exercise') continue;
+    const exercise = repos.practice.getExercise(link.refId);
+    for (const item of exercise ? specOf(exercise).feedbackFocus : []) if (!focus.includes(item)) focus.push(item);
+  }
+  const cases = links.filter((link) => link.kind !== 'book').length;
+  const summary = [method.claim, method.appliesWhen ? `适用：${method.appliesWhen}` : '', `不适用：${method.notWhen}`].filter(Boolean).join('\n');
+  return {
+    bookId: base?.bookId ?? links.find((link) => link.bookId)?.bookId ?? null,
+    runId: base?.runId ?? null,
+    lens: base?.lens ?? GENERIC_LENS,
+    nodes: base?.nodes ?? [],
+    conclusion: null,
+    snapshot: {
+      label: `方法 · ${method.name}`,
+      detail: cases > 0 ? `关联案例 ${cases} 个${base ? ` · ${base.snapshot.detail}` : ''}` : '还没有关联案例',
+      summary,
+      runId: base?.runId ?? null,
+      nodeIds: base?.snapshot.nodeIds ?? [],
+      evidence: base?.snapshot.evidence ?? [],
+    },
+    method: { name: method.name, claim: method.claim, notWhen: method.notWhen, focus },
+  };
+}
+
+/** 来源（节点、多选节点、结论、方法）→ 节点、镜头、证据与来源快照 */
 function resolveSource(repos: Repos, query: ExerciseDraftQuery): ResolvedSource {
+  if (query.sourceKind === 'method') return resolveMethodSource(repos, query.sourceId);
   let nodeIds: string[];
   let conclusion: string | null = null;
   if (query.sourceKind === 'conclusion') {
@@ -132,7 +185,7 @@ function resolveSource(repos: Repos, query: ExerciseDraftQuery): ResolvedSource 
 
 export function exerciseDraft(repos: Repos, query: ExerciseDraftQuery): ExerciseDraft {
   const source = resolveSource(repos, query);
-  const derived = deriveExerciseDraft({ lens: source.lens, nodes: source.nodes, ...(source.conclusion ? { conclusion: source.conclusion } : {}), evidenceIds: source.snapshot.evidence.map((item) => item.id) });
+  const derived = withMethod(deriveExerciseDraft({ lens: source.lens, nodes: source.nodes, ...(source.conclusion ? { conclusion: source.conclusion } : {}), evidenceIds: source.snapshot.evidence.map((item) => item.id) }), source);
   return {
     sourceKind: query.sourceKind,
     sourceId: query.sourceId,
@@ -159,12 +212,18 @@ export function createExercise(repos: Repos, input: CreateExerciseRequest): { ex
     ...(source.nodes.length > 1 ? { sourceNodeIds: source.snapshot.nodeIds } : {}),
   });
   if (source.nodes.length <= 1) delete spec.sourceNodeIds;
-  const derived = deriveExerciseDraft({ lens: source.lens, nodes: source.nodes, ...(source.conclusion ? { conclusion: source.conclusion } : {}), evidenceIds: [] });
-  const row = repos.practice.insertExercise({
-    bookId: source.bookId, sourceKind: input.sourceKind, sourceId: input.sourceId,
-    title: input.title ?? derived.title, spec: JSON.stringify(spec), sourceSnapshot: JSON.stringify(source.snapshot),
-  });
-  return { exerciseId: row.id };
+  const derived = withMethod(deriveExerciseDraft({ lens: source.lens, nodes: source.nodes, ...(source.conclusion ? { conclusion: source.conclusion } : {}), evidenceIds: [] }), source);
+  let id = '';
+  repos.db.transaction(() => {
+    const row = repos.practice.insertExercise({
+      bookId: source.bookId, sourceKind: input.sourceKind, sourceId: input.sourceId,
+      title: input.title ?? derived.title, spec: JSON.stringify(spec), sourceSnapshot: JSON.stringify(source.snapshot),
+    });
+    id = row.id;
+    // 从方法发起的练习自动成为这个方法的案例
+    if (input.sourceKind === 'method') repos.methods.addLink({ methodId: input.sourceId, kind: 'exercise', refId: row.id, label: `练习 · ${row.title}`, bookId: source.bookId });
+  })();
+  return { exerciseId: id };
 }
 
 function toAttemptSummary(repos: Repos, row: AttemptRow, kind: ArtifactKind): AttemptSummary {
