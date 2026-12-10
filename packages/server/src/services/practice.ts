@@ -318,7 +318,7 @@ export function retryFeedback(repos: Repos, attemptId: string, deps: FeedbackDep
 
 function failureOf(error: unknown): { code: string; message: string } {
   if (error instanceof ProviderError) return { code: error.code, message: error.message };
-  if (error instanceof Error && error.message === 'SECRET_UNAVAILABLE') return { code: 'SECRET_UNAVAILABLE', message: '无法读取模型密钥，请重新保存来源' };
+  if (error instanceof Error && error.message === 'SECRET_UNAVAILABLE') return { code: 'SECRET_UNAVAILABLE', message: '无法读取模型密钥：请到「设置 · 模型来源」重新填写 API Key 后重试' };
   return { code: 'INTERNAL', message: error instanceof Error ? error.message : String(error) };
 }
 
@@ -335,7 +335,9 @@ async function generateFeedback(repos: Repos, feedbackId: string, model: ModelRe
     const provider = deps.provider ?? await (async () => {
       const source = repos.sources.get(parsedModel.sourceId);
       if (!source) throw new Error('模型来源不存在或已删除');
-      return { baseUrl: source.baseUrl, protocol: source.protocol, apiKey: await decryptApiKey(parsedModel.sourceId) };
+      let apiKey: string;
+      try { apiKey = await decryptApiKey(parsedModel.sourceId); } catch { throw new Error('SECRET_UNAVAILABLE'); }
+      return { baseUrl: source.baseUrl, protocol: source.protocol, apiKey };
     })();
     const prompt = buildFeedbackPrompt({ spec, source: JSON.parse(exercise.sourceSnapshot) as ExerciseSourceSnapshot, kind: spec.artifactKind, content, hard });
     const response = await (deps.complete ?? defaultCompleteChat)({
