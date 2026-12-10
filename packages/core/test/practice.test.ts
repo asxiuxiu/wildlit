@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExerciseSpec, OpeningContent, ProseContent } from '@inkframe/shared';
-import { ArtifactNotImplementedError, artifactPromptText, countChapters, deriveExerciseDraft, getArtifactDef, isValidTarget, machineCheck, parseArtifactContent, registeredArtifactKinds } from '../src';
+import { ArtifactNotImplementedError, artifactPromptText, compareParagraphs, countChapters, deriveExerciseDraft, getArtifactDef, isValidTarget, machineCheck, parseArtifactContent, registeredArtifactKinds } from '../src';
 
 const spec = (patch: Partial<ExerciseSpec> = {}): ExerciseSpec => ({
   goal: '重建失控开场', artifactKind: 'opening', material: 'new', constraints: {}, feedbackFocus: [], allowReference: true, sourceEvidenceIds: [], ...patch,
@@ -118,5 +118,21 @@ describe('默认练习推导', () => {
     const draft = deriveExerciseDraft({ lens, nodes: [{ type: 'opening_mode', typeLabel: '开篇方式', title: 'a', attrs: {} }, { type: 'chapter_hook', typeLabel: '章末钩子', title: 'b', attrs: {} }], evidenceIds: [] });
     expect(draft.spec.goal).toContain('「开篇方式」「章末钩子」');
     expect(draft.spec.feedbackFocus[0]).toBe('开篇方式');
+  });
+});
+
+describe('版本比较', () => {
+  it('开篇按字段路径：未变 / 改 / 删 / 增，方向从左到右', () => {
+    const items = getArtifactDef('opening').compare(opening({ expectation: '能否脱身', firstConflict: '狱卒搜身', opening: '同' }), opening({ expectation: '为什么不敢用刀', hook: '名字', opening: '同' }));
+    const status = Object.fromEntries(items.map((item) => [item.key, item.status]));
+    expect(status).toMatchObject({ opening: 'same', expectation: 'modified', firstConflict: 'removed', hook: 'added', desire: 'same' });
+    expect(items).toHaveLength(8);
+  });
+
+  it('正文按段落：内容不变的段对齐，空段不参与，其余按位置配对', () => {
+    expect(compareParagraphs(['a', '', 'b', 'c'], ['a', 'x', 'b']).map((item) => [item.label, item.status])).toEqual([
+      ['§1', 'same'], ['§2', 'added'], ['§3', 'same'], ['§4', 'removed'],
+    ]);
+    expect(compareParagraphs(['a', 'b'], ['a', 'b2']).map((item) => item.status)).toEqual(['same', 'modified']);
   });
 });

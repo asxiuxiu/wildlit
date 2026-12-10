@@ -1,5 +1,6 @@
 import { ProseContentSchema, type HardCheck, type ProseContent } from '@inkframe/shared';
 import { checkChapterCount } from '../constraints';
+import { compareParagraphs } from '../compare';
 import type { ArtifactDef } from './types';
 
 /** 正文：段落数组，段号 §n 是下标 + 1（PRAC-040） */
@@ -24,4 +25,5 @@ export const proseArtifact: ArtifactDef<ProseContent> = {
     if (spec.constraints.chapterCount) checks.push(checkChapterCount(content.paragraphs, spec.constraints.chapterCount));
     return checks;
   },
+  compare: (left, right) => compareParagraphs(left.paragraphs, right.paragraphs),
 };

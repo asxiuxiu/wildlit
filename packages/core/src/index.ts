@@ -90,6 +90,7 @@ export { deriveExerciseDraft } from './practice/spec';
 export type { DraftInput, DraftSourceNode, DerivedDraft } from './practice/spec';
 export { getArtifactDef, registeredArtifactKinds, parseArtifactContent, ArtifactNotImplementedError } from './practice/artifacts/registry';
 export type { ArtifactDef } from './practice/artifacts/types';
+export { compareParagraphs, fieldStatus } from './practice/compare';
 export { countChars, countChapters, checkMaxChars, checkForbidden, checkChapterCount, checkPov } from './practice/constraints';
 export type { Segment } from './practice/constraints';
 export { machineCheck, isValidTarget, artifactPromptText, artifactPlainText, emptyReport, mergeReport } from './practice/report';

@@ -1,4 +1,5 @@
 import { OPENING_FIELDS, OpeningContentSchema, type OpeningContent, type OpeningFieldKey } from '@inkframe/shared';
+import { fieldStatus } from '../compare';
 import type { ArtifactDef } from './types';
 
 const emptyFields = (): Record<OpeningFieldKey, string> =>
@@ -24,4 +25,8 @@ export const openingArtifact: ArtifactDef<OpeningContent> = {
       target: missing[0] ? { kind: 'field', path: missing[0].key } : null,
     }];
   },
+  compare: (left, right) => OPENING_FIELDS.map((field) => ({
+    key: field.key, label: field.label, status: fieldStatus(left.fields[field.key], right.fields[field.key]),
+    left: left.fields[field.key], right: right.fields[field.key], leftIndex: null, rightIndex: null,
+  })),
 };
