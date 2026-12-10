@@ -1,0 +1,105 @@
+import type { ArtifactKind, ExerciseConstraints, ExerciseSpec } from '@inkframe/shared';
+import { registeredArtifactKinds } from './artifacts/registry';
+
+/**
+ * 练习默认值推导（S5 §2.2）：由镜头 exerciseHooks + 节点类型给出训练目标、产物、限制、反馈关注，用户都能改。
+ * 纯函数，不调用模型；AI 建议练习是 P1（PRAC-030），不在这里。
+ */
+
+export interface DraftSourceNode {
+  type: string;
+  typeLabel: string;
+  title: string;
+  attrs: Record<string, unknown>;
+}
+
+export interface DraftInput {
+  lens: { name: string; exerciseHooks?: { artifactKinds: string[]; feedbackFocus: string[] } };
+  nodes: DraftSourceNode[];
+  /** 从用户结论出发时的结论正文 */
+  conclusion?: string;
+  evidenceIds: string[];
+}
+
+export interface DerivedDraft {
+  title: string;
+  spec: ExerciseSpec;
+  artifactKinds: ArtifactKind[];
+  constraintsByKind: Partial<Record<ArtifactKind, ExerciseConstraints>>;
+  derivedFrom: string;
+}
+
+const GOALS: Record<string, (title: string) => string> = {
+  opening_mode: (title) => `换一个新主角和新处境，重建「${title}」这种开篇：第一段就把读者按进故事，不先交代背景`,
+  protagonist_setup: () => '在新故事里设计主角登场：让读者第一眼知道他最要紧的一点，其余先藏着',
+  desire_conflict: () => '给新主角建立一个具体的欲望和挡住它的困境，写清失败会失去什么',
+  first_conflict: () => '在新情境中设计第一个冲突：写清由谁触发、怎样一步步升级',
+  info_delivery: () => '把新世界的一条规则嵌进动作里透露，不停下来讲解',
+  expectation: (title) => `在新开篇里建立一个像「${title}」这样的期待：让读者到章末最想知道一件事`,
+  chapter_hook: () => '为新开篇的第一章写出章末钩子，留下一个没有回答的问题',
+};
+
+const FOCUS: Record<string, string[]> = {
+  opening_mode: ['开篇方式', '信息投放'],
+  protagonist_setup: ['主角登场', '信息投放'],
+  desire_conflict: ['欲望与困境', '首个冲突'],
+  first_conflict: ['首个冲突', '冲突升级'],
+  info_delivery: ['信息投放', '节奏'],
+  expectation: ['期待链', '章末钩子'],
+  chapter_hook: ['章末钩子', '期待链'],
+};
+
+const FOCUS_MAX = 5;
+const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}…` : text);
+
+export function deriveExerciseDraft(input: DraftInput): DerivedDraft {
+  const implemented = registeredArtifactKinds();
+  const declared = (input.lens.exerciseHooks?.artifactKinds ?? []).filter((kind): kind is ArtifactKind => implemented.includes(kind as ArtifactKind));
+  // 镜头声明的优先排前面，其余已实现的产物也可选
+  const artifactKinds = [...declared, ...implemented.filter((kind) => !declared.includes(kind))];
+  const first = input.nodes[0];
+  const usesGoldenFinger = input.nodes.some((node) => node.attrs['mode'] === '金手指');
+  const forbidden = usesGoldenFinger ? [] : ['金手指'];
+  const constraintsByKind: DerivedDraft['constraintsByKind'] = {
+    opening: { maxChars: 1500, forbidden },
+    prose: { chapterCount: 1, maxChars: 3000, forbidden },
+  };
+
+  let goal: string;
+  let title: string;
+  if (input.conclusion) {
+    goal = `检验你的判断「${clip(input.conclusion.replace(/\s+/g, ' ').trim(), 40)}」：在新材料里写出它描述的效果，看它是否成立`;
+    title = `检验结论 · ${clip(input.conclusion.trim(), 16)}`;
+  } else if (input.nodes.length > 1) {
+    goal = `组合${input.nodes.map((node) => `「${node.typeLabel}」`).join('')}的写法，完成一个新开篇`;
+    title = `组合练习 · ${input.nodes.map((node) => node.typeLabel).join(' + ')}`;
+  } else if (first) {
+    goal = (GOALS[first.type] ?? ((name: string) => `在新情境中重建「${name}」背后的写法`))(first.title);
+    title = `${first.typeLabel} · ${first.title}`;
+  } else {
+    goal = '在新情境中练习这一写法';
+    title = '练习';
+  }
+
+  const focus: string[] = [];
+  for (const node of input.nodes) for (const item of FOCUS[node.type] ?? []) if (!focus.includes(item)) focus.push(item);
+  for (const item of input.lens.exerciseHooks?.feedbackFocus ?? []) if (!focus.includes(item)) focus.push(item);
+
+  const artifactKind = artifactKinds[0] ?? 'opening';
+  const typeNames = [...new Set(input.nodes.map((node) => node.typeLabel))].map((label) => `「${label}」`).join('');
+  return {
+    title: clip(title, 60),
+    spec: {
+      goal,
+      artifactKind,
+      material: 'new',
+      constraints: constraintsByKind[artifactKind] ?? {},
+      feedbackFocus: focus.slice(0, FOCUS_MAX),
+      allowReference: true,
+      sourceEvidenceIds: input.evidenceIds,
+    },
+    artifactKinds,
+    constraintsByKind,
+    derivedFrom: `镜头「${input.lens.name}」的练习设置${typeNames ? ` + 节点类型${typeNames}` : ''}${input.conclusion ? ' + 你的结论' : ''}`,
+  };
+}

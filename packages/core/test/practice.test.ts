@@ -1,0 +1,122 @@
+import { describe, expect, it } from 'vitest';
+import type { ExerciseSpec, OpeningContent, ProseContent } from '@inkframe/shared';
+import { ArtifactNotImplementedError, artifactPromptText, countChapters, deriveExerciseDraft, getArtifactDef, isValidTarget, machineCheck, parseArtifactContent, registeredArtifactKinds } from '../src';
+
+const spec = (patch: Partial<ExerciseSpec> = {}): ExerciseSpec => ({
+  goal: '重建失控开场', artifactKind: 'opening', material: 'new', constraints: {}, feedbackFocus: [], allowReference: true, sourceEvidenceIds: [], ...patch,
+});
+
+const opening = (fields: Partial<OpeningContent['fields']> = {}): OpeningContent => {
+  const content = getArtifactDef('opening').empty() as OpeningContent;
+  return { fields: { ...content.fields, ...fields } };
+};
+
+describe('产物注册表', () => {
+  it('只实现开篇结构与正文，其余抛未实现', () => {
+    expect(registeredArtifactKinds().sort()).toEqual(['opening', 'prose']);
+    expect(() => getArtifactDef('outline')).toThrow(ArtifactNotImplementedError);
+    expect(() => getArtifactDef('scene_list')).toThrow(ArtifactNotImplementedError);
+  });
+
+  it('空白判定：开篇 8 个字段全为空字符串，正文所有段落为空', () => {
+    expect(getArtifactDef('opening').isEmpty(opening())).toBe(true);
+    expect(getArtifactDef('opening').isEmpty(opening({ hook: ' ' }))).toBe(false);
+    expect(getArtifactDef('prose').isEmpty({ paragraphs: [''] })).toBe(true);
+    expect(getArtifactDef('prose').isEmpty({ paragraphs: ['', ''] })).toBe(true);
+    expect(getArtifactDef('prose').isEmpty({ paragraphs: ['', '他醒了。'] })).toBe(false);
+  });
+
+  it('内容按产物 schema 校验：缺字段、段落为空数组都拒绝', () => {
+    expect(parseArtifactContent('opening', { fields: { opening: '' } }).ok).toBe(false);
+    expect(parseArtifactContent('prose', { paragraphs: [] }).ok).toBe(false);
+    expect(parseArtifactContent('prose', { paragraphs: ['a'] }).ok).toBe(true);
+  });
+});
+
+describe('机器校验', () => {
+  it('字段完整：逐个列出缺的字段，定位到第一个', () => {
+    const [check] = machineCheck('opening', opening({ opening: '他醒来时嘴里全是铁锈味。', protagonist: '醒来的少年' }), spec());
+    expect(check).toMatchObject({ id: 'fieldsComplete', ok: false, required: '8/8', target: { kind: 'field', path: 'desire' } });
+    expect(check!.actual).toContain('2/8');
+    expect(check!.actual).toContain('想要什么');
+  });
+
+  it('字数：不计空白；超出时定位到最长的片段', () => {
+    const content: ProseContent = { paragraphs: ['一二三 四五', '六七八九十十一'] };
+    const checks = machineCheck('prose', content, spec({ artifactKind: 'prose', constraints: { maxChars: 10 } }));
+    const chars = checks.find((item) => item.id === 'maxChars')!;
+    expect(chars).toMatchObject({ ok: false, actual: '12 字', required: '≤ 10 字', target: { kind: 'paragraph', index: 1 } });
+    expect(machineCheck('prose', content, spec({ artifactKind: 'prose', constraints: { maxChars: 12 } })).find((item) => item.id === 'maxChars')!.ok).toBe(true);
+  });
+
+  it('章节数：按「第 N 章」标题段计数，没有标题时有正文算 1 章', () => {
+    expect(countChapters(['他醒了。', '雨还在下。']).count).toBe(1);
+    expect(countChapters(['第一章 醒', '他醒了。', '第2章 雨', '雨还在下。']).count).toBe(2);
+    const check = machineCheck('prose', { paragraphs: ['第一章 醒', '他醒了。', '第二章 雨', '雨。'] }, spec({ artifactKind: 'prose', constraints: { chapterCount: 3 } })).find((item) => item.id === 'chapterCount')!;
+    expect(check).toMatchObject({ ok: false, rule: '3 章结构', actual: '2 章', target: { kind: 'paragraph', index: 2 } });
+  });
+
+  it('视角：第三人称时叙述里不能有「我」，对白里的不算', () => {
+    const ok = machineCheck('prose', { paragraphs: ['他说：「我不去。」'] }, spec({ artifactKind: 'prose', constraints: { pov: '第三人称' } })).find((item) => item.id === 'pov')!;
+    expect(ok.ok).toBe(true);
+    const bad = machineCheck('prose', { paragraphs: ['他醒了。', '我看见雨。'] }, spec({ artifactKind: 'prose', constraints: { pov: '第三人称' } })).find((item) => item.id === 'pov')!;
+    expect(bad).toMatchObject({ ok: false, target: { kind: 'paragraph', index: 1 } });
+  });
+
+  it('禁用捷径：每个禁用词一条，命中时写明出现在哪', () => {
+    const checks = machineCheck('opening', opening({ desire: '靠金手指翻身' }), spec({ constraints: { forbidden: ['金手指', '系统'] } }));
+    const golden = checks.find((item) => item.rule === '不使用「金手指」')!;
+    expect(golden).toMatchObject({ ok: false, actual: '出现在 想要什么', target: { kind: 'field', path: 'desire' } });
+    expect(checks.find((item) => item.rule === '不使用「系统」')!.ok).toBe(true);
+  });
+
+  it('不支持的限制项不检查：开篇结构没有章节数', () => {
+    const checks = machineCheck('opening', opening(), spec({ constraints: { chapterCount: 3 } }));
+    expect(checks.some((item) => item.id === 'chapterCount')).toBe(false);
+  });
+});
+
+describe('反馈定位与提示词', () => {
+  it('target 只能指向存在的字段或段落', () => {
+    expect(isValidTarget('opening', opening(), { kind: 'field', path: 'hook' })).toBe(true);
+    expect(isValidTarget('opening', opening(), { kind: 'field', path: 'meta.chapters' })).toBe(false);
+    expect(isValidTarget('opening', opening(), { kind: 'paragraph', index: 0 })).toBe(false);
+    expect(isValidTarget('prose', { paragraphs: ['a', 'b'] }, { kind: 'paragraph', index: 1 })).toBe(true);
+    expect(isValidTarget('prose', { paragraphs: ['a', 'b'] }, { kind: 'paragraph', index: 2 })).toBe(false);
+  });
+
+  it('产物全文逐行带定位键', () => {
+    const text = artifactPromptText('prose', { paragraphs: ['他醒了。', ''] });
+    expect(text).toBe('[paragraph:0] §1：他醒了。\n[paragraph:1] §2：（空）');
+  });
+});
+
+describe('默认练习推导', () => {
+  const lens = { name: '黄金三章', exerciseHooks: { artifactKinds: ['opening'], feedbackFocus: ['期待链', '章末钩子', '信息投放'] } };
+
+  it('从节点推出目标、产物、限制、关注点，镜头声明的产物排第一', () => {
+    const draft = deriveExerciseDraft({ lens, nodes: [{ type: 'expectation', typeLabel: '期待', title: '被数到的会是谁', attrs: {} }], evidenceIds: ['e1'] });
+    expect(draft.title).toBe('期待 · 被数到的会是谁');
+    expect(draft.spec.goal).toContain('被数到的会是谁');
+    expect(draft.artifactKinds).toEqual(['opening', 'prose']);
+    expect(draft.spec.artifactKind).toBe('opening');
+    expect(draft.spec.feedbackFocus).toEqual(['期待链', '章末钩子', '信息投放']);
+    expect(draft.spec.constraints.forbidden).toEqual(['金手指']);
+    expect(draft.spec.sourceEvidenceIds).toEqual(['e1']);
+    expect(draft.constraintsByKind.prose?.chapterCount).toBe(1);
+    expect(draft.derivedFrom).toContain('「期待」');
+  });
+
+  it('来源本身就是金手指开篇时不默认禁用它；结论来源的目标带上结论', () => {
+    const draft = deriveExerciseDraft({ lens, nodes: [{ type: 'opening_mode', typeLabel: '开篇方式', title: '金手指入场', attrs: { mode: '金手指' } }], conclusion: '抓人的是失控，不是疼痛', evidenceIds: [] });
+    expect(draft.spec.constraints.forbidden).toEqual([]);
+    expect(draft.spec.goal).toContain('抓人的是失控');
+    expect(draft.title.startsWith('检验结论')).toBe(true);
+  });
+
+  it('多节点组合：目标列出各角度', () => {
+    const draft = deriveExerciseDraft({ lens, nodes: [{ type: 'opening_mode', typeLabel: '开篇方式', title: 'a', attrs: {} }, { type: 'chapter_hook', typeLabel: '章末钩子', title: 'b', attrs: {} }], evidenceIds: [] });
+    expect(draft.spec.goal).toContain('「开篇方式」「章末钩子」');
+    expect(draft.spec.feedbackFocus[0]).toBe('开篇方式');
+  });
+});
