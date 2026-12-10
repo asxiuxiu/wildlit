@@ -186,7 +186,7 @@ export function BackupPage() {
             {list.map((item) => (
               <li key={item.name} className="backup-row">
                 <span className="backup-row-name mono">{item.name}</span>
-                <span className="meta">{formatBytes(item.size)} · {item.counts ? `${item.counts.book ?? 0} 本书 · ${item.counts.node ?? 0} 个节点 · ${item.counts.artifact_version ?? 0} 个版本` : '无法读取清单'}</span>
+                <span className="meta">{formatBytes(item.size)} · {item.counts ? `${item.counts.book ?? 0} 本书 · ${item.counts.node ?? 0} 张卡片 · ${item.counts.artifact_version ?? 0} 个版本` : '无法读取清单'}</span>
                 <ShowInFolder path={item.path} />
               </li>
             ))}
@@ -231,7 +231,7 @@ export function ExportPage() {
     setImported(null);
     try {
       const done = await api.importWorkspace(path);
-      setImported(`已导入 ${done.bookIds.length} 本书、${done.counts.node ?? 0} 个节点、${done.counts.artifact_version ?? 0} 个练习版本 · ${done.ms} ms`);
+      setImported(`已导入 ${done.bookIds.length} 本书、${done.counts.node ?? 0} 张卡片、${done.counts.artifact_version ?? 0} 个练习版本 · ${done.ms} ms`);
       await queryClient.invalidateQueries();
     } catch (err) {
       setImported(errorText(err));
@@ -257,12 +257,12 @@ export function ExportPage() {
         </div>
         <div className="choice-cards" role="radiogroup" aria-label="格式">
           <button type="button" role="radio" aria-checked={format === 'json'} className="choice-card" onClick={() => setFormat('json')} data-testid="export-json"><span>结构 JSON</span><span className="meta">可以再导入；保留结构、来源与版本</span></button>
-          <button type="button" role="radio" aria-checked={format === 'md'} className="choice-card" onClick={() => setFormat('md')} data-testid="export-md"><span>Markdown</span><span className="meta">人读合集：书 → 章 → 节点，证据为引用块</span></button>
+          <button type="button" role="radio" aria-checked={format === 'md'} className="choice-card" onClick={() => setFormat('md')} data-testid="export-md"><span>Markdown</span><span className="meta">人读合集：书 → 章 → 卡片，证据为引用块</span></button>
         </div>
         <div className="settings-row"><button type="button" className="btn btn-primary" disabled={running} onClick={() => void run()} data-testid="export-run">{running ? '正在导出…' : '检查并导出'}</button></div>
         {running ? <TaskProgress label="正在按白名单整理导出内容" /> : null}
         {error ? <p className="field-error" role="alert">{error}</p> : null}
-        {result ? <p className="meta" data-testid="export-result">{result.name} · {formatBytes(result.size)} · {result.counts.book ?? 0} 本书 · {result.counts.node ?? 0} 个节点 · {result.ms} ms · <ShowInFolder path={result.path} /></p> : null}
+        {result ? <p className="meta" data-testid="export-result">{result.name} · {formatBytes(result.size)} · {result.counts.book ?? 0} 本书 · {result.counts.node ?? 0} 张卡片 · {result.ms} ms · <ShowInFolder path={result.path} /></p> : null}
       </section>
       <section className="panel settings-section" aria-label="导入">
         <h2>导入导出的 JSON</h2>

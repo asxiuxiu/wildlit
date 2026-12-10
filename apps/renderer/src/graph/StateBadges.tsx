@@ -51,7 +51,7 @@ export function ReviewTag({ review }: { review: NodeReview }) {
 export function ValidityTag({ validity, showFresh = false }: { validity: NodeValidity; showFresh?: boolean }) {
   if (validity === 'fresh' && !showFresh) return null;
   return (
-    <span className="state-tag" data-axis="validity" data-value={validity} title={validity === 'fresh' ? '有效性：有效（系统计算）' : '有效性：下层内容已变化，可能过期（系统计算）'}>
+    <span className="state-tag" data-axis="validity" data-value={validity} title={validity === 'fresh' ? '仍然有效（系统根据下层卡片自动判断）' : '它依赖的下层卡片改过了，这个判断可能需要重看（系统自动判断）'}>
       {validity === 'fresh' ? <StateGlyph kind="confirmed" /> : <StateGlyph kind="stale" />}
       {VALIDITY_LABEL[validity]}
     </span>

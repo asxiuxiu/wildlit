@@ -56,7 +56,7 @@ export function RecheckDialog({ bookId, node, evidence, fallback, maxChapters = 
   return (
     <Modal title="重新检查这个判断" onClose={onCancel} width={520} testId="recheck-dialog">
       <div className="modal-body">
-        <p>以「{node.title}」为目标重新读原文，只回答「{node.typeLabel}」这一个角度。旧节点和你的结论不会被改动，新判断会出现在一次新的分析里。</p>
+        <p>以「{node.title}」为目标重新读原文，只回答「{node.typeLabel}」这一个角度。旧卡片和你的结论不会被改动，新判断会出现在一次新的分析里。</p>
         <div className="form-field">
           <span>将读章节（最多 {maxChapters} 章）</span>
           <div className="range-row">
@@ -69,7 +69,7 @@ export function RecheckDialog({ bookId, node, evidence, fallback, maxChapters = 
           {!valid && total > 0 ? <p className="field-error">范围需在 1–{total} 章之间，且不超过 {maxChapters} 章。</p> : null}
         </div>
         <dl className="send-facts">
-          <dt>将发送</dt><dd>{range.length} 章 · {chars.toLocaleString('zh-CN')} 字原文，以及这个节点的标题、摘要{node.primaryConclusion ? '和你的主结论（作为待检验的读法）' : ''}</dd>
+          <dt>将发送</dt><dd>{range.length} 章 · {chars.toLocaleString('zh-CN')} 字原文，以及这张卡片的标题、摘要{node.primaryConclusion ? '和你的主结论（作为待检验的读法）' : ''}</dd>
           <dt>模型</dt><dd className="mono">{model.isLoading ? '…' : model.data ? model.data.modelId : '沿用这次分析的模型'}</dd>
           <dt>预算</dt><dd>{budget.maxSteps} 步 · 读取 {budget.maxChars / 10_000} 万字，任一触顶即停止</dd>
         </dl>

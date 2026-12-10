@@ -23,7 +23,7 @@ export function VersionView({ exerciseId, versionId }: { exerciseId: string; ver
       <div className="attempt-head">
         <div>
           <h1>我的{ARTIFACT_KIND_LABELS[data.kind]}<span className="attempt-round">第 {data.round} 轮 · {data.label}</span></h1>
-          <p className="meta">{data.frozen ? '冻结快照' : '提交时的完整快照'} · {when(data.createdAt)} · 不可修改</p>
+          <p className="meta">{data.frozen ? '定稿版本' : '提交时的完整快照'} · {when(data.createdAt)} · 不可修改</p>
         </div>
         <span className="save-state" data-state="frozen">回看 · 只读</span>
         <span className="attempt-tools">

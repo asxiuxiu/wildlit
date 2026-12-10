@@ -143,7 +143,7 @@ export function CreateExercise({ source, back }: { source: PracticeSource; back?
             {!goalValid ? <span className="field-error">训练目标至少 4 个字</span> : null}
           </label>
           <fieldset className="choice-group">
-            <legend>产物类型</legend>
+            <legend>写成什么</legend>
             {data.artifactKinds.map((kind) => (
               <label key={kind} className="choice" data-checked={spec.artifactKind === kind}>
                 <input type="radio" name="artifact-kind" checked={spec.artifactKind === kind} onChange={() => switchKind(kind)} data-testid={`create-kind-${kind}`} />

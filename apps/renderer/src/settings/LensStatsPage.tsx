@@ -46,14 +46,14 @@ function LensTable({ lensKey, version, name }: { lensKey: string; version: numbe
       </div>
       {filtered.isLoading || types.isLoading ? <div className="list-skeleton">{[80, 70, 75].map((width) => <div key={width} className="skeleton" style={{ width: `${width}%` }} />)}</div> : null}
       {filtered.isError ? <div className="error-box"><span>统计没有加载出来</span><span className="mono meta">{errorText(filtered.error)}</span><button type="button" className="btn btn-sm" onClick={() => void filtered.refetch()}>重试</button></div> : null}
-      {filtered.data && total === 0 ? <div className="empty"><h2>这个筛选下还没有 AI 节点</h2><p>用这个镜头分析过、并在检查器里标过审阅状态后，这里会按角度列出数量。</p></div> : null}
+      {filtered.data && total === 0 ? <div className="empty"><h2>这个筛选下还没有 AI 卡片</h2><p>用这种拆法分析过、并在检查器里标过审阅状态后，这里会按角度列出数量。</p></div> : null}
       {filtered.data && total > 0 ? (
         <table className="stats-table">
           <thead>
             <tr>
               <th scope="col">角度</th>
               {COLUMNS.map((key) => <th key={key} scope="col"><ReviewTag review={key} /></th>)}
-              <th scope="col" title="用户改过标题或摘要的节点数">改过标题/摘要</th>
+              <th scope="col" title="用户改过标题或摘要的卡片数">改过标题/摘要</th>
               <th scope="col" className="stats-draft" title="还没审阅，单列，不算进已审">{REVIEW_LABEL.draft}</th>
             </tr>
           </thead>
@@ -80,12 +80,12 @@ export function LensStatsPage() {
     <div className="page" data-testid="lens-settings">
       <div className="page-heading">
         <div>
-          <h1>镜头</h1>
-          <p>只统计 AI 建的节点。你在检查器里标的「已确认 / 有争议 / 待重读」按角度汇总，用来判断该改哪个角度的提示词；草稿是还没审阅的，单列。</p>
+          <h1>拆法</h1>
+          <p>只统计 AI 建的卡片。你在检查器里标的「已确认 / 有争议 / 待重读」按角度汇总，用来判断该改哪个角度的提示词；草稿是还没审阅的，单列。</p>
         </div>
       </div>
       {lenses.isLoading ? <div className="list-skeleton"><div className="skeleton" style={{ width: '60%' }} /></div> : null}
-      {lenses.isError ? <div className="error-box"><span>镜头没有加载出来</span><button type="button" className="btn btn-sm" onClick={() => void lenses.refetch()}>重试</button></div> : null}
+      {lenses.isError ? <div className="error-box"><span>拆法没有加载出来</span><button type="button" className="btn btn-sm" onClick={() => void lenses.refetch()}>重试</button></div> : null}
       {(lenses.data ?? []).map((lens) => <LensTable key={lens.id} lensKey={lens.key} version={lens.version} name={lens.name} />)}
     </div>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { GlossaryDialog, useGlossary } from '../components/Glossary';
 import { Panel, PanelGroup, type ImperativePanelHandle } from 'react-resizable-panels';
 import { onCoreStatus, restartCore } from '../lib/api';
 import { useUi } from '../store';
@@ -91,6 +92,10 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
         event.preventDefault();
         useUi.getState().setSearchOpen(!useUi.getState().searchOpen);
       }
+      if (event.key === 'F1') {
+        event.preventDefault();
+        useGlossary.getState().show();
+      }
       if (event.key === 'F6' && !editable) {
         event.preventDefault();
         const regions = Array.from(document.querySelectorAll<HTMLElement>('[data-region]')).filter((element) => element.offsetParent !== null);
@@ -154,12 +159,13 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
       {compact && drawer ? (
         <div className="drawer-layer">
           <button type="button" className="drawer-scrim" aria-label="关闭抽屉" onClick={() => setDrawer(null)} />
-          <div className={`context-drawer context-drawer-${drawer}`} role="dialog" aria-modal="true" aria-label={drawer === 'sidebar' ? ({ analysis: '分析索引', practice: '目标与限制', reader: '章节目录', method: '方法筛选' })[layout] : ({ analysis: '节点详情', practice: '反馈', reader: '阅读排版', method: 'AI 建议' })[layout]}>
+          <div className={`context-drawer context-drawer-${drawer}`} role="dialog" aria-modal="true" aria-label={drawer === 'sidebar' ? ({ analysis: '分析索引', practice: '目标与限制', reader: '章节目录', method: '方法筛选' })[layout] : ({ analysis: '卡片详情', practice: '反馈', reader: '阅读排版', method: 'AI 建议' })[layout]}>
             {drawer === 'sidebar' ? sidebar?.(() => setDrawer(null)) : inspector}
           </div>
         </div>
       ) : null}
       <ToastHost />
+      <GlossaryDialog />
       <StatusBar />
     </div>
   );

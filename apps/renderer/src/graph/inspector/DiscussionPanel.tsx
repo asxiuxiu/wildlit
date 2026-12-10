@@ -80,7 +80,7 @@ export function DiscussionPanel({ node, bookId, onBack, onConclude }: Discussion
       const result = await saveNode(node, { review: 'disputed', note: '讨论中：证据不足，我保留原判断' });
       if (!result.ok) {
         const retry = await saveNode(result.conflict, { review: 'disputed', note: '讨论中：证据不足，我保留原判断' });
-        if (!retry.ok) setDisputeError('节点刚被修改过，请再点一次');
+        if (!retry.ok) setDisputeError('卡片刚被修改过，请再点一次');
       }
     } catch (error) {
       setDisputeError(errorText(error));
@@ -93,7 +93,7 @@ export function DiscussionPanel({ node, bookId, onBack, onConclude }: Discussion
   const disputeFooter = (
     <div className="msg-footer">
       {node.review === 'disputed'
-        ? <span className="meta" data-testid="disputed-note">已标为有争议，节点内容没有改动</span>
+        ? <span className="meta" data-testid="disputed-note">已标为有争议，卡片内容没有改动</span>
         : <button type="button" className="btn-text" onClick={() => void dispute()} disabled={disputing} data-testid="keep-judgement">证据不足，我保留原判断</button>}
       {disputeError ? <span className="field-error">{disputeError}</span> : null}
     </div>
@@ -107,7 +107,7 @@ export function DiscussionPanel({ node, bookId, onBack, onConclude }: Discussion
         if (event.key === 'Escape' && streaming && !event.nativeEvent.isComposing) { event.preventDefault(); event.stopPropagation(); stop(node.id); }
       }}
     >
-      <button type="button" className="discussion-head" onClick={onBack} title="返回节点详情">
+      <button type="button" className="discussion-head" onClick={onBack} title="返回卡片详情">
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M6.5 2 3.5 5l3 3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
         <span className="discussion-head-type">{node.typeLabel}</span>
         <span className="discussion-head-title">{node.title}</span>
@@ -125,7 +125,7 @@ export function DiscussionPanel({ node, bookId, onBack, onConclude }: Discussion
         {!thread.isLoading && messages.length === 0 && !stream ? (
           <div className="discussion-empty">
             <p>围绕「{node.title}」讨论：问它的依据，或说出你的不同读法。</p>
-            <p className="meta">AI 的回复、你的话和你的结论分开保存，讨论不会改动这个节点。</p>
+            <p className="meta">AI 的回复、你的话和你的结论分开保存，讨论不会改动这张卡片。</p>
           </div>
         ) : null}
         {messages.map((message) => (

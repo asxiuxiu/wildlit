@@ -19,6 +19,7 @@ import { readStats } from './timeline';
 import { ScopeRequestDialog } from './ScopeRequestDialog';
 import { StartRunDialog } from './StartRunDialog';
 import { useActiveRun } from './useActiveRun';
+import { Term } from '../components/Glossary';
 
 function isTyping(target: EventTarget | null): boolean {
   const element = target as HTMLElement | null;
@@ -136,14 +137,14 @@ export function AnalysisPage() {
         <h1 className="graph-title">{book?.title ?? '…'}<span className="meta"> · 拆书分析</span></h1>
         <ViewTabs view={view} onChange={setGraphView} />
         <span className="spacer" />
-        {fullGraph ? <span className="graph-count meta" data-testid="graph-count">{graph!.nodes.length === fullGraph.nodes.length ? `${fullGraph.nodes.length} 节点 · ${fullGraph.edges.length} 关系` : `显示 ${graph!.nodes.length} / ${fullGraph.nodes.length} 节点`}</span> : null}
+        {fullGraph ? <span className="graph-count meta" data-testid="graph-count">{graph!.nodes.length === fullGraph.nodes.length ? `${fullGraph.nodes.length} 张卡片 · ${fullGraph.edges.length} 条关系` : `显示 ${graph!.nodes.length} / ${fullGraph.nodes.length} 张卡片`}</span> : null}
         <button type="button" className="btn btn-sm graph-drawer-toggle" data-drawer="sidebar" aria-label="打开分析索引">索引</button>
-        <button type="button" className="btn btn-sm graph-drawer-toggle" data-drawer="inspector" aria-label="打开节点详情">详情</button>
+        <button type="button" className="btn btn-sm graph-drawer-toggle" data-drawer="inspector" aria-label="打开卡片详情">详情</button>
       </div>
       {run.data?.target ? (
         <p className="recheck-banner" data-testid="recheck-banner">
-          <span>重新检查「{run.data.target.title}」：只回答这一个角度，原节点与你的结论没有改动。</span>
-          <button type="button" className="btn-text" onClick={() => { const target = run.data!.target!; useGraphUi.setState({ selection: target.nodeId }); setView({ kind: 'analysis', bookId, runId: target.runId }); }}>回到原节点</button>
+          <span>重新检查「{run.data.target.title}」：只回答这一个角度，原卡片与你的结论没有改动。</span>
+          <button type="button" className="btn-text" onClick={() => { const target = run.data!.target!; useGraphUi.setState({ selection: target.nodeId }); setView({ kind: 'analysis', bookId, runId: target.runId }); }}>回到原卡片</button>
         </p>
       ) : null}
       {fullGraph ? <FilterBar graph={fullGraph} filters={filters} onChange={setFilters} /> : null}
@@ -155,8 +156,9 @@ export function AnalysisPage() {
     body = runsLoading ? <div className="canvas-skeleton"><div className="skeleton-card" /><div className="skeleton-card" /><div className="skeleton-card" /></div> : (
       <div className="graph-state" data-testid="analysis-empty">
         <h2>这本书还没有分析记录</h2>
-        <p>选择 1–5 章和镜头，Agent 会读原文、引证据、建节点。过程中每一步都能看到。</p>
+        <p>选择 1–5 章和拆法，AI 会读原文、摘出原文依据、写成一张张卡片。每一步读了哪里、写了什么，你都能看到。</p>
         <button type="button" className="btn btn-primary" onClick={() => setStarting(true)}>开始分析</button>
+        <p className="meta">第一次用？不确定从哪拆，可以先选第 1–3 章用「黄金三章」，或者在阅读时选中一段点「就这段提问」。<Term k="card">卡片是什么</Term></p>
       </div>
     );
   } else if (graphQuery.isError && !fullGraph) {
@@ -176,16 +178,16 @@ export function AnalysisPage() {
       body = (
         <div className="graph-state" data-testid="analysis-reading">
           <h2>正在读取第 {chapterNo} 章…</h2>
-          <p>已读 {stats.paragraphs.toLocaleString('zh-CN')} 段。节点会在证据定位成功后逐个出现在这里。</p>
+          <p>已读 {stats.paragraphs.toLocaleString('zh-CN')} 段。卡片会在证据定位成功后逐个出现在这里。</p>
         </div>
       );
     } else {
       const calls = run.data?.toolCalls ?? [];
       const rejected = calls.filter((call) => call.tool === 'create_node' && !call.ok).length;
-      const reason = run.data?.stopReason?.startsWith('budget:') ? '预算耗尽，Agent 在建节点前停止了。' : rejected > 0 ? `${rejected} 次建节点都因证据无法定位被拒绝。` : calls.length === 0 ? '模型没有调用任何工具。' : run.data?.status === 'failed' ? `运行失败：${run.data.error ?? '未知错误'}` : run.data?.status === 'cancelled' ? '运行在产生节点前被取消。' : '模型没有创建节点。';
+      const reason = run.data?.stopReason?.startsWith('budget:') ? '额度用完了，AI 在写出卡片之前就停下了。' : rejected > 0 ? `${rejected} 次写卡片都因原文依据在书里找不到而被退回。` : calls.length === 0 ? '模型没有调用任何工具。' : run.data?.status === 'failed' ? `运行失败：${run.data.error ?? '未知错误'}` : run.data?.status === 'cancelled' ? '运行在产生卡片前被取消。' : '模型没有创建卡片。';
       body = (
         <div className="graph-state" data-testid="analysis-zero">
-          <h2>这次运行没有产生节点</h2>
+          <h2>这次运行没有产生卡片</h2>
           <p>{reason}</p>
           <button type="button" className="btn btn-primary" onClick={() => setStarting(true)}>重新运行</button>
         </div>
@@ -214,6 +216,7 @@ export function AnalysisPage() {
           defaultTo={fromMethod?.chapterTo ?? run.data?.scope.chapterTo ?? 3}
           {...(fromMethod?.lensKey ? { defaultLens: `${fromMethod.lensKey}:${fromMethod.lensVersion ?? 1}` } : {})}
           {...(fromMethod ? { reason: fromMethod.reason } : {})}
+          {...(fromMethod?.question ? { defaultQuestion: fromMethod.question } : {})}
           onCancel={() => { setStarting(false); setPendingRun(null); }}
           onStarted={(id) => { setStarting(false); setPendingRun(null); setView({ kind: 'analysis', bookId, runId: id }); useGraphUi.setState({ selection: null }); }}
         />

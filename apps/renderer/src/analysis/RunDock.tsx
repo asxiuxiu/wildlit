@@ -54,8 +54,8 @@ function StatusPill({ run, nodes, edges }: { run: RunDetail; nodes: number; edge
   let text: string = RUN_STATUS_LABEL[run.status];
   if (run.status === 'running' && run.paused) { glyph = '❚❚'; tone = 'muted'; text = '已暂停'; }
   else if (run.status === 'awaiting_scope') { glyph = '❚❚'; tone = 'warn'; text = '等待你确认范围'; }
-  else if (run.status === 'done') { glyph = budgetStop ? '■' : '✓'; tone = budgetStop ? 'warn' : 'ok'; text = budgetStop ? `已停止 · ${stop}` : `已完成 · ${nodes} 节点 ${edges} 关系 · 用了 ${duration(run.startedAt, run.endedAt)}`; }
-  else if (run.status === 'cancelled') { glyph = '■'; tone = 'muted'; text = `已取消 · 保留 ${nodes} 个节点`; }
+  else if (run.status === 'done') { glyph = budgetStop ? '■' : '✓'; tone = budgetStop ? 'warn' : 'ok'; text = budgetStop ? `已停止 · ${stop}` : `已完成 · ${nodes} 张卡片 ${edges} 条关系 · 用了 ${duration(run.startedAt, run.endedAt)}`; }
+  else if (run.status === 'cancelled') { glyph = '■'; tone = 'muted'; text = `已取消 · 保留 ${nodes} 张卡片`; }
   else if (run.status === 'failed') { glyph = '✕'; tone = 'danger'; text = `失败 · ${(run.error ?? '').split(':')[0] || '未知错误'}`; }
   return <span className="run-pill" data-tone={tone} data-testid="run-status"><span aria-hidden="true">{glyph}</span>{text}</span>;
 }
@@ -120,11 +120,11 @@ export function RunDock({ run, graph, chapters }: RunDockProps) {
 
   const tokens = usage ? usage.tokensOut : run.tokenOut || null;
   return (
-    <section className="run-dock" data-open={open} aria-label="Agent 运行轨迹" tabIndex={-1} data-region="dock" data-testid="run-dock">
+    <section className="run-dock" data-open={open} aria-label="AI 工作记录" tabIndex={-1} data-region="dock" data-testid="run-dock">
       <header className="run-dock-head">
         <button type="button" className="run-dock-title" onClick={() => setOpen(!open)} aria-expanded={open} title="Ctrl+J">
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" data-open={open}><path d="M3 7.5 6 4.5 9 7.5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          Agent 运行轨迹
+          AI 工作记录
         </button>
         <StatusPill run={run} nodes={graph?.nodes.length ?? 0} edges={graph?.edges.length ?? 0} />
         <span className="run-meters">

@@ -56,7 +56,7 @@ export function RecoveryBanner() {
       {confirming ? (
         <ConfirmDialog
           title="丢弃这份自动保存？"
-          message={`「${first.exerciseTitle}」第 ${first.round} 轮里未提交的内容会被清空，回到这一轮的起点。已提交和冻结的版本不受影响。`}
+          message={`「${first.exerciseTitle}」第 ${first.round} 轮里未提交的内容会被清空，回到这一轮的起点。已提交和定稿的版本不受影响。`}
           confirmLabel="丢弃"
           danger
           busy={busy}

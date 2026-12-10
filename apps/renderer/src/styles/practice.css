@@ -84,6 +84,28 @@
 .structure-step[data-filled='true'] .structure-dot { background: var(--if-accent); border-color: var(--if-accent); color: var(--if-on-accent); }
 .structure-step-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* 场景清单：每场戏一组，1px 分隔，不套卡片 */
+.scene-column { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.scene-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.scene-item { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 14px 0 16px; border-top: 1px solid var(--if-border); animation: if-enter var(--if-motion-normal) var(--if-ease); }
+.scene-item:first-child { border-top: 0; padding-top: 2px; }
+.scene-head { display: flex; align-items: flex-start; gap: 10px; }
+.scene-head > .opening-field-index { margin-top: 8px; flex: 0 0 18px; }
+.scene-head .scene-field { flex: 1; }
+.scene-head .scene-field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.scene-head .opening-input { font-weight: 600; }
+.scene-tools { display: inline-flex; gap: 2px; margin-top: 4px; opacity: .55; transition: opacity var(--if-motion-instant); }
+.scene-item:hover .scene-tools, .scene-item:focus-within .scene-tools { opacity: 1; }
+.scene-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; padding-left: 28px; }
+.scene-grid .scene-field[data-key='link'] { grid-column: 1 / -1; }
+.scene-field { display: flex; flex-direction: column; gap: 4px; padding: 3px 5px; margin: -3px -5px; border-radius: calc(var(--radius-control) + 2px); transition: background 600ms var(--if-ease); }
+.scene-field[data-located='true'] { background: color-mix(in srgb, var(--if-evidence) 55%, transparent); transition: background 120ms; }
+.scene-field-label { color: var(--if-text-2); font-size: 11.5px; font-weight: 600; }
+.scene-insert { align-self: center; height: 22px; padding: 0 10px; border-radius: 999px; color: var(--if-text-3); font-size: 11px; opacity: 0; transition: opacity var(--if-motion-instant), color var(--if-motion-instant), background var(--if-motion-instant); }
+.scene-item:hover .scene-insert, .scene-insert:focus-visible { opacity: 1; }
+.scene-insert:hover { color: var(--if-accent); background: var(--if-accent-soft); }
+.scene-add { align-self: flex-start; margin-left: 28px; }
+
 /* 正文：段落列表，§n 悬停或聚焦时显示 */
 .prose-editor { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 2px; }
 .prose-paragraph { position: relative; padding: 2px 0 2px 40px; border-radius: 6px; transition: background 600ms var(--if-ease); }
@@ -224,6 +246,7 @@
   .create-exercise { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); overflow: auto; }
   .create-confirm { grid-column: 1 / -1; }
   .opening-form { grid-template-columns: minmax(0, 1fr); }
+  .scene-grid { grid-template-columns: minmax(0, 1fr); padding-left: 0; }
   .structure-preview { position: static; flex-direction: row; flex-wrap: wrap; order: -1; }
   .structure-preview-title { width: 100%; margin-bottom: 0; }
   .structure-step-label { display: none; }

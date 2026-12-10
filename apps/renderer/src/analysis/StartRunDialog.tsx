@@ -5,11 +5,21 @@ import { RUN_BUDGETS } from '@inkframe/shared';
 import { Modal } from '../components/Modal';
 import { api, ApiError } from '../lib/api';
 import { useChapters } from '../graph/data';
+import { Term } from '../components/Glossary';
 
 const DEPTHS: Array<{ key: RunDepth; label: string; text: string }> = [
   { key: 'quick', label: '快速', text: '每个角度一个最关键的判断，连 6–10 条主链关系。' },
   { key: 'deep', label: '深入', text: '同一角度可拆出不同机制，补跨章的铺垫与兑现；需要时会请你同意扩大范围。' },
 ];
+
+/** 内置镜头在对话框里的顺序与给作者看的一句话说明；自定义镜头排在后面 */
+const LENS_ORDER = ['golden3', 'scenes', 'ask'];
+const LENS_BLURB: Record<string, string> = {
+  golden3: '开篇为什么让人想追下去：切入、主角、欲望与困境、首个冲突、期待和章末钩子。适合第 1–3 章。',
+  scenes: '每章推进了什么、分成哪几场戏：每场戏的目标、阻碍、转折、结果，以及场景怎么衔接。',
+  ask: '用你自己的话提一个问题，比如「这段日常为什么不水」，AI 读完原文后用几条带证据的发现回答。',
+};
+const ASK_EXAMPLES = ['这段日常为什么不显得水？', '主角的第一次反击为什么爽？', '这几章的节奏是怎么放慢又提上来的？'];
 
 function budgetText(budget: RunBudget): string {
   return `${budget.maxSteps} 步 · 读取 ${budget.maxChars / 10_000} 万字 · 输出 ${budget.maxTokensOut / 10_000} 万 token，任一触顶即停止`;
@@ -23,11 +33,13 @@ interface StartRunDialogProps {
   defaultLens?: string;
   /** 这次分析从哪来，显示在对话框顶部 */
   reason?: string;
+  /** 自由提问的预填问题 */
+  defaultQuestion?: string;
   onStarted: (runId: string) => void;
   onCancel: () => void;
 }
 
-export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, defaultLens, reason, onStarted, onCancel }: StartRunDialogProps) {
+export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, defaultLens, reason, defaultQuestion, onStarted, onCancel }: StartRunDialogProps) {
   const chapters = useChapters(bookId);
   const lenses = useQuery({ queryKey: ['lens'], queryFn: async () => { await api.seedBuiltinLens(); return api.listLens(); }, staleTime: 60_000 });
   const model = useQuery<ModelRef | null>({ queryKey: ['default-model'], queryFn: api.getDefaultModel });
@@ -35,14 +47,21 @@ export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, default
   const [from, setFrom] = useState(defaultFrom);
   const [to, setTo] = useState(defaultTo);
   const [depth, setDepth] = useState<RunDepth>('quick');
+  const [question, setQuestion] = useState(defaultQuestion ?? '');
+  const ordered = useMemo(() => [...(lenses.data ?? [])].sort((a, b) => {
+    const rank = (key: string): number => { const index = LENS_ORDER.indexOf(key); return index === -1 ? LENS_ORDER.length : index; };
+    return rank(a.key) - rank(b.key) || a.key.localeCompare(b.key) || b.version - a.version;
+  }), [lenses.data]);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (lensKey || !lenses.data?.[0]) return;
-    const preferred = defaultLens && lenses.data.some((lens) => `${lens.key}:${lens.version}` === defaultLens) ? defaultLens : null;
-    setLensKey(preferred ?? `${lenses.data[0].key}:${lenses.data[0].version}`);
-  }, [lenses.data, lensKey, defaultLens]);
+    if (lensKey || !ordered[0]) return;
+    const preferred = defaultLens && ordered.some((lens) => `${lens.key}:${lens.version}` === defaultLens) ? defaultLens : null;
+    setLensKey(preferred ?? `${ordered[0].key}:${ordered[0].version}`);
+  }, [ordered, lensKey, defaultLens]);
+  const asking = lensKey?.startsWith('ask:') ?? false;
+  const questionOk = !asking || question.trim().length >= 2;
 
   const total = chapters.data?.length ?? 0;
   const range = useMemo(() => (chapters.data ?? []).filter((chapter) => chapter.ordinal >= from && chapter.ordinal <= to), [chapters.data, from, to]);
@@ -50,12 +69,12 @@ export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, default
   const valid = total > 0 && from >= 1 && to >= from && to <= total && to - from < 5;
 
   const start = async (): Promise<void> => {
-    if (!lensKey || !model.data || !valid) return;
+    if (!lensKey || !model.data || !valid || !questionOk) return;
     const [key, version] = lensKey.split(':');
     setStarting(true);
     setError(null);
     try {
-      const result = await api.createRun({ bookId, lensKey: key!, lensVersion: Number(version), scope: { bookId, chapterFrom: from, chapterTo: to }, model: model.data, depth });
+      const result = await api.createRun({ bookId, lensKey: key!, lensVersion: Number(version), scope: { bookId, chapterFrom: from, chapterTo: to }, model: model.data, depth, ...(asking ? { question: question.trim() } : {}) });
       onStarted(result.runId);
     } catch (err) {
       setError(err instanceof ApiError ? `${err.message}（${err.code}）` : '启动失败');
@@ -66,13 +85,42 @@ export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, default
   return (
     <Modal title="开始拆书分析" onClose={onCancel} width={520} testId="start-run-dialog">
       <div className="modal-body">
-        {reason ? <p className="hint-bar hint-info" data-testid="start-run-reason">{reason}：已预选镜头与章节，确认后才开始。</p> : null}
-        <label className="form-field">
-          <span>镜头</span>
-          <select className="select" value={lensKey ?? ''} onChange={(event) => setLensKey(event.target.value)} disabled={!lenses.data}>
-            {(lenses.data ?? []).map((lens) => <option key={`${lens.key}:${lens.version}`} value={`${lens.key}:${lens.version}`}>{lens.name} · v{lens.version}</option>)}
-          </select>
-        </label>
+        {reason ? <p className="hint-bar hint-info" data-testid="start-run-reason">{reason}：已预选拆法与章节，确认后才开始。</p> : null}
+        <div className="form-field">
+          <span id="run-lens-label">选一种<Term k="lens">拆法</Term></span>
+          <div className="lens-options" role="radiogroup" aria-labelledby="run-lens-label">
+            {ordered.map((lens) => {
+              const value = `${lens.key}:${lens.version}`;
+              return (
+                <label key={value} className="depth-option lens-option" data-checked={lensKey === value} data-testid={`lens-${lens.key}`}>
+                  <input type="radio" name="run-lens" value={value} checked={lensKey === value} onChange={() => setLensKey(value)} />
+                  <span className="depth-option-label">{lens.name}{lens.builtin ? null : <span className="meta"> · v{lens.version}</span>}</span>
+                  <span className="depth-option-text">{LENS_BLURB[lens.key] ?? (lens.spec as { description?: string }).description ?? ''}</span>
+                </label>
+              );
+            })}
+            {lenses.isLoading ? <div className="skeleton" style={{ height: 56 }} /> : null}
+          </div>
+        </div>
+        {asking ? (
+          <label className="form-field">
+            <span>你想弄明白什么？</span>
+            <textarea
+              className="input ask-input"
+              rows={2}
+              maxLength={300}
+              value={question}
+              placeholder="用自己的话写，不必用术语"
+              onChange={(event) => setQuestion(event.target.value)}
+              data-testid="ask-question"
+              autoFocus
+            />
+            <span className="quick-chips ask-examples">
+              {ASK_EXAMPLES.map((example) => <button key={example} type="button" className="quick-chip" onClick={() => setQuestion(example)}>{example}</button>)}
+            </span>
+            {!questionOk && question.length > 0 ? <span className="field-error">问题至少写两个字。</span> : null}
+          </label>
+        ) : null}
         <div className="form-field">
           <span>章节范围（最多 5 章）</span>
           <div className="range-row">
@@ -85,7 +133,7 @@ export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, default
           {!valid && total > 0 ? <p className="field-error">范围需在 1–{total} 章之间，且不超过 5 章。</p> : null}
         </div>
         <div className="form-field">
-          <span id="run-depth-label">深度</span>
+          <span id="run-depth-label"><Term k="depth">深度</Term></span>
           <div className="depth-options" role="radiogroup" aria-labelledby="run-depth-label">
             {DEPTHS.map((item) => (
               <label key={item.key} className="depth-option" data-checked={depth === item.key} data-testid={`depth-${item.key}`}>
@@ -97,16 +145,16 @@ export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, default
           </div>
         </div>
         <dl className="send-facts">
-          <dt>将发送</dt><dd>{range.length} 章 · {chars.toLocaleString('zh-CN')} 字原文（由 Agent 按需读取）</dd>
+          <dt>将发送</dt><dd>{range.length} 章 · {chars.toLocaleString('zh-CN')} 字原文（AI 按需读取，不会超出这个范围）</dd>
           <dt>模型</dt><dd className="mono">{model.isLoading ? '…' : model.data ? `${model.data.modelId}` : '未配置默认模型'}</dd>
-          <dt>预算</dt><dd>{budgetText(RUN_BUDGETS[depth])}</dd>
+          <dt><Term k="token">额度</Term></dt><dd>{budgetText(RUN_BUDGETS[depth])}</dd>
         </dl>
         {!model.isLoading && !model.data ? <p className="hint-bar">请先到「设置 · 模型来源」配置默认模型。</p> : null}
         {error ? <p className="field-error" role="alert">{error}</p> : null}
       </div>
       <div className="modal-actions">
         <button type="button" className="btn" onClick={onCancel} disabled={starting}>取消</button>
-        <button type="button" className="btn btn-primary" onClick={() => void start()} disabled={starting || !valid || !model.data || !lensKey} data-testid="start-run">{starting ? '正在启动…' : '开始分析'}</button>
+        <button type="button" className="btn btn-primary" onClick={() => void start()} disabled={starting || !valid || !model.data || !lensKey || !questionOk} data-testid="start-run">{starting ? '正在启动…' : '开始分析'}</button>
       </div>
     </Modal>
   );

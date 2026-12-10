@@ -28,7 +28,7 @@ export function StaleBanner({ node, nodes, onSelect, onRecheck }: StaleBannerPro
     try {
       const result = await api.ackFresh(node.id);
       refreshNode(node.runId, result.node);
-      showToast({ message: '已确认仍有效，节点内容没有改动' });
+      showToast({ message: '已确认仍有效，卡片内容没有改动' });
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -39,15 +39,15 @@ export function StaleBanner({ node, nodes, onSelect, onRecheck }: StaleBannerPro
     <section className="stale-banner" role="status" data-testid="stale-banner">
       <p className="stale-text">
         <StateGlyph kind="stale" />
-        <span>{changed === null ? '下层节点已变化' : `下层 ${changed.length} 个节点已变化`}，这个判断可能不再准确。</span>
+        <span>{changed === null ? '下层卡片已变化' : `下层 ${changed.length} 张卡片已变化`}，这个判断可能不再准确。</span>
       </p>
       {changed && changed.length > 0 ? (
-        <ul className="stale-children" aria-label="变化的下层节点">
+        <ul className="stale-children" aria-label="变化的下层卡片">
           {changed.map((id) => {
             const child = nodes.get(id);
             return (
               <li key={id}>
-                {child ? <button type="button" className="chip-link" onClick={() => onSelect(id)}>「{child.title}」</button> : <span className="meta">已移除的下层节点</span>}
+                {child ? <button type="button" className="chip-link" onClick={() => onSelect(id)}>「{child.title}」</button> : <span className="meta">已移除的下层卡片</span>}
               </li>
             );
           })}

@@ -66,11 +66,11 @@ export function AnalysisIndex({ onSelect }: { onSelect?: () => void }) {
                     data-current={item.id === runId}
                     data-status={item.status}
                     data-testid={`run-item-${item.id}`}
-                    title={`${lensName.get(item.lensId) ?? '镜头'} · ${DEPTH_LABEL[item.depth]} · ${RUN_STATUS_LABEL[item.status]} · ${shortDateTime(item.startedAt)}`}
+                    title={`${item.question ? `提问：${item.question}` : lensName.get(item.lensId) ?? '拆法'} · ${DEPTH_LABEL[item.depth]} · ${RUN_STATUS_LABEL[item.status]} · ${shortDateTime(item.startedAt)}`}
                     onClick={() => { setView({ kind: 'analysis', bookId, runId: item.id }); useGraphUi.setState({ selection: null }); onSelect?.(); }}
                   >
                     <span className="index-glyph" aria-hidden="true">{STATUS_GLYPH[item.status] ?? '○'}</span>
-                    <span className="index-text">{item.target ? <span data-testid="run-recheck" title={`重新检查「${item.target.title}」`}>重新检查 · {item.target.title}</span> : lensName.get(item.lensId) ?? '镜头'}{item.depth === 'deep' ? <span className="index-sub" data-testid="run-depth">·深入</span> : null}<span className="sr-only"> · {RUN_STATUS_LABEL[item.status]}</span></span>
+                    <span className="index-text">{item.target ? <span data-testid="run-recheck" title={`重新检查「${item.target.title}」`}>重新检查 · {item.target.title}</span> : item.question ? <span data-testid="run-question">问 · {item.question}</span> : lensName.get(item.lensId) ?? '拆法'}{item.depth === 'deep' ? <span className="index-sub" data-testid="run-depth">·深入</span> : null}<span className="sr-only"> · {RUN_STATUS_LABEL[item.status]}</span></span>
                     <span className="meta mono">{shortDateTime(item.startedAt)}</span>
                   </button>
                 </li>
@@ -97,7 +97,7 @@ export function AnalysisIndex({ onSelect }: { onSelect?: () => void }) {
                     className="index-item"
                     data-current={filters.chapter === chapter.ordinal}
                     aria-pressed={filters.chapter === chapter.ordinal}
-                    title="只看这一章的节点（筛选不改数据）"
+                    title="只看这一章的卡片（筛选不改数据）"
                     onClick={() => setFilters({ ...filters, chapter: filters.chapter === chapter.ordinal ? null : chapter.ordinal })}
                   >
                     <span className="index-dot" data-has={(counts.get(chapter.ordinal) ?? 0) > 0} aria-hidden="true" />
@@ -107,7 +107,7 @@ export function AnalysisIndex({ onSelect }: { onSelect?: () => void }) {
                 </li>
               ))}
             </ul>
-            {unplaced > 0 ? <p className="index-empty">另有 {unplaced} 个节点的证据待定位，未归章。</p> : null}
+            {unplaced > 0 ? <p className="index-empty">另有 {unplaced} 张卡片的证据待定位，未归章。</p> : null}
           </section>
         ) : null}
       </div>

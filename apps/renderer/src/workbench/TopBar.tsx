@@ -3,6 +3,7 @@ import { api } from '../lib/api';
 import { useSettings } from '../lib/useSettings';
 import { useMethod } from '../methods/data';
 import { useUi, type View } from '../store';
+import { useGlossary } from '../components/Glossary';
 
 /** 顶栏对象路径：每种视图都有自己的路径，不出现「未知」 */
 function sectionOf(view: View, names: { book?: string | undefined; exercise?: string | undefined; method?: string | undefined }): string {
@@ -41,6 +42,9 @@ export function TopBar() {
       <span className="topbar-divider" />
       <span className="topbar-context" title={section}>{section}</span>
       <span className="topbar-spacer" />
+      <button type="button" className="topbar-help" onClick={() => useGlossary.getState().show()} title="名词说明（F1）" data-testid="open-glossary">
+        <span className="topbar-help-mark" aria-hidden="true">?</span>名词说明
+      </button>
       <button
         type="button"
         className="companion-switch"

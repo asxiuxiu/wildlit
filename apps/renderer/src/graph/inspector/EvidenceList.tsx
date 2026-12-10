@@ -19,7 +19,7 @@ interface EvidenceListProps {
 export function EvidenceList({ evidence, current, full = false, onPick, onJump, onMismatch, onRemove }: EvidenceListProps) {
   const [removing, setRemoving] = useState<string | null>(null);
   const [reason, setReason] = useState('');
-  if (evidence.length === 0) return <p className="inspector-empty">这个节点没有证据。</p>;
+  if (evidence.length === 0) return <p className="inspector-empty">这张卡片没有证据。</p>;
   return (
     <ol className="evidence-list" data-full={full}>
       {evidence.map((item, index) => (

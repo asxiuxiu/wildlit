@@ -10,7 +10,7 @@ function progress(exercise: Exercise): { label: string; state: string } {
   if (exercise.status === 'closed') return { label: `已结束 · 共 ${exercise.attempts.length} 轮`, state: 'closed' };
   if (!last) return { label: '还没开始作答', state: 'idle' };
   if (last.status === 'editing') return { label: `第 ${last.round} 轮作答中`, state: 'editing' };
-  if (last.status === 'frozen') return { label: `第 ${last.round} 轮已冻结`, state: 'done' };
+  if (last.status === 'frozen') return { label: `第 ${last.round} 轮已定稿`, state: 'done' };
   if (last.feedbackStatus === 'pending') return { label: `第 ${last.round} 轮 · 反馈生成中`, state: 'pending' };
   if (last.feedbackStatus === 'failed') return { label: `第 ${last.round} 轮 · 反馈未完成`, state: 'failed' };
   return { label: `第 ${last.round} 轮 · 已有反馈`, state: 'done' };
@@ -34,7 +34,7 @@ export function PracticeList() {
           <Mochi />
           <div>
             <h2>还没有练习</h2>
-            <p>在拆书结果里选一个节点，在右侧详情的「练习」里点「针对此内容练习」；也可以从你写的结论出发，或在场景流程里 Ctrl+点击多选节点组成练习。</p>
+            <p>在拆书结果里选一张卡片，在右侧详情的「练习」里点「针对此内容练习」；也可以从你写的结论出发，或在场景流程里 Ctrl+点击多选卡片组成练习。</p>
             <button type="button" className="btn btn-primary" onClick={() => setView({ kind: 'library' })}>去书库</button>
           </div>
         </section>

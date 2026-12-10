@@ -71,13 +71,13 @@ export function buildTimeline(calls: ToolCallRecord[], inflight: InflightCall[],
       }
       case 'create_node': {
         const nodeId = typeof result.nodeId === 'string' ? result.nodeId : undefined;
-        return { ...base, summary: str(args.title) || (nodeId ? titles.get(nodeId) : undefined) || (call.ok ? '节点' : call.error ?? '节点'), chip: call.ok ? { text: '+1 节点', tone: 'ok' } : { text: '未创建', tone: 'danger' }, ...(nodeId ? { nodeId } : {}) };
+        return { ...base, summary: str(args.title) || (nodeId ? titles.get(nodeId) : undefined) || (call.ok ? '卡片' : call.error ?? '卡片'), chip: call.ok ? { text: '+1 卡片', tone: 'ok' } : { text: '未创建', tone: 'danger' }, ...(nodeId ? { nodeId } : {}) };
       }
       case 'create_edge': {
         const edge = typeof result.edgeId === 'string' ? edges.get(result.edgeId) : undefined;
         const from = str(args.from) || edge?.from || '';
         const to = str(args.to) || edge?.to || '';
-        const summary = from || to ? `${titles.get(from) ?? '节点'} → ${titles.get(to) ?? '节点'}${edge ? ` · ${edge.typeLabel}` : ''}` : call.error ?? '连接关系';
+        const summary = from || to ? `${titles.get(from) ?? '卡片'} → ${titles.get(to) ?? '卡片'}${edge ? ` · ${edge.typeLabel}` : ''}` : call.error ?? '连接关系';
         return { ...base, summary, chip: call.ok ? { text: result.duplicate ? '已存在' : '+1 关系', tone: result.duplicate ? 'muted' : 'ok' } : { text: '未连接', tone: 'danger' } };
       }
       case 'search_book':

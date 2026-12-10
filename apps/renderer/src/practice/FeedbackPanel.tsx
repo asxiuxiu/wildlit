@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { ArtifactKind, Feedback, FeedbackTarget, HardCheck } from '@inkframe/shared';
 import { Mochi } from '../workbench/Mochi';
 import { targetLabel } from './FocusTarget';
 import { usePracticeFocus } from './data';
+import { Term } from '../components/Glossary';
 
 interface FeedbackPanelProps {
   kind: ArtifactKind;
@@ -18,14 +19,20 @@ interface FeedbackPanelProps {
   emptyText?: string | undefined;
   /** 下一步：由用户决定重写、空白再练或结束 */
   footer?: ReactNode;
+  /** 场景清单的场景顺序：定位标签写「场景 2 · 转折」 */
+  sceneIds?: string[] | undefined;
 }
+
+const SceneOrder = createContext<string[] | undefined>(undefined);
 
 function Locate({ kind, target }: { kind: ArtifactKind; target: FeedbackTarget | null }) {
   const focus = usePracticeFocus((state) => state.focus);
+  const sceneIds = useContext(SceneOrder);
   if (!target) return null;
+  const label = targetLabel(kind, target, sceneIds);
   return (
-    <button type="button" className="feedback-locate" onClick={() => focus(target)} title={`定位到 ${targetLabel(kind, target)}`} data-testid="feedback-locate">
-      定位 <span className="feedback-locate-target">{targetLabel(kind, target)}</span>
+    <button type="button" className="feedback-locate" onClick={() => focus(target)} title={`定位到 ${label}`} data-testid="feedback-locate">
+      定位 <span className="feedback-locate-target">{label}</span>
     </button>
   );
 }
@@ -66,10 +73,14 @@ function HardSection({ kind, hard }: { kind: ArtifactKind; hard: HardCheck[] }) 
  * 反馈三段（S5 §4.3）：硬性条件 / 结构观察 / 主观效果，再加「需要你自己判断」。
  * 段间 1px 分隔线，不用卡片；没有总分、星级、雷达图（S5-2）；每条都能定位（S5-3）。
  */
-export function FeedbackPanel({ kind, round, submitted, feedback, loading, retrying, onRetry, notice, emptyText, footer }: FeedbackPanelProps) {
+export function FeedbackPanel(props: FeedbackPanelProps) {
+  return <SceneOrder.Provider value={props.sceneIds}><FeedbackBody {...props} /></SceneOrder.Provider>;
+}
+
+function FeedbackBody({ kind, round, submitted, feedback, loading, retrying, onRetry, notice, emptyText, footer }: FeedbackPanelProps) {
   const head = (
     <>
-      <div className="panel-head"><span>反馈 · 第 {round} 轮</span>{submitted ? <span className="feedback-noscore">不打总分</span> : null}</div>
+      <div className="panel-head"><span>反馈 · 第 {round} 轮</span>{submitted ? <span className="feedback-noscore"><Term k="feedback">不打总分</Term></span> : null}</div>
       {notice ? <p className="feedback-notice" data-testid="feedback-notice">{notice}</p> : null}
     </>
   );
@@ -102,7 +113,7 @@ export function FeedbackPanel({ kind, round, submitted, feedback, loading, retry
         {feedback.status === 'pending' ? (
           <section className="feedback-section feedback-pending" aria-live="polite" data-testid="feedback-pending">
             <h3>结构观察与主观效果</h3>
-            <p className="meta">模型正在读你的产物 · <Elapsed since={feedback.createdAt} /></p>
+            <p className="meta">模型正在读你写的内容 · <Elapsed since={feedback.createdAt} /></p>
             <div className="feedback-skeleton">{[92, 70, 84, 55].map((width) => <div key={width} className="skeleton" style={{ width: `${width}%` }} />)}</div>
           </section>
         ) : null}

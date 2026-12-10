@@ -59,7 +59,7 @@ export function MessageRow({ message, streaming = false, pending, onJump, footer
               {ref.located && ref.anchor ? (
                 <>
                   <span className="mono msg-ref-loc">{index + 1}. 第 {ref.anchor.chapterOrdinal} 章 §{ref.anchor.paragraph}</span>
-                  {ref.evidenceId ? <span className="msg-ref-tag">节点证据</span> : null}
+                  {ref.evidenceId ? <span className="msg-ref-tag">卡片证据</span> : null}
                   <span className="msg-ref-quote">「{ref.quote}」</span>
                   <button type="button" className="btn btn-sm msg-ref-jump" onClick={() => onJump?.(ref, index)} title="跳到原文并高亮（Backspace 返回）" data-testid={`ref-jump-${index}`}>跳</button>
                 </>

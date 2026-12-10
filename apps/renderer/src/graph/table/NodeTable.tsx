@@ -63,7 +63,7 @@ export function NodeTable({ runId, graph, selection, onSelect, onOpen, initialSc
   };
 
   return (
-    <div className="node-table" role="grid" aria-label="节点列表" aria-rowcount={rows.length}>
+    <div className="node-table" role="grid" aria-label="卡片列表" aria-rowcount={rows.length}>
       <div className="node-table-head" role="row">
         {COLUMNS.map((column) => (
           <button
@@ -83,7 +83,7 @@ export function NodeTable({ runId, graph, selection, onSelect, onOpen, initialSc
         items={rows}
         rowHeight={28}
         role="rowgroup"
-        ariaLabel="节点行：上下键选择，Enter 跳原文"
+        ariaLabel="卡片行：上下键选择，Enter 跳原文"
         tabIndex={0}
         testId="node-table"
         onKeyDown={onKeyDown}
@@ -119,7 +119,7 @@ export function NodeTable({ runId, graph, selection, onSelect, onOpen, initialSc
           </div>
         )}
       />
-      {rows.length === 0 ? <div className="graph-note">当前筛选下没有节点。筛选只改变显示，不改数据。</div> : null}
+      {rows.length === 0 ? <div className="graph-note">当前筛选下没有卡片。筛选只改变显示，不改数据。</div> : null}
     </div>
   );
 }

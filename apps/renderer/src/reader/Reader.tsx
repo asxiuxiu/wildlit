@@ -6,6 +6,7 @@ import { useGraphUi } from '../graph/state';
 import { HighlightOverlay, type Highlight } from './HighlightOverlay';
 import { back, canGoBack, stepEvidence } from './jump';
 import { ParagraphList } from './ParagraphList';
+import { SelectionAsk } from './SelectionAsk';
 import { ReturnBar } from './ReturnBar';
 import { SearchPanel } from './SearchPanel';
 
@@ -270,7 +271,19 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => goChapter((ordinal ?? 1) - 1)} disabled={ordinal === null || ordinal <= 1} aria-label="上一章">← <span>上一章</span></button>
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => goChapter((ordinal ?? 1) + 1)} disabled={ordinal === null || ordinal >= chapters.length} aria-label="下一章"><span>下一章</span> →</button>
         </div>
-        <button type="button" className="btn btn-sm" onClick={() => useUi.getState().setView({ kind: 'analysis', bookId })} data-testid="reader-analyze">拆书分析</button>
+        <button
+          type="button"
+          className="btn btn-sm"
+          disabled={ordinal === null}
+          title="以本章为范围开始一次分析，发送前会让你确认拆法和字数"
+          onClick={() => {
+            if (ordinal === null) return;
+            useUi.getState().setPendingRun({ bookId, chapterFrom: ordinal, chapterTo: ordinal, reason: `从阅读第 ${ordinal} 章发起` });
+            useUi.getState().setView({ kind: 'analysis', bookId });
+          }}
+          data-testid="reader-analyze-chapter"
+        >分析本章</button>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => useUi.getState().setView({ kind: 'analysis', bookId })} data-testid="reader-analyze" title="查看这本书已有的分析">拆书结果</button>
         <button type="button" className="btn btn-sm reader-typography-button" onClick={() => { if (window.innerWidth >= 960) toggleInspector(); }} aria-expanded={!inspectorCollapsed}>排版</button>
       </div>
       <ReturnBar />
@@ -313,6 +326,7 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
           <div className="reader-empty">本章没有内容。可能区间切错了，可回到书库重新切分。</div>
         ) : (
           <>
+            <SelectionAsk scrollRef={scrollRef} bookId={bookId} chapterOrdinal={ordinal} />
             <ParagraphList ref={pageRef} blocks={blocks} flashBlockId={flashBlock} overlay={<HighlightOverlay pageRef={pageRef} highlight={highlight} version={blocks} />} />
             <div className="reader-page" style={{ paddingTop: 0 }}>
               <div className="chapter-end">

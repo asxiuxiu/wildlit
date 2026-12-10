@@ -308,6 +308,10 @@
 .range-preview, .scope-list { list-style: none; margin: 4px 0 0; padding: 6px 10px; border-radius: var(--radius-control); background: var(--if-subtle); display: flex; flex-direction: column; gap: 2px; }
 .range-preview:empty { display: none; }
 .range-preview li, .scope-list li { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--if-text-2); }
+.lens-options { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.lens-option { padding: 8px 12px; }
+.ask-input { min-height: 52px; resize: vertical; line-height: 20px; padding: 6px 8px; }
+.ask-examples { margin-top: 6px; }
 .depth-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .depth-option { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--if-border); border-radius: var(--radius-control); background: var(--if-raised); cursor: pointer; transition: border-color var(--if-motion-instant), background var(--if-motion-normal) var(--if-ease); }
 .depth-option:hover { border-color: var(--if-border-strong); }

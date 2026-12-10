@@ -107,7 +107,7 @@ export function RecordsPage() {
                 </select>
                 <button type="button" className="btn" disabled={creating} onClick={() => void createRetest()} data-testid="retest-create">{creating ? '正在创建…' : '手动创建一次复测'}</button>
               </>
-            ) : <p className="meta">还没有可以复测的练习：先完成一轮并提交或冻结。</p>}
+            ) : <p className="meta">还没有可以复测的练习：先完成一轮并提交或定稿。</p>}
           </section>
         </div>
       </div>

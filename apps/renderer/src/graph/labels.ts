@@ -27,7 +27,7 @@ export const TOOL_LABEL: Record<string, string> = {
   list_chapters: '查看目录',
   read_blocks: '读取原文',
   search_book: '书内检索',
-  create_node: '创建节点',
+  create_node: '写卡片',
   create_edge: '连接关系',
   request_scope_expand: '申请扩大范围',
   conclude: '收尾总结',

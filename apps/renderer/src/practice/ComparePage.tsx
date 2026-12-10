@@ -70,7 +70,7 @@ export function ComparePage({ exerciseId, compare }: { exerciseId: string; compa
   );
 
   if (!loading && options.length < 2) {
-    return <div className="page compare-page" data-testid="compare-page">{head}<div className="empty"><p>至少要有两个版本才能比较：提交或冻结一次就会生成版本。</p><button type="button" className="btn" onClick={back}>回到作答</button></div></div>;
+    return <div className="page compare-page" data-testid="compare-page">{head}<div className="empty"><p>至少要有两个版本才能比较：提交或定稿一次就会生成版本。</p><button type="button" className="btn" onClick={back}>回到作答</button></div></div>;
   }
   if (comparison.isError) {
     return <div className="page compare-page" data-testid="compare-page">{head}<div className="empty" role="alert"><p>{errorText(comparison.error)}</p><button type="button" className="btn" onClick={() => void comparison.refetch()}>重试</button></div></div>;
@@ -85,7 +85,7 @@ export function ComparePage({ exerciseId, compare }: { exerciseId: string; compa
       {head}
       <p className="compare-summary" data-testid="compare-summary">
         {data.counts.modified + data.counts.added + data.counts.removed === 0 ? '两个版本内容相同' : [data.counts.modified ? `${data.counts.modified} 处修改` : '', data.counts.added ? `${data.counts.added} 处新增` : '', data.counts.removed ? `${data.counts.removed} 处删除` : ''].filter(Boolean).join(' · ')}
-        <span className="meta"> · {data.kind === 'opening' ? '按字段比较' : '按段落比较，内容不变的段落先对齐'}</span>
+        <span className="meta"> · {data.kind === 'opening' ? '按字段比较' : data.kind === 'scene_list' ? '按场景逐栏比较，调整顺序不算改动' : '按段落比较，内容不变的段落先对齐'}</span>
       </p>
       <div className="compare-columns" role="table" aria-label="两版对照">
         <div className="compare-row compare-row-head" role="row">

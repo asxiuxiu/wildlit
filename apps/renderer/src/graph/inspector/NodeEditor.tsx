@@ -100,7 +100,7 @@ export function NodeEditor({ node, types, onDone }: NodeEditorProps) {
       }}
     >
       <label className="form-field">
-        <span>类型 <span className="meta">只能在本镜头的角度里选</span></span>
+        <span>类型 <span className="meta">只能在本拆法的角度里选</span></span>
         <select className="select" value={type} onChange={(event) => changeType(event.target.value)} data-testid="edit-type">
           {(types?.nodeTypes ?? [{ type: node.type, label: node.typeLabel }]).map((item) => <option key={item.type} value={item.type}>{item.label}</option>)}
         </select>

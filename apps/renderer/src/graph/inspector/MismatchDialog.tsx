@@ -42,7 +42,7 @@ export function MismatchDialog({ evidence, runId, onClose }: { evidence: GraphEv
           <blockquote className="snapshot-quote">「{evidence.quote}」</blockquote>
         </section>
         <section>
-          <h4 className="modal-label">失配原因</h4>
+          <h4 className="modal-label">为什么对不上原文</h4>
           <p>{MISMATCH_LABEL[evidence.mismatchReason ?? 'unresolved']}</p>
           <p>系统不会滚动到猜测的位置，历史证据与快照会一直保留。</p>
         </section>

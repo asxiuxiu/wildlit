@@ -39,7 +39,7 @@ function VersionRail({ exercise, location }: { exercise: Exercise; location: Pra
                 <span className="version-state" data-status={attempt.status}>{STATUS_LABELS[attempt.status]}</span>
               </button>
               {attempt.status === 'editing' && attempt.autosavedAt ? (
-                <button type="button" className="version-row version-row-sub" onClick={() => open(attempt.id)} title="自动保存只保留最近一份，提交或冻结后成为版本">
+                <button type="button" className="version-row version-row-sub" onClick={() => open(attempt.id)} title="自动保存只保留最近一份，提交或定稿后成为版本">
                   <span className="version-dot" data-kind="autosave" aria-hidden="true" />
                   <span className="version-name">自动保存恢复点</span>
                   <span className="meta mono">{clock(attempt.autosavedAt)}</span>
@@ -99,7 +99,7 @@ export function PracticeSidebar(location: PracticeLocation) {
           <h3>来源</h3>
           <p>{source.label}</p>
           <p className="meta">{source.detail}</p>
-          {source.runId ? <button type="button" className="btn-text" onClick={openSource}>回到来源节点</button> : null}
+          {source.runId ? <button type="button" className="btn-text" onClick={openSource}>回到来源卡片</button> : null}
         </section>
         {evidence.length > 0 ? (
           <details className="practice-block practice-reference">
@@ -191,7 +191,7 @@ export function PracticeFeedbackSlot(location: PracticeLocation) {
   const blocker = newRoundBlocker(exercise.data);
   const latest = exercise.data?.attempts.at(-1)?.id === attemptId;
   const notice = location.versionId && version.data
-    ? `回看第 ${version.data.round} 轮 · ${version.data.label}${version.data.frozen ? '：冻结快照没有单独的反馈' : '的反馈'}`
+    ? `回看第 ${version.data.round} 轮 · ${version.data.label}${version.data.frozen ? '：定稿版本没有单独的反馈' : '的反馈'}`
     : current?.status === 'editing' && feedbackVersion
       ? `这是第 ${current.round} 轮${feedbackVersion.label}的反馈；之后的修改要再次提交才有新反馈`
       : null;
@@ -216,8 +216,9 @@ export function PracticeFeedbackSlot(location: PracticeLocation) {
         retrying={retrying}
         onRetry={() => void retry()}
         notice={notice}
-        emptyText={location.versionId && version.data?.frozen ? '冻结快照没有单独的反馈：反馈挂在各次提交上。' : undefined}
+        emptyText={location.versionId && version.data?.frozen ? '定稿版本没有单独的反馈：反馈挂在各次提交上。' : undefined}
         footer={footer}
+        sceneIds={(() => { const content = version.data?.content ?? current?.content; return content && 'scenes' in content ? content.scenes.map((scene) => scene.id) : undefined; })()}
       />
       {current && !location.versionId ? <ReviewBox attemptId={current.id} initial={current.review ?? ''} /> : null}
     </div>

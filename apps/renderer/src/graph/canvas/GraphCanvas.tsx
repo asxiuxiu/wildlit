@@ -249,7 +249,7 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
         selectable: false,
         draggable: false,
         focusable: false,
-        data: { typeLabel: typeLabels[String(args.type)] ?? '新节点', title: String(args.title ?? '') },
+        data: { typeLabel: typeLabels[String(args.type)] ?? '新卡片', title: String(args.title ?? '') },
       };
     });
     return [...cards, ...pending];
@@ -403,14 +403,14 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
 
   if (!positions) {
     return (
-      <div className="canvas-skeleton" aria-busy="true" aria-label="正在载入节点位置">
+      <div className="canvas-skeleton" aria-busy="true" aria-label="正在载入卡片位置">
         <div className="skeleton-card" /><div className="skeleton-card" /><div className="skeleton-card" />
       </div>
     );
   }
 
   return (
-    <div className="graph-canvas" ref={wrapper} onKeyDown={onKeyDown} tabIndex={0} aria-label="场景流程画布：方向键切换节点，Enter 跳原文，Ctrl+0 适合视图" data-testid="graph-canvas">
+    <div className="graph-canvas" ref={wrapper} onKeyDown={onKeyDown} tabIndex={0} aria-label="场景流程画布：方向键切换卡片，Enter 跳原文，Ctrl+0 缩放到全部可见" data-testid="graph-canvas">
       <ReactFlow<FlowNode, SemanticEdgeType>
         nodes={nodes}
         edges={edges}
@@ -468,9 +468,9 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
           <span className="canvas-zoom mono" aria-live="polite">{Math.round(zoom * 100)}%</span>
           <button type="button" className="canvas-btn" onClick={() => void rf.zoomIn({ duration: 120 })} aria-label="放大" title="放大（Ctrl+=）">+</button>
           <span className="canvas-sep" />
-          <button type="button" className="canvas-btn canvas-btn-text" onClick={fit} title="Ctrl+0">适合视图</button>
+          <button type="button" className="canvas-btn canvas-btn-text" onClick={fit} title="Ctrl+0">缩放到全部可见</button>
           <button type="button" className="canvas-btn canvas-btn-text canvas-btn-minimap" aria-pressed={minimap} onClick={() => setMinimap(!minimap)}>小地图</button>
-          {live ? <button type="button" className="canvas-btn canvas-btn-text" aria-pressed={follow} onClick={() => { setFollow(!follow); if (!follow) userMoved.current = false; }} title="新节点出现时自动滚入视野；手动平移或缩放后本次运行不再自动滚动">跟随新节点</button> : null}
+          {live ? <button type="button" className="canvas-btn canvas-btn-text" aria-pressed={follow} onClick={() => { setFollow(!follow); if (!follow) userMoved.current = false; }} title="新卡片出现时自动滚入视野；手动平移或缩放后本次运行不再自动滚动">跟随新卡片</button> : null}
         </Panel>
       </ReactFlow>
     </div>

@@ -20,10 +20,10 @@ export function PickBar({ runId }: { runId: string | undefined }) {
 
   if (picks.length === 0) return null;
   return (
-    <div className="pick-bar" role="toolbar" aria-label="多选节点" data-testid="pick-bar">
-      <span className="pick-bar-count">已选 <span className="mono">{picks.length}</span> 个节点</span>
+    <div className="pick-bar" role="toolbar" aria-label="多选卡片" data-testid="pick-bar">
+      <span className="pick-bar-count">已选 <span className="mono">{picks.length}</span> 张卡片</span>
       <span className="meta">{picks.length < 2 ? 'Ctrl+点击再选一个' : 'Ctrl+点击增减 · Esc 清除'}</span>
-      <button type="button" className="btn btn-primary btn-sm" disabled={picks.length < 2} onClick={() => openCreateExercise({ sourceKind: 'node', sourceId: picks[0]!, nodeIds: picks })} data-testid="pick-practice">以所选节点组成练习</button>
+      <button type="button" className="btn btn-primary btn-sm" disabled={picks.length < 2} onClick={() => openCreateExercise({ sourceKind: 'node', sourceId: picks[0]!, nodeIds: picks })} data-testid="pick-practice">以所选卡片组成练习</button>
       <button type="button" className="btn btn-ghost btn-sm" onClick={clear}>清除</button>
     </div>
   );

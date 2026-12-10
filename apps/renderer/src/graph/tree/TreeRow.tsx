@@ -74,7 +74,7 @@ function TreeRowImpl({ row, node, evidence, selected, cursor, current, onActivat
         {row.expandable ? <svg width="12" height="12" viewBox="0 0 12 12"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg> : null}
       </button>
       <span className="tree-title">{label}</span>
-      {row.count > 0 ? <span className="tree-count mono" title={row.kind === 'chapter' ? `${row.count} 个节点` : `合计 ${row.count} 个节点`}>{row.count}</span> : null}
+      {row.count > 0 ? <span className="tree-count mono" title={row.kind === 'chapter' ? `${row.count} 张卡片` : `合计 ${row.count} 张卡片`}>{row.count}</span> : null}
     </div>
   );
 }

@@ -32,9 +32,9 @@ export function ConflictDialog({ mine, current, typeLabel, busy, onOverwrite, on
   const saved: Record<string, unknown> = { title: current.title, summaryMd: current.summary, type: current.type, attrs: current.attrs, review: current.review };
   const fields = (Object.keys(LABEL) as Array<keyof typeof LABEL>).filter((key) => mine[key as keyof PatchNodeRequest] !== undefined);
   return (
-    <Modal title="该节点已被修改" onClose={onCancel} width={560} testId="conflict-dialog">
+    <Modal title="该卡片已被修改" onClose={onCancel} width={560} testId="conflict-dialog">
       <div className="modal-body">
-        <p>你开始编辑之后，这个节点在别处被保存过（{shortDateTime(current.updatedAt)}）。系统不会自动合并两份修改。</p>
+        <p>你开始编辑之后，这张卡片在别处被保存过（{shortDateTime(current.updatedAt)}）。系统不会自动合并两份修改。</p>
         <button type="button" className="btn btn-sm conflict-toggle" aria-expanded={showDiff} onClick={() => setShowDiff((value) => !value)} data-testid="conflict-diff-toggle">{showDiff ? '收起差异' : '查看差异'}</button>
         {showDiff ? (
           <dl className="conflict-diff" data-testid="conflict-diff">

@@ -90,7 +90,7 @@ function MethodList() {
           <Mochi />
           <div>
             <h2>{filtered ? '没有符合筛选的方法' : '还没有方法'}</h2>
-            <p>{filtered ? '换个关键词或来源试试。' : '在节点的「我的结论」、讨论里或练习的复盘下点「存为方法」，写清主张、不适用条件和你自己的解释，就会出现在这里。'}</p>
+            <p>{filtered ? '换个关键词或来源试试。' : '在卡片的「我的结论」、讨论里或练习的复盘下点「存为方法」，写清主张、不适用条件和你自己的解释，就会出现在这里。'}</p>
             {!filtered ? <button type="button" className="btn" onClick={() => setView({ kind: 'library' })}>去书库</button> : null}
           </div>
         </section>
@@ -122,7 +122,7 @@ function openCase(link: MethodLink): void {
   }
 }
 
-const KIND_LABEL: Record<MethodLink['kind'], string> = { conclusion: '结论', exercise: '练习', node: '节点', book: '书' };
+const KIND_LABEL: Record<MethodLink['kind'], string> = { conclusion: '结论', exercise: '练习', node: '卡片', book: '书' };
 
 function AnalyzeButton({ method }: { method: MethodDetail }) {
   const [open, setOpen] = useState(false);
@@ -145,7 +145,7 @@ function AnalyzeButton({ method }: { method: MethodDetail }) {
       <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="method-analyze">用它分析 ▾</button>
       {open ? (
         <div className="menu-popover" role="menu" onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false); }}>
-          <p className="meta">选一本书：预选这个方法关联的镜头{hint ? '与章节' : ''}，确认后才开始</p>
+          <p className="meta">选一本书：预选这个方法关联的拆法{hint ? '与章节' : ''}，确认后才开始</p>
           {(books.data ?? []).map((book) => (
             <button key={book.id} type="button" role="menuitem" className="menu-item" onClick={() => start(book.id)}>
               {book.title}{hint?.bookId === book.id ? <span className="meta"> · 第 {hint.chapterFrom}–{hint.chapterTo} 章</span> : null}

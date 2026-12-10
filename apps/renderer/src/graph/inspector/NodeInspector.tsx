@@ -22,6 +22,7 @@ import { ReviewPicker } from './ReviewPicker';
 import { RevisionList } from './RevisionList';
 import { SourceBlock } from './SourceBlock';
 import { StaleBanner } from './StaleBanner';
+import { Term } from '../../components/Glossary';
 
 function formatAttr(value: unknown): string {
   if (Array.isArray(value)) return value.length === 0 ? '—' : value.join('、');
@@ -90,7 +91,7 @@ export function NodeInspector({ graph, model, lensId, scope, loading, onCollapse
     setReviewError(null);
     try {
       const result = await saveNode(node, { review });
-      if (!result.ok) setReviewError('节点刚在别处被修改过，已刷新为最新版本，请再选一次。');
+      if (!result.ok) setReviewError('卡片刚在别处被修改过，已刷新为最新版本，请再选一次。');
     } catch (err) {
       setReviewError(errorText(err));
     }
@@ -98,8 +99,8 @@ export function NodeInspector({ graph, model, lensId, scope, loading, onCollapse
 
   const head = (
     <div className="panel-head">
-      <span>节点详情</span>
-      <button type="button" className="icon-button" onClick={onCollapse} aria-label="收起节点详情">›</button>
+      <span>卡片详情</span>
+      <button type="button" className="icon-button" onClick={onCollapse} aria-label="收起卡片详情">›</button>
     </div>
   );
 
@@ -111,7 +112,7 @@ export function NodeInspector({ graph, model, lensId, scope, loading, onCollapse
       <div className="inspector-content">
         {head}
         <div className="inspector-scroll inspector-idle">
-          <p>选择一个节点，查看它的来源、证据和关系，或者和 AI 讨论它。</p>
+          <p>选择一张卡片，查看它的来源、证据和关系，或者和 AI 讨论它。</p>
           <p className="meta">方向键在视图内移动，Enter 跳到原文，Backspace 从原文返回。</p>
         </div>
       </div>
@@ -131,9 +132,9 @@ export function NodeInspector({ graph, model, lensId, scope, loading, onCollapse
       {node.typeQuestion && !editing ? <p className="inspector-question" data-testid="node-question"><span className="inspector-question-label">回答</span>{node.typeQuestion}</p> : null}
       {!editing ? <h2 className="inspector-title">{node.title}</h2> : null}
       <div className="axis-row" aria-label="状态">
-        <span className="axis"><span className="axis-name">来源</span><OriginTag origin={node.origin} /></span>
-        <span className="axis axis-review"><span className="axis-name">审阅</span>{node.incomplete ? <span className="state-tag" data-axis="incomplete">未完成</span> : <ReviewPicker value={node.review} onChange={(review) => void changeReview(review)} />}</span>
-        <span className="axis"><span className="axis-name">有效性</span><ValidityTag validity={node.validity} showFresh /></span>
+        <span className="axis"><span className="axis-name"><Term k="draft">来源</Term></span><OriginTag origin={node.origin} /></span>
+        <span className="axis axis-review"><span className="axis-name"><Term k="review">审阅</Term></span>{node.incomplete ? <span className="state-tag" data-axis="incomplete">未完成</span> : <ReviewPicker value={node.review} onChange={(review) => void changeReview(review)} />}</span>
+        <span className="axis"><span className="axis-name"><Term k="stale">是否需重看</Term></span><ValidityTag validity={node.validity} showFresh /></span>
       </div>
       {reviewError ? <p className="field-error" role="alert">{reviewError}</p> : null}
     </div>
@@ -142,7 +143,7 @@ export function NodeInspector({ graph, model, lensId, scope, loading, onCollapse
   return (
     <div className="inspector-content" data-testid="node-inspector">
       {head}
-      <div className="inspector-tabs" role="tablist" aria-label="节点检查器">
+      <div className="inspector-tabs" role="tablist" aria-label="卡片检查器">
         {tabs.map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className="inspector-tab" onClick={() => setTab(key)} data-testid={`inspector-tab-${key}`}>{label}</button>
         ))}

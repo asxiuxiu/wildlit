@@ -68,7 +68,7 @@ function AiPage() {
     <>
       <div className="settings-tabs" role="tablist" aria-label="AI 设置">
         <button type="button" role="tab" aria-selected={tab === 'models'} className="inspector-tab" onClick={() => choose('models')} data-testid="settings-tab-models">模型来源</button>
-        <button type="button" role="tab" aria-selected={tab === 'lens'} className="inspector-tab" onClick={() => choose('lens')} data-testid="settings-tab-lens">镜头审阅</button>
+        <button type="button" role="tab" aria-selected={tab === 'lens'} className="inspector-tab" onClick={() => choose('lens')} data-testid="settings-tab-lens">拆法审阅</button>
       </div>
       {tab === 'models' ? <ModelSettings /> : <LensStatsPage />}
     </>

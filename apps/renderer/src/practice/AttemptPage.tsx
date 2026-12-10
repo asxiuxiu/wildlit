@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ARTIFACT_KIND_LABELS, OPENING_FIELDS, type ArtifactContent, type Attempt, type Exercise, type OpeningContent, type ProseContent } from '@inkframe/shared';
+import { ARTIFACT_KIND_LABELS, OPENING_FIELDS, type ArtifactContent, type Attempt, type Exercise, type OpeningContent, type ProseContent, type SceneListContent } from '@inkframe/shared';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { api } from '../lib/api';
 import { queryClient } from '../lib/queryClient';
 import { useUi } from '../store';
 import { OpeningForm } from './artifacts/OpeningForm';
 import { ProseEditor } from './artifacts/ProseEditor';
+import { SceneListForm } from './artifacts/SceneListForm';
 import { errorText, newRoundBlocker, usePracticeActions } from './actions';
 import { attemptKey, feedbackKey, invalidatePractice, useAttempt, useAttemptDrafts, useExercise, useVersions } from './data';
 
@@ -17,11 +18,11 @@ export function useCurrentAttemptId(exercise: Exercise | undefined, attemptId: s
 }
 
 export function charCount(content: ArtifactContent): number {
-  const texts = 'fields' in content ? Object.values(content.fields) : content.paragraphs;
+  const texts = 'fields' in content ? Object.values(content.fields) : 'scenes' in content ? content.scenes.flatMap((scene) => [scene.title, scene.goal, scene.obstacle, scene.turn, scene.result, scene.link]) : content.paragraphs;
   return texts.reduce((sum, text) => sum + text.replace(/\s+/g, '').length, 0);
 }
 
-export const STATUS_LABELS: Record<Attempt['status'], string> = { editing: '编辑中', submitted: '已提交', frozen: '已冻结', closed: '已关闭' };
+export const STATUS_LABELS: Record<Attempt['status'], string> = { editing: '编辑中', submitted: '已提交', frozen: '已定稿', closed: '已关闭' };
 
 function SaveState({ attempt }: { attempt: Attempt }) {
   const draft = useAttemptDrafts((state) => state.drafts[attempt.id]);
@@ -36,9 +37,9 @@ function SaveState({ attempt }: { attempt: Attempt }) {
 
 export function ArtifactBody({ kind, content, readOnly, onChange, onBlur }: { kind: Attempt['kind']; content: ArtifactContent; readOnly: boolean; onChange?: (next: ArtifactContent) => void; onBlur?: () => void }) {
   const noop = (): void => undefined;
-  return kind === 'opening'
-    ? <OpeningForm content={content as OpeningContent} readOnly={readOnly} onChange={onChange ?? noop} onBlur={onBlur ?? noop} />
-    : <ProseEditor content={content as ProseContent} readOnly={readOnly} onChange={onChange ?? noop} onBlur={onBlur ?? noop} />;
+  if (kind === 'opening') return <OpeningForm content={content as OpeningContent} readOnly={readOnly} onChange={onChange ?? noop} onBlur={onBlur ?? noop} />;
+  if (kind === 'scene_list') return <SceneListForm content={content as SceneListContent} readOnly={readOnly} onChange={onChange ?? noop} onBlur={onBlur ?? noop} />;
+  return <ProseEditor content={content as ProseContent} readOnly={readOnly} onChange={onChange ?? noop} onBlur={onBlur ?? noop} />;
 }
 
 type Pending = { kind: 'submit'; missing: string[] } | { kind: 'freeze' } | { kind: 'close' };
@@ -138,9 +139,9 @@ export function AttemptPage({ exerciseId, attemptId: requested }: { exerciseId: 
         {editing ? (
           <>
             <span className="meta mono">{charCount(content)} 字</span>
-            {error ? <span className="field-error" role="alert">{error}</span> : <span className="meta">{current.versionCount > 0 ? `再次提交会生成第 ${current.versionCount + 1} 个版本` : '提交后可以继续修改或冻结'}；Ctrl+Enter 提交</span>}
+            {error ? <span className="field-error" role="alert">{error}</span> : <span className="meta">{current.versionCount > 0 ? `再次提交会生成第 ${current.versionCount + 1} 个版本` : '提交后可以继续修改或定稿'}；Ctrl+Enter 提交</span>}
             <span className="spacer" />
-            <button type="button" className="btn" disabled={empty || submitting || actions.busy !== null} onClick={() => setPending({ kind: 'freeze' })} data-testid="attempt-freeze">冻结本轮</button>
+            <button type="button" className="btn" disabled={empty || submitting || actions.busy !== null} onClick={() => setPending({ kind: 'freeze' })} title="定稿后这一轮只读；要再改，基于它新建一轮。提交则可以继续修改" data-testid="attempt-freeze">定稿本轮</button>
             <button type="button" className="btn btn-primary" disabled={empty || submitting} onClick={() => void submit()} data-testid="attempt-submit">{submitting ? '正在提交…' : '提交并获取反馈'}</button>
           </>
         ) : current.status === 'submitted' ? (
@@ -148,13 +149,13 @@ export function AttemptPage({ exerciseId, attemptId: requested }: { exerciseId: 
             <span className="meta">第 {current.round} 轮已提交 · 要不要改、往哪改由你决定</span>
             <span className="spacer" />
             <button type="button" className="btn" disabled={actions.busy !== null} onClick={() => void actions.reopen(current)} data-testid="attempt-reopen">{actions.busy === 'reopen' ? '正在打开…' : '继续修改本轮'}</button>
-            <button type="button" className="btn" disabled={actions.busy !== null} onClick={() => setPending({ kind: 'freeze' })} data-testid="attempt-freeze">冻结本轮</button>
+            <button type="button" className="btn" disabled={actions.busy !== null} onClick={() => setPending({ kind: 'freeze' })} title="定稿后这一轮只读；要再改，基于它新建一轮。提交则可以继续修改" data-testid="attempt-freeze">定稿本轮</button>
             <button type="button" className="btn btn-primary" disabled={actions.busy !== null || blocker !== null} title={blocker ?? undefined} onClick={() => void actions.rewrite(ownVersion)} data-testid="attempt-rewrite">{actions.busy === 'rewrite' ? '正在准备…' : '基于本轮重写'}</button>
           </>
         ) : (
           <>
             <span className="meta" data-testid="attempt-readonly-note">
-              {exerciseClosed ? '练习已结束 · 只读' : current.status === 'frozen' ? `第 ${current.round} 轮已冻结 · 完整快照不可修改，要改请基于它新建一轮` : `第 ${current.round} 轮已关闭 · 只读`}
+              {exerciseClosed ? '练习已结束 · 只读' : current.status === 'frozen' ? `第 ${current.round} 轮已定稿 · 完整快照不可修改，要改请基于它新建一轮` : `第 ${current.round} 轮已关闭 · 只读`}
             </span>
             <span className="spacer" />
             {!latest && exercise.data.attempts.at(-1) ? <button type="button" className="btn" onClick={() => setView({ kind: 'practice', exerciseId, attemptId: exercise.data!.attempts.at(-1)!.id })}>回到第 {exercise.data.attempts.at(-1)!.round} 轮</button> : null}
@@ -174,9 +175,9 @@ export function AttemptPage({ exerciseId, attemptId: requested }: { exerciseId: 
       ) : null}
       {pending?.kind === 'freeze' ? (
         <ConfirmDialog
-          title={`冻结第 ${current.round} 轮？`}
-          message={`保存${editing ? '当前内容' : '最近一次提交的内容'}为完整快照。冻结后这一轮只读；要再改，基于它新建一轮。`}
-          confirmLabel="冻结"
+          title={`定稿第 ${current.round} 轮？`}
+          message={`保存${editing ? '当前内容' : '最近一次提交的内容'}为完整快照。定稿后这一轮只读；要再改，基于它新建一轮。`}
+          confirmLabel="定稿"
           busy={actions.busy === 'freeze'}
           onCancel={() => setPending(null)}
           onConfirm={() => { void actions.freeze(current, editing ? content : undefined).then(() => setPending(null)); }}

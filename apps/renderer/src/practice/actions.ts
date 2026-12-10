@@ -17,7 +17,7 @@ export function newRoundBlocker(exercise: Exercise | undefined): string | null {
   if (!exercise) return '正在读取练习…';
   if (exercise.status === 'closed') return '练习已结束';
   const editing = editingAttempt(exercise);
-  if (editing) return `第 ${editing.round} 轮还在编辑：先提交或冻结它`;
+  if (editing) return `第 ${editing.round} 轮还在编辑：先提交或定稿它`;
   return null;
 }
 
@@ -68,7 +68,7 @@ export function usePracticeActions(exerciseId: string) {
       queryClient.setQueryData<Attempt>(attemptKey(attempt.id), { ...attempt, ...(content && attempt.status === 'editing' ? { content } : {}), status: 'frozen', frozen: true, autosavedAt: null, versionCount: attempt.versionCount + 1 });
       void queryClient.invalidateQueries({ queryKey: attemptKey(attempt.id) });
       invalidatePractice(exerciseId);
-      showToast({ message: `第 ${attempt.round} 轮已冻结：完整快照已保存，之后只读` });
+      showToast({ message: `第 ${attempt.round} 轮已定稿：完整快照已保存，之后只读` });
     }),
     reopen: (attempt: Attempt) => run('reopen', async () => {
       const next = await api.reopenAttempt(attempt.id);

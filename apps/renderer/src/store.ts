@@ -26,6 +26,8 @@ export interface PendingRun {
   lensVersion?: number;
   chapterFrom?: number;
   chapterTo?: number;
+  /** 自由提问的预填问题（从阅读器选区发起时带上选中的原文） */
+  question?: string;
   /** 说明这次分析从哪来，例如「方法 · 失控开场」 */
   reason: string;
 }
@@ -76,7 +78,7 @@ interface UiState {
   setNotice: (notice: string | null) => void;
   status: { left: string; right?: string };
   setStatus: (status: { left: string; right?: string }) => void;
-  /** 从方法发起分析：分析页打开开始分析对话框并预选，仍需用户确认（S7 §3） */
+  /** 从方法或阅读器发起分析：分析页打开开始分析对话框并预选，仍需用户确认（S7 §3、DEC-010） */
   pendingRun: PendingRun | null;
   setPendingRun: (pending: PendingRun | null) => void;
 }

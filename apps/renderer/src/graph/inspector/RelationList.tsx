@@ -41,7 +41,7 @@ export function RelationList({ nodeId, edges, nodes, onSelect, editable }: Relat
 
   return (
     <>
-      {related.length === 0 ? <p className="inspector-empty">没有与其他节点的关系。</p> : (
+      {related.length === 0 ? <p className="inspector-empty">没有与其他卡片的关系。</p> : (
         <ul className="relation-list">
           {related.map((edge) => {
             const outgoing = edge.from === nodeId;
@@ -101,15 +101,15 @@ function AddRelationForm({ node, types, nodes, edges }: { node: GraphNode; types
   return (
     <form className="relation-add" data-testid="relation-add" onSubmit={(event) => { event.preventDefault(); void submit(); }} onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); } }}>
       <div className="relation-add-row">
-        <span className="meta">这个节点</span>
+        <span className="meta">这张卡片</span>
         <select className="select" value={chosen?.type ?? ''} onChange={(event) => setType(event.target.value)} aria-label="关系类型" data-testid="relation-type">
           {relationTypes.map((item) => <option key={item.type} value={item.type}>{item.label}{item.structural ? '（结构）' : ''}</option>)}
         </select>
       </div>
-      <select className="select" value={to || candidates[0]?.id || ''} onChange={(event) => setTo(event.target.value)} aria-label="目标节点" data-testid="relation-target">
+      <select className="select" value={to || candidates[0]?.id || ''} onChange={(event) => setTo(event.target.value)} aria-label="目标卡片" data-testid="relation-target">
         {candidates.map((item) => <option key={item.id} value={item.id}>{item.typeLabel} · {item.title}</option>)}
       </select>
-      {chosen ? <p className="relation-guide">{chosen.structural ? '结构关系：所选节点是这个判断的下层。下层以后改动时，这里会提示「可能过期」。' : chosen.guide.replace(/from/g, '这个节点').replace(/to/g, '所选节点')}</p> : null}
+      {chosen ? <p className="relation-guide">{chosen.structural ? '结构关系：所选卡片是这个判断的下层。下层以后改动时，这里会提示「可能过期」。' : chosen.guide.replace(/from/g, '这张卡片').replace(/to/g, '所选卡片')}</p> : null}
       <input className="input" value={note} onChange={(event) => setNote(event.target.value)} placeholder="一句话说明（可选）" maxLength={200} aria-label="关系说明" />
       {error ? <p className="field-error" role="alert">{error}</p> : null}
       <div className="editor-actions">
