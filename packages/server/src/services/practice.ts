@@ -35,9 +35,20 @@ import { buildRunGraph } from './graph';
  */
 
 const prefillRejected = (): HttpError => new HttpError(400, 'PREFILL_REJECTED', '作答区必须从空白开始：不接受预填内容');
-const locked = (): HttpError => new HttpError(409, 'ATTEMPT_LOCKED', '这一轮已经提交，不能再修改');
+const locked = (): HttpError => new HttpError(409, 'ATTEMPT_LOCKED', '这一轮已经提交：点「继续修改」后再改');
 
-function kindOrThrow(kind: string): ArtifactKind {
+/**
+ * 作答能不能改（S6 §6）：练习已结束、这一轮已关闭或已冻结都拦截，冻结时提示新建一轮。
+ * allowSubmitted：冻结与「继续修改」也接受已提交的一轮。
+ */
+export function assertWritable(attempt: AttemptRow, exercise: ExerciseRow, allowSubmitted = false): void {
+  if (exercise.status === 'closed') throw new HttpError(409, 'EXERCISE_CLOSED', '这个练习已结束，只能查看');
+  if (attempt.closedAt) throw new HttpError(409, 'ATTEMPT_CLOSED', `第 ${attempt.round} 轮已关闭，只能查看`);
+  if (attempt.status === 'frozen') throw new HttpError(409, 'ATTEMPT_FROZEN', `第 ${attempt.round} 轮已冻结：要修改请基于它新建一轮`);
+  if (attempt.status === 'submitted' && !allowSubmitted) throw locked();
+}
+
+export function kindOrThrow(kind: string): ArtifactKind {
   try {
     return getArtifactDef(kind).kind;
   } catch (error) {
@@ -46,7 +57,7 @@ function kindOrThrow(kind: string): ArtifactKind {
   }
 }
 
-function parseContent(kind: ArtifactKind, raw: unknown): ArtifactContent {
+export function parseContent(kind: ArtifactKind, raw: unknown): ArtifactContent {
   const parsed = parseArtifactContent(kind, raw);
   if (!parsed.ok) throw badRequest(`产物内容不合法：${parsed.message}`);
   return parsed.content;
@@ -157,10 +168,13 @@ export function createExercise(repos: Repos, input: CreateExerciseRequest): { ex
 }
 
 function toAttemptSummary(repos: Repos, row: AttemptRow, kind: ArtifactKind): AttemptSummary {
+  const versions = repos.practice.listVersions({ attemptId: row.id });
   return {
-    id: row.id, exerciseId: row.exerciseId, round: row.round, status: row.status, kind,
+    id: row.id, exerciseId: row.exerciseId, round: row.round, status: row.closedAt ? 'closed' : row.status, kind,
     autosavedAt: row.autosavedAt, submittedAt: row.submittedAt, createdAt: row.createdAt,
     feedbackStatus: repos.practice.latestFeedback(row.id)?.status ?? null,
+    frozen: versions.some((version) => version.frozen), closedAt: row.closedAt, baseVersionId: row.baseVersionId,
+    versionCount: versions.length, review: row.review, reviewedAt: row.reviewedAt,
   };
 }
 
@@ -170,7 +184,7 @@ export function toExercise(repos: Repos, row: ExerciseRow): Exercise {
   const spec = specOf(row);
   return {
     id: row.id, bookId: row.bookId, sourceKind: row.sourceKind as Exercise['sourceKind'], sourceId: row.sourceId,
-    title: row.title, spec, source: JSON.parse(row.sourceSnapshot) as ExerciseSourceSnapshot, status: row.status, createdAt: row.createdAt,
+    title: row.title, spec, source: JSON.parse(row.sourceSnapshot) as ExerciseSourceSnapshot, status: row.status, createdAt: row.createdAt, closedAt: row.closedAt,
     attempts: repos.practice.listAttempts(row.id).map((attempt) => toAttemptSummary(repos, attempt, spec.artifactKind)),
   };
 }
@@ -181,17 +195,18 @@ export function getExercise(repos: Repos, id: string): Exercise {
   return toExercise(repos, row);
 }
 
-function exerciseOfAttempt(repos: Repos, attemptId: string): { attempt: AttemptRow; exercise: ExerciseRow; spec: ExerciseSpec } {
+export function exerciseOfAttempt(repos: Repos, attemptId: string): { attempt: AttemptRow; exercise: ExerciseRow; spec: ExerciseSpec } {
   const attempt = repos.practice.getAttempt(attemptId);
   if (!attempt) throw notFound('作答不存在');
   const exercise = repos.practice.getExercise(attempt.exerciseId)!;
   return { attempt, exercise, spec: specOf(exercise) };
 }
 
-/** 新一轮：产物从空白开始；客户端带了内容也必须是空的（防预填） */
+/** 新一轮：产物从空白开始；客户端带了内容也必须是空的（防预填）。之前的轮次关闭、只读 */
 export function createAttempt(repos: Repos, exerciseId: string, content?: unknown): { attemptId: string; round: number } {
   const exercise = repos.practice.getExercise(exerciseId);
   if (!exercise) throw notFound('练习不存在');
+  if (exercise.status === 'closed') throw new HttpError(409, 'EXERCISE_CLOSED', '这个练习已结束，只能查看');
   const kind = kindOrThrow(specOf(exercise).artifactKind);
   const def = getArtifactDef(kind);
   if (content !== undefined && !def.isEmpty(parseContent(kind, content))) throw prefillRejected();
@@ -201,6 +216,7 @@ export function createAttempt(repos: Repos, exerciseId: string, content?: unknow
     if (editing) { created = editing; return; }
     created = repos.practice.insertAttempt(exerciseId);
     repos.practice.insertArtifact(created.id, kind, JSON.stringify(def.empty()));
+    repos.practice.closeAttempts(exerciseId, created.id);
   })();
   return { attemptId: created!.id, round: created!.round };
 }
@@ -216,7 +232,7 @@ export function createArtifact(repos: Repos, attemptId: string, kind: string, co
   return { artifactId: repos.practice.insertArtifact(attemptId, artifactKind, JSON.stringify(content)).id };
 }
 
-function currentContent(repos: Repos, attempt: AttemptRow, kind: ArtifactKind): ArtifactContent {
+export function currentContent(repos: Repos, attempt: AttemptRow, kind: ArtifactKind): ArtifactContent {
   const artifact = repos.practice.getArtifact(attempt.id);
   const raw = attempt.status === 'editing' && attempt.autosave ? attempt.autosave : artifact?.content;
   if (!raw) return getArtifactDef(kind).empty();
@@ -230,23 +246,24 @@ export function getAttempt(repos: Repos, attemptId: string): Attempt {
 }
 
 export function autosaveAttempt(repos: Repos, attemptId: string, content: unknown): { savedAt: string } {
-  const { attempt, spec } = exerciseOfAttempt(repos, attemptId);
-  if (attempt.status !== 'editing') throw locked();
+  const { attempt, exercise, spec } = exerciseOfAttempt(repos, attemptId);
+  assertWritable(attempt, exercise);
   const parsed = parseContent(spec.artifactKind, content);
   return { savedAt: repos.practice.autosave(attemptId, JSON.stringify(parsed)) };
 }
 
 export function toFeedback(repos: Repos, row: FeedbackRow): Feedback {
   return {
-    id: row.id, attemptId: row.attemptId, status: row.status, report: JSON.parse(row.report) as FeedbackReport,
+    id: row.id, attemptId: row.attemptId, versionId: row.versionId, status: row.status, report: JSON.parse(row.report) as FeedbackReport,
     modelRef: row.modelRef, error: row.error ? JSON.parse(row.error) as { code: string; message: string } : null,
     dropped: repos.practice.countViolations(row.id), createdAt: row.createdAt, readyAt: row.readyAt,
   };
 }
 
-export function getFeedback(repos: Repos, attemptId: string): Feedback | null {
+/** 默认取这一轮最新的反馈；带 versionId 时取针对那次提交的反馈 */
+export function getFeedback(repos: Repos, attemptId: string, versionId?: string | null): Feedback | null {
   exerciseOfAttempt(repos, attemptId);
-  const row = repos.practice.latestFeedback(attemptId);
+  const row = versionId ? repos.practice.latestFeedbackForVersion(versionId) : repos.practice.latestFeedback(attemptId);
   return row ? toFeedback(repos, row) : null;
 }
 
@@ -274,46 +291,56 @@ export function feedbackInFlight(feedbackId: string): Promise<void> | undefined 
 const FEEDBACK_MAX_TOKENS = 8000;
 const FEEDBACK_TIMEOUT_MS = 240_000;
 
-function startFeedback(repos: Repos, attemptId: string, hard: FeedbackReport['hard'], exercise: ExerciseRow, deps: FeedbackDeps): string {
+function startFeedback(repos: Repos, attemptId: string, versionId: string | null, hard: FeedbackReport['hard'], exercise: ExerciseRow, deps: FeedbackDeps): string {
   const model = feedbackModel(repos, exercise);
   if (!model) {
     return repos.practice.insertFeedback({
-      attemptId, report: JSON.stringify(emptyReport(hard)), modelRef: '', status: 'failed',
+      attemptId, versionId, report: JSON.stringify(emptyReport(hard)), modelRef: '', status: 'failed',
       error: JSON.stringify({ code: 'NO_MODEL', message: '还没有可用的模型：硬性条件已检查，结构观察与主观效果需要先到「设置 · 模型来源」设好默认模型' }),
     }).id;
   }
-  const row = repos.practice.insertFeedback({ attemptId, report: JSON.stringify(emptyReport(hard)), modelRef: JSON.stringify(model), status: 'pending' });
+  const row = repos.practice.insertFeedback({ attemptId, versionId, report: JSON.stringify(emptyReport(hard)), modelRef: JSON.stringify(model), status: 'pending' });
   const task = generateFeedback(repos, row.id, model, deps).finally(() => inflight.delete(row.id));
   inflight.set(row.id, task);
   return row.id;
 }
 
 /**
- * 提交：内容定稿进产物 → 机器校验（不调用模型）→ 落一条 pending 反馈并立即返回；
- * 模型部分在后台生成，界面轮询 GET /feedback。
+ * 提交：内容定稿进产物并存一条完整快照版本（S6 §1）→ 机器校验（不调用模型）→ 落一条 pending 反馈并立即返回；
+ * 模型部分在后台针对这个版本生成，界面轮询 GET /feedback。
  */
 export function submitAttempt(repos: Repos, attemptId: string, content: unknown, deps: FeedbackDeps = {}): { feedbackId: string } {
   const { attempt, exercise, spec } = exerciseOfAttempt(repos, attemptId);
-  if (attempt.status !== 'editing') throw locked();
+  assertWritable(attempt, exercise);
   const final = content === undefined ? currentContent(repos, attempt, spec.artifactKind) : parseContent(spec.artifactKind, content);
   if (getArtifactDef(spec.artifactKind).isEmpty(final)) throw badRequest('还没有写任何内容');
   const hard = machineCheck(spec.artifactKind, final, spec);
+  let versionId = '';
   repos.db.transaction(() => {
-    if (!repos.practice.getArtifact(attemptId)) repos.practice.insertArtifact(attemptId, spec.artifactKind, JSON.stringify(final));
-    else repos.practice.writeArtifact(attemptId, JSON.stringify(final));
+    const artifact = repos.practice.getArtifact(attemptId) ?? repos.practice.insertArtifact(attemptId, spec.artifactKind, JSON.stringify(final));
+    repos.practice.writeArtifact(attemptId, JSON.stringify(final));
+    versionId = repos.practice.insertVersion(artifact.id, JSON.stringify(final), false, '提交').id;
     repos.practice.markSubmitted(attemptId);
   })();
-  return { feedbackId: startFeedback(repos, attemptId, hard, exercise, deps) };
+  return { feedbackId: startFeedback(repos, attemptId, versionId, hard, exercise, deps) };
 }
 
-/** 模型部分失败后重试：新起一条反馈，硬性条件重新计算，产物不动 */
+/** 模型部分失败后重试：针对同一个提交版本新起一条反馈，硬性条件重新计算，产物不动 */
 export function retryFeedback(repos: Repos, attemptId: string, deps: FeedbackDeps = {}): { feedbackId: string } {
   const { attempt, exercise, spec } = exerciseOfAttempt(repos, attemptId);
   const latest = repos.practice.latestFeedback(attemptId);
-  if (attempt.status === 'editing' || !latest) throw badRequest('这一轮还没有提交');
+  if (!latest) throw badRequest('这一轮还没有提交');
   if (latest.status === 'pending') return { feedbackId: latest.id };
-  const content = currentContent(repos, attempt, spec.artifactKind);
-  return { feedbackId: startFeedback(repos, attemptId, machineCheck(spec.artifactKind, content, spec), exercise, deps) };
+  const content = feedbackContent(repos, attempt, spec.artifactKind, latest.versionId);
+  return { feedbackId: startFeedback(repos, attemptId, latest.versionId, machineCheck(spec.artifactKind, content, spec), exercise, deps) };
+}
+
+/** 反馈针对的内容：有版本就用版本快照（提交后继续修改不影响它），否则用这一轮的当前内容 */
+function feedbackContent(repos: Repos, attempt: AttemptRow, kind: ArtifactKind, versionId: string | null): ArtifactContent {
+  const version = versionId ? repos.practice.getVersion(versionId) : undefined;
+  if (!version) return currentContent(repos, attempt, kind);
+  const parsed = parseArtifactContent(kind, JSON.parse(version.snapshot));
+  return parsed.ok ? parsed.content : currentContent(repos, attempt, kind);
 }
 
 function failureOf(error: unknown): { code: string; message: string } {
@@ -325,7 +352,7 @@ function failureOf(error: unknown): { code: string; message: string } {
 async function generateFeedback(repos: Repos, feedbackId: string, model: ModelRef, deps: FeedbackDeps): Promise<void> {
   const row = repos.practice.getFeedback(feedbackId)!;
   const { attempt, exercise, spec } = exerciseOfAttempt(repos, row.attemptId);
-  const content = currentContent(repos, attempt, spec.artifactKind);
+  const content = feedbackContent(repos, attempt, spec.artifactKind, row.versionId);
   const hard = (JSON.parse(row.report) as FeedbackReport).hard;
   const fail = (failure: { code: string; message: string }): void => {
     repos.practice.finishFeedback(feedbackId, { report: row.report, status: 'failed', error: JSON.stringify(failure) });
