@@ -1,5 +1,4 @@
 import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 
 /**
  * 测试用的 OpenAI 兼容模型：按脚本逐步调用工具，每步之间留出间隔，
@@ -110,7 +109,8 @@ export async function startFakeModel(stepDelayMs = 350, streamDelayMs = 90): Pro
       }, stepDelayMs);
     });
   });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
-  const { port } = server.address() as AddressInfo;
+  // 本地服务用 Node 的 fetch 调它：避开 fetch 禁用的端口（S8 §0.2）
+  const { listenLocal } = await import('../packages/server/src/listen');
+  const port = await listenLocal(server);
   return { baseUrl: `http://127.0.0.1:${port}/v1`, close: () => new Promise((resolve) => server.close(() => resolve())) };
 }

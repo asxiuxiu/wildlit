@@ -117,8 +117,8 @@ test('S5：从节点创建练习、空白作答、自动保存与强杀恢复、
     win = await app.firstWindow();
     await win.waitForLoadState('domcontentloaded');
     await size(app, 1440, 900);
-    // 强杀后已保存的 API Key 解不开，先重新填一次；S8 修好后删掉这一步（见 S6-S8.md「S8 · 0.1」）
-    await api(win, 'PATCH', `/v1/sources/${source.id}`, { apiKey: 'test-key' });
+    // 强杀前保存的 API Key 仍可解（S8 §0.1）：下面的提交直接拿到模型反馈
+    expect((await api<Array<{ id: string; keyUnreadable?: boolean; hasKey: boolean }>>(win, 'GET', '/v1/sources')).data.find((item) => item.id === source.id)).toMatchObject({ hasKey: true, keyUnreadable: false });
     await win.getByRole('button', { name: '练习', exact: true }).click();
     await win.getByTestId(`practice-row-${exerciseId}`).click();
     await expect(win.getByTestId('opening-opening')).toHaveValue('他醒来时嘴里全是铁锈味。');

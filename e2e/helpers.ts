@@ -62,19 +62,21 @@ export interface Prepared { dataDir: string; model: FakeModel; app: ElectronAppl
  * 公共准备：导入合成书、配置假模型、跑一次两章分析（假模型几乎不留间隔）。
  * 只走一次界面导入，其余经接口，让每个用例把时间花在它自己要验证的东西上。
  */
-export async function prepareAnalyzed(prefix: string): Promise<Prepared> {
+export async function prepareAnalyzed(prefix: string, env: Record<string, string> = {}): Promise<Prepared> {
   mkdirSync(shots, { recursive: true });
   const dataDir = mkdtempSync(join(tmpdir(), `inkframe-e2e-${prefix}-`));
   const model = await startFakeModel(10, 10);
-  const app = await launch(dataDir);
+  const app = await launch(dataDir, env);
   const win = await open(app);
+  // 首次保存 API Key 要等系统主密钥落盘（S8 §0.1，约 10 秒内），和导入并行，不让每个用例都干等
+  const sourcePromise = api<{ id: string }>(win, 'POST', '/v1/sources', { name: 'fake', protocol: 'openai-chat', baseUrl: model.baseUrl, apiKey: 'test-key', models: [{ id: 'fake-model', displayName: 'Fake', contextWindow: null }] });
   await win.getByTestId('import-book').click();
   await win.getByTestId('choose-file').click();
   await expect(win.getByText('识别章节')).toBeVisible({ timeout: 60_000 });
   await win.getByTestId('wizard-next').click();
   await win.getByTestId('wizard-confirm').click();
   await expect(win.getByTestId('chapter-title')).toHaveText('第1章 夜行', { timeout: 60_000 });
-  const source = (await api<{ id: string }>(win, 'POST', '/v1/sources', { name: 'fake', protocol: 'openai-chat', baseUrl: model.baseUrl, apiKey: 'test-key', models: [{ id: 'fake-model', displayName: 'Fake', contextWindow: null }] })).data;
+  const source = (await sourcePromise).data;
   await api(win, 'PUT', '/v1/settings/default-model', { sourceId: source.id, modelId: 'fake-model' });
   const books = (await api<Array<{ id: string }>>(win, 'GET', '/v1/books')).data;
   const bookId = books[0]!.id;
