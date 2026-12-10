@@ -115,6 +115,10 @@ export const ExerciseDraftSchema = z.object({
   spec: ExerciseSpecSchema,
   /** 镜头声明支持、且已实现的产物 */
   artifactKinds: z.array(ArtifactKindSchema),
+  /** 每种产物的默认限制：切换产物时换成对应的默认值 */
+  constraintsByKind: z.record(ExerciseConstraintsSchema),
+  /** 每种产物能做机器校验的限制项，创建面板只显示这些 */
+  supportedConstraints: z.record(z.array(z.enum(['chapterCount', 'maxNodes', 'maxChars', 'pov', 'forbidden']))),
   /** 推导依据：镜头 exerciseHooks 与节点类型，界面上说明默认值从哪来 */
   derivedFrom: z.string(),
 });
