@@ -24,7 +24,9 @@ export function Rail() {
                 ? view.kind === 'practice' || view.kind === 'practice-new'
                 : item.key === 'method'
                   ? view.kind === 'method' || view.kind === 'method-edit'
-                  : view.kind === 'future' && view.section === item.key;
+                  : item.key === 'records'
+                    ? view.kind === 'records'
+                    : view.kind === 'future' && view.section === item.key;
           return (
             <button
               key={item.key}
@@ -38,6 +40,7 @@ export function Rail() {
                 if (item.key === 'library') setView({ kind: 'library' });
                 else if (item.key === 'practice') setView({ kind: 'practice' });
                 else if (item.key === 'method') setView({ kind: 'method' });
+                else if (item.key === 'records') setView({ kind: 'records' });
                 else setView({ kind: 'future', section: item.key });
               }}
             >

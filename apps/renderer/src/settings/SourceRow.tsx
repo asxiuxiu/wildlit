@@ -28,7 +28,11 @@ export function SourceRow({ source, onEdit, onRemove, removing }: Props) {
           <span aria-hidden="true">·</span>
           <span>{source.models.length} 个模型</span>
           <span aria-hidden="true">·</span>
-          <span className="mono">{source.maskedKey ?? '未保存密钥'}</span>
+          {source.keyUnreadable ? (
+            <span className="badge" data-tone="danger" data-testid="key-unreadable" title="密文还在，但这台电脑上的系统安全存储解不开它">Key 读不出 · 请重新填写</span>
+          ) : (
+            <span className="mono">{source.maskedKey ?? '未保存密钥'}</span>
+          )}
           {source.hasDevKey ? (
             <>
               <span aria-hidden="true">·</span>

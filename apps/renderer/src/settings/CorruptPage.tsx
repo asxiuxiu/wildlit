@@ -1,0 +1,29 @@
+import { useQuery } from '@tanstack/react-query';
+import type { WorkspaceStatus } from '@inkframe/shared';
+import { api } from '../lib/api';
+import { Mochi } from '../workbench/Mochi';
+import { RestorePanel } from './WorkspacePages';
+
+/**
+ * 工作区数据库损坏（S8 验收 7）：不进工作台、不静默清空、不动原文件。
+ * 说明发生了什么，给出从备份恢复到新目录的入口；校验通过后切过去。
+ */
+export function CorruptPage({ status }: { status: WorkspaceStatus }) {
+  const backups = useQuery({ queryKey: ['backups'], queryFn: api.listBackups, staleTime: 10_000 });
+  return (
+    <div className="corrupt-page" data-testid="corrupt-page">
+      <section className="corrupt-card" role="alert">
+        <Mochi />
+        <h1>工作区数据库已损坏</h1>
+        <p>{status.problem?.message ?? '数据库无法打开。'}</p>
+        <p className="meta">原文件没有被改动或清空，位置：</p>
+        <p className="path-line mono">{status.dataDir}</p>
+        <h2>从备份恢复</h2>
+        {backups.isLoading ? <div className="skeleton" style={{ width: '60%' }} /> : null}
+        {backups.data && backups.data.length === 0 ? <p className="meta">备份目录里没有备份。可以用「选择其他备份文件…」指定别处的备份。</p> : null}
+        <RestorePanel backups={backups.data ?? []} />
+        <p className="meta mono">{status.problem?.code}</p>
+      </section>
+    </div>
+  );
+}

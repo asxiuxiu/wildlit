@@ -23,8 +23,11 @@ export function useSettings() {
       const previous = queryClient.getQueryData<Settings>(['settings']);
       if (previous) {
         queryClient.setQueryData<Settings>(['settings'], {
+          ...previous,
           theme: patch.theme ?? previous.theme,
           typography: { ...previous.typography, ...(patch.typography ?? {}) },
+          ...(patch.appearance || previous.appearance ? { appearance: { density: 'comfortable', reduceMotion: 'system', ...previous.appearance, ...(patch.appearance ?? {}) } } : {}),
+          ...(patch.diagnostics !== undefined ? { diagnostics: patch.diagnostics } : {}),
         });
       }
       return { previous };

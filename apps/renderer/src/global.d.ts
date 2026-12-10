@@ -8,6 +8,10 @@ export interface AppBridge {
   onCoreStatus?: (listener: (state: 'up' | 'down') => void) => () => void;
   restartCore?: () => Promise<{ ok: boolean }>;
   quit?: () => void;
+  switchWorkspace?: (dir: string) => Promise<{ ok: boolean; message?: string }>;
+  showItem?: (path: string) => Promise<boolean>;
+  pickBackup?: () => Promise<string | null>;
+  pickImport?: () => Promise<string | null>;
 }
 
 declare global {

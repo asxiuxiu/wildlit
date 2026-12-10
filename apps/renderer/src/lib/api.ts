@@ -1,4 +1,14 @@
 import type {
+  BackupSummary,
+  CreateBackupResponse,
+  DiagnosticsSummary,
+  ExportFormat,
+  ExportResult,
+  ImportResult,
+  MaintenanceResult,
+  RecordsResponse,
+  RestoreReport,
+  WorkspaceStatus,
   CreateMethodRequest,
   Method,
   MethodDetail,
@@ -464,6 +474,30 @@ export const api = {
   },
 
   dismissMethodDraft: (id: string) => request<{ ok: true }>(`/v1/method-drafts/${encodeURIComponent(id)}`, json('DELETE')),
+
+  workspaceStatus: () => request<WorkspaceStatus>('/v1/workspace'),
+
+  createBackup: () => request<CreateBackupResponse>('/v1/backup', json('POST')),
+
+  listBackups: () => request<BackupSummary[]>('/v1/backups'),
+
+  restoreBackup: (backup: string, targetDir?: string) => request<RestoreReport>('/v1/restore', json('POST', { backup, ...(targetDir ? { targetDir } : {}) })),
+
+  exportWorkspace: (format: ExportFormat, bookId?: string) => request<ExportResult>('/v1/export', json('POST', { format, ...(bookId ? { bookId } : {}) })),
+
+  importWorkspace: (path: string) => request<ImportResult>('/v1/import', json('POST', { path })),
+
+  diagnostics: () => request<DiagnosticsSummary>('/v1/diagnostics'),
+
+  setDiagnostics: (enabled: boolean) => request<DiagnosticsSummary>('/v1/diagnostics', json('PUT', { enabled })),
+
+  exportDiagnostics: () => request<{ name: string; path: string; count: number }>('/v1/diagnostics/export', json('POST')),
+
+  clearCache: () => request<MaintenanceResult>('/v1/maintenance/clear-cache', json('POST')),
+
+  reindex: () => request<MaintenanceResult>('/v1/maintenance/reindex', json('POST')),
+
+  records: () => request<RecordsResponse>('/v1/records'),
 };
 
 /**
@@ -579,6 +613,23 @@ export function onCoreStatus(listener: (state: 'up' | 'down') => void): () => vo
   const bridge = window.inkframe;
   if (!bridge?.onCoreStatus) return () => undefined;
   return bridge.onCoreStatus(listener);
+}
+
+/** 在文件夹中显示：只在桌面应用里可用 */
+export async function showItem(path: string): Promise<boolean> {
+  return (await window.inkframe?.showItem?.(path)) ?? false;
+}
+
+export async function switchWorkspace(dir: string): Promise<{ ok: boolean; message?: string }> {
+  return (await window.inkframe?.switchWorkspace?.(dir)) ?? { ok: false, message: '只能在桌面应用里切换工作区' };
+}
+
+export async function pickBackup(): Promise<string | null> {
+  return (await window.inkframe?.pickBackup?.()) ?? null;
+}
+
+export async function pickImport(): Promise<string | null> {
+  return (await window.inkframe?.pickImport?.()) ?? null;
 }
 
 export async function restartCore(): Promise<void> {

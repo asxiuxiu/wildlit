@@ -8,7 +8,7 @@ import { ImportWizard } from './library/ImportWizard';
 import { LibraryPage } from './library/LibraryPage';
 import { ReslicePage } from './library/ReslicePage';
 import { api, getHandshake } from './lib/api';
-import { applyTheme, applyTypography } from './lib/theme';
+import { applyAppearance, applyTheme, applyTypography } from './lib/theme';
 import { useSettings } from './lib/useSettings';
 import { Reader } from './reader/Reader';
 import { SettingsPage } from './settings/SettingsPage';
@@ -20,6 +20,9 @@ import { RecoveryBanner } from './practice/RecoveryBanner';
 import { VersionView } from './practice/VersionView';
 import { MethodEditor, SuggestionPanel } from './methods/MethodEditor';
 import { DraftsPanel, MethodFilters, MethodsPage } from './methods/MethodsPage';
+import { RecordsPage } from './records/RecordsPage';
+import { CorruptPage } from './settings/CorruptPage';
+import { useWorkspaceStatus } from './settings/WorkspacePages';
 import { CreateExercise } from './practice/CreateExercise';
 import { PracticeList } from './practice/PracticeList';
 import { FuturePage } from './workbench/FuturePage';
@@ -34,8 +37,9 @@ export function App() {
   const { settings } = useSettings();
   const evidenceFocus = useGraphUi((state) => state.evidenceFocus);
   const booted = useRef(false);
+  const workspace = useWorkspaceStatus();
 
-  useEffect(() => { applyTheme(settings.theme); applyTypography(settings.typography); }, [settings]);
+  useEffect(() => { applyTheme(settings.theme); applyTypography(settings.typography); applyAppearance(settings.appearance); }, [settings]);
   useEffect(() => {
     if (booted.current) return;
     if (view.kind !== 'library') { booted.current = true; return; }
@@ -57,6 +61,9 @@ export function App() {
   let handshakeError: Error | null = null;
   try { getHandshake(); } catch (error) { handshakeError = error as Error; }
   if (handshakeError) return <div className="fatal-empty"><h1>没有拿到本地服务地址</h1><p>请通过桌面应用启动墨构；浏览器直接打开时无法连接本地服务。</p><p className="mono meta">{handshakeError.message}</p></div>;
+
+  // 数据库损坏：不进工作台，只给恢复入口（S8 验收 7）
+  if (workspace.data?.state === 'corrupt') return <CorruptPage status={workspace.data} />;
 
   const reading = view.kind === 'reader' || view.kind === 'reslice';
   const analysis = view.kind === 'analysis';
@@ -81,6 +88,7 @@ export function App() {
       {view.kind === 'practice-new' ? <CreateExercise key={JSON.stringify(view.source)} source={view.source} {...(view.back ? { back: view.back } : {})} /> : null}
       {view.kind === 'method' ? <MethodsPage {...(view.methodId ? { methodId: view.methodId } : {})} /> : null}
       {methodEdit ? <MethodEditor key={JSON.stringify([methodEdit.source, methodEdit.methodId, methodEdit.draftId])} {...(methodEdit.source ? { source: methodEdit.source } : {})} {...(methodEdit.methodId ? { methodId: methodEdit.methodId } : {})} {...(methodEdit.draftId ? { draftId: methodEdit.draftId } : {})} {...(methodEdit.back ? { back: methodEdit.back } : {})} /> : null}
+      {view.kind === 'records' ? <RecordsPage /> : null}
       {view.kind === 'future' ? <FuturePage section={view.section} /> : null}
     </Shell>
   );

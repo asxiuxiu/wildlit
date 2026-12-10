@@ -16,6 +16,8 @@ export type View =
   | { kind: 'method'; methodId?: string }
   /** 方法编辑器：新建（带来源，可带采纳的 AI 草稿）或编辑已有方法；back 是取消时回到的地方 */
   | { kind: 'method-edit'; source?: MethodSourceRef; methodId?: string; draftId?: string; back?: View }
+  /** 记录：最近工作、恢复点、延迟复测 */
+  | { kind: 'records' }
   | { kind: 'future'; section: 'method' | 'records' | 'settings' };
 
 export interface PendingRun {
