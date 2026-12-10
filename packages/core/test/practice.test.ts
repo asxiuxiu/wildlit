@@ -12,10 +12,10 @@ const opening = (fields: Partial<OpeningContent['fields']> = {}): OpeningContent
 };
 
 describe('产物注册表', () => {
-  it('只实现开篇结构与正文，其余抛未实现', () => {
-    expect(registeredArtifactKinds().sort()).toEqual(['opening', 'prose']);
+  it('实现开篇结构、正文与场景清单，其余抛未实现', () => {
+    expect(registeredArtifactKinds().sort()).toEqual(['opening', 'prose', 'scene_list']);
     expect(() => getArtifactDef('outline')).toThrow(ArtifactNotImplementedError);
-    expect(() => getArtifactDef('scene_list')).toThrow(ArtifactNotImplementedError);
+    expect(() => getArtifactDef('custom')).toThrow(ArtifactNotImplementedError);
   });
 
   it('空白判定：开篇 8 个字段全为空字符串，正文所有段落为空', () => {
@@ -98,7 +98,7 @@ describe('默认练习推导', () => {
     const draft = deriveExerciseDraft({ lens, nodes: [{ type: 'expectation', typeLabel: '期待', title: '被数到的会是谁', attrs: {} }], evidenceIds: ['e1'] });
     expect(draft.title).toBe('期待 · 被数到的会是谁');
     expect(draft.spec.goal).toContain('被数到的会是谁');
-    expect(draft.artifactKinds).toEqual(['opening', 'prose']);
+    expect(draft.artifactKinds).toEqual(['opening', 'prose', 'scene_list']);
     expect(draft.spec.artifactKind).toBe('opening');
     expect(draft.spec.feedbackFocus).toEqual(['期待链', '章末钩子', '信息投放']);
     expect(draft.spec.constraints.forbidden).toEqual(['金手指']);
@@ -134,5 +134,46 @@ describe('版本比较', () => {
       ['§1', 'same'], ['§2', 'added'], ['§3', 'same'], ['§4', 'removed'],
     ]);
     expect(compareParagraphs(['a', 'b'], ['a', 'b2']).map((item) => item.status)).toEqual(['same', 'modified']);
+  });
+});
+
+describe('场景清单', () => {
+  const scene = (id: string, patch: Partial<Record<'title' | 'goal' | 'obstacle' | 'turn' | 'result' | 'link', string>> = {}) => ({ id, title: '', goal: '', obstacle: '', turn: '', result: '', link: '', ...patch });
+  const def = getArtifactDef('scene_list');
+
+  it('空白判定与 schema：一场空白戏是空白，重复 id 拒绝', () => {
+    expect(def.isEmpty(def.empty())).toBe(true);
+    expect(def.isEmpty({ scenes: [scene('s1'), scene('s2', { goal: '找到钥匙' })] } as never)).toBe(false);
+    expect(parseArtifactContent('scene_list', { scenes: [scene('s1'), scene('s1')] }).ok).toBe(false);
+    expect(parseArtifactContent('scene_list', { scenes: [scene('x1')] }).ok).toBe(false);
+    expect(parseArtifactContent('scene_list', { scenes: [scene('s3')] }).ok).toBe(true);
+  });
+
+  it('机器校验：场景数上限与三栏完整，定位到缺的那一栏', () => {
+    const content = { scenes: [scene('s1', { title: '雨夜敲门', goal: '借宿', obstacle: '店主拒绝', result: '被收留' }), scene('s4', { title: '柴房', goal: '躲过搜查' })] };
+    const checks = machineCheck('scene_list', content as never, spec({ artifactKind: 'scene_list', constraints: { maxNodes: 1 } }));
+    expect(checks.find((check) => check.id === 'sceneCount')).toMatchObject({ ok: false, actual: '2 场', target: { kind: 'field', path: 's4.title' } });
+    const complete = checks.find((check) => check.id === 'scenesComplete')!;
+    expect(complete).toMatchObject({ ok: false, target: { kind: 'field', path: 's4.obstacle' } });
+    expect(complete.actual).toContain('场景 2 缺阻碍、结果');
+    expect(isValidTarget('scene_list', content as never, { kind: 'field', path: 's4.turn' })).toBe(true);
+    expect(isValidTarget('scene_list', content as never, { kind: 'field', path: 's9.turn' })).toBe(false);
+    expect(artifactPromptText('scene_list', content as never)).toContain('[field:s1.goal] 场景 1 · 目标：借宿');
+  });
+
+  it('比较按场景 id 对齐：只换顺序不算改动，改了的栏标出', () => {
+    const a = { scenes: [scene('s1', { title: '甲', goal: '一' }), scene('s2', { title: '乙', goal: '二' })] };
+    const b = { scenes: [scene('s2', { title: '乙', goal: '二改' }), scene('s1', { title: '甲', goal: '一' })] };
+    const items = def.compare(a as never, b as never);
+    expect(items.filter((item) => item.status !== 'same').map((item) => item.key)).toEqual(['s2.goal']);
+    expect(items.find((item) => item.key === 's1.title')!.label).toBe('场景 1 → 2 · 这场戏');
+  });
+
+  it('场景节点默认产物是场景清单', () => {
+    const draft = deriveExerciseDraft({ lens: { name: '章纲与场景', exerciseHooks: { artifactKinds: ['scene_list', 'prose'], feedbackFocus: ['场景承接'] } }, nodes: [{ type: 'scene', typeLabel: '场景', title: '借刀逼出底牌', attrs: {} }], evidenceIds: [] });
+    expect(draft.spec.artifactKind).toBe('scene_list');
+    expect(draft.spec.constraints.maxNodes).toBe(6);
+    expect(draft.spec.goal).toContain('借刀逼出底牌');
+    expect(draft.spec.feedbackFocus).toContain('场景目标');
   });
 });

@@ -9,9 +9,12 @@ import { readBlocks } from '../src/agent/tools/readBlocks';
 import { listChapters } from '../src/agent/tools/listChapters';
 import { createNode } from '../src/agent/tools/createNode';
 import { parseToolInput } from '../src/agent/tools/definitions';
-import { ANGLE_LIMIT, buildFullPrompt, buildLensPrompt } from '../src/agent/harness/prompt';
+import { ANGLE_LIMIT, angleRule, buildFullPrompt, buildLensPrompt } from '../src/agent/harness/prompt';
 import { LensSpecSchema } from '@inkframe/core';
 import golden3 from '../../core/src/lens/builtins/golden3.json';
+import scenes from '../../core/src/lens/builtins/scenes.json';
+import ask from '../../core/src/lens/builtins/ask.json';
+import { startRun } from '../src/agent/harness/run';
 import type { ToolContext } from '../src/agent/tools/context';
 
 const cleanups: Array<() => void> = [];
@@ -135,5 +138,36 @@ describe('create_edge 每对节点一条', () => {
     const other = createEdge(ctx, { from: b.id, to: a.id, type: 'foreshadows', note: '反方向' });
     expect(other).toMatchObject({ ok: false, reason: 'pair_exists' });
     expect(ctx.repos.edges.listByRun(ctx.runId)).toHaveLength(1);
+  });
+});
+
+describe('章纲与场景、自由提问', () => {
+  it('场景按章按实际数量建，章纲按章一个；黄金三章的说法不变', () => {
+    const lens = LensSpecSchema.parse(scenes);
+    expect(angleRule(lens, 'quick')).toBe('章纲按章各一个；场景每章按原文实际数量建，通常 2–6 个');
+    expect(angleRule(LensSpecSchema.parse(golden3), 'quick')).toBe('每个角度只建一个节点（章末钩子按章各一个）');
+    const prompt = buildLensPrompt(lens);
+    expect(prompt).toContain('scene（场景）');
+    expect(prompt).toContain('transitions（切换）');
+    expect(prompt).toContain('goal: string, obstacle: string, turn: string, result: string, aftermath: string');
+  });
+
+  it('自由提问把读者的问题写进镜头段与每个角度', () => {
+    const lens = LensSpecSchema.parse(ask);
+    const full = buildFullPrompt({ lens, bookTitle: '书', chapterFrom: 1, chapterTo: 1, totalChars: 100, question: '这段日常为什么不水？' });
+    expect(full.messages[0]!.content).toContain('读者的问题：这段日常为什么不水？');
+    expect(full.messages[0]!.content).toContain('回答：读者的问题「这段日常为什么不水？」的一个方面');
+    expect(full.messages[2]!.content).toContain('发现节点 2–4 个');
+  });
+
+  it('自由提问没有问题时拒绝启动；问题跟着运行保存', async () => {
+    const ctx = setup();
+    const spec = LensSpecSchema.parse(ask);
+    ctx.repos.lens.insert({ key: spec.key, version: spec.version, name: spec.name, spec: JSON.stringify(spec), builtin: true });
+    ctx.repos.sources.insert({ id: 'src_test', name: '测试', protocol: 'openai-chat', baseUrl: 'http://127.0.0.1:9', models: [] });
+    const input = { bookId: ctx.bookId, lensKey: 'ask', lensVersion: 1, scope: ctx.scope, model: { sourceId: 'src_test', modelId: 'm' }, question: '  ' };
+    await expect(startRun(ctx.repos, input)).rejects.toThrow('QUESTION_REQUIRED');
+    const run = ctx.repos.runs.insert({ bookId: ctx.bookId, lensId: ctx.repos.lens.getByKey('ask', 1)!.id, lensVersion: 1, scope: JSON.stringify(ctx.scope), modelRef: '{}', question: '为什么不水' });
+    expect(ctx.repos.runs.get(run.id)!.question).toBe('为什么不水');
   });
 });

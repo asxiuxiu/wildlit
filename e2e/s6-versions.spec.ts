@@ -30,9 +30,9 @@ test('S6：多次提交成版本、冻结拦截、基于版本重写、字段比
 
     // 验收 5：冻结后再编辑被拦截，提示新建一轮
     await win.getByTestId('attempt-freeze').click();
-    await win.getByRole('button', { name: '冻结', exact: true }).click();
+    await win.getByRole('button', { name: '定稿', exact: true }).click();
     await expect(win.getByTestId('attempt-readonly-note')).toContainText('要改请基于它新建一轮');
-    await expect(rail.getByTestId('version-1-3')).toContainText('冻结');
+    await expect(rail.getByTestId('version-1-3')).toContainText('定稿');
     const attempt1 = (await api<{ attempts: Array<{ id: string }> }>(win, 'GET', `/v1/exercises/${exerciseId}`)).data.attempts[0]!.id;
     const blocked = await api<{ error: { code: string; message: string } }>(win, 'POST', `/v1/attempts/${attempt1}/autosave`, { content: { fields: { opening: '改', protagonist: '', desire: '', predicament: '', firstConflict: '', infoDelivery: '', expectation: '', hook: '' } } });
     expect(blocked.status).toBe(409);

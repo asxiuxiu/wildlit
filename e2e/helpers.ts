@@ -81,7 +81,7 @@ export async function prepareAnalyzed(prefix: string, env: Record<string, string
   const books = (await api<Array<{ id: string }>>(win, 'GET', '/v1/books')).data;
   const bookId = books[0]!.id;
   await api(win, 'POST', '/v1/lens/seed-builtins');
-  const lens = (await api<Array<{ key: string; version: number }>>(win, 'GET', '/v1/lens')).data[0]!;
+  const lens = (await api<Array<{ key: string; version: number }>>(win, 'GET', '/v1/lens')).data.find((item) => item.key === 'golden3')!;
   const run = (await api<{ runId: string }>(win, 'POST', '/v1/runs', { bookId, lensKey: lens.key, lensVersion: lens.version, scope: { bookId, chapterFrom: 1, chapterTo: 2 }, model: { sourceId: source.id, modelId: 'fake-model' } })).data;
   await expect.poll(async () => (await api<{ status: string }>(win, 'GET', `/v1/runs/${run.runId}`)).data.status, { timeout: 60_000 }).toBe('done');
   return { dataDir, model, app, win, sourceId: source.id, runId: run.runId, bookId };

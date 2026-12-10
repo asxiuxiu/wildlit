@@ -201,7 +201,7 @@ test('S4：讨论、我的结论、编辑与修订、失效提示、冲突、审
     await editTitle('醒来的他', '醒来却动不了的他');
     await card(win, '被数到的会是谁').click();
     await expect(win.getByTestId('stale-banner')).toBeVisible();
-    await expect(win.getByTestId('stale-banner')).toContainText('下层 1 个节点已变化');
+    await expect(win.getByTestId('stale-banner')).toContainText('下层 1 张卡片已变化');
     await expect(win.getByTestId('stale-banner')).toContainText('醒来却动不了的他');
     await expect(card(win, '被数到的会是谁').locator('.node-card-fold')).toBeVisible();
     expect(await byTitle('被数到的会是谁')).toMatchObject({ validity: 'potentially_stale', summary: parentBefore.summary, updatedAt: parentBefore.updatedAt });
@@ -225,7 +225,7 @@ test('S4：讨论、我的结论、编辑与修订、失效提示、冲突、审
     await expect(win.getByTestId('run-recheck')).toBeVisible();
     const recheckRun = (await api<Array<{ id: string; target: { nodeId: string } | null }>>(win, 'GET', `/v1/books/${(await api<Array<{ id: string }>>(win, 'GET', '/v1/books')).data[0]!.id}/runs`)).data.find((run) => run.target)!;
     await api(win, 'POST', `/v1/runs/${recheckRun.id}/cancel`);
-    await win.getByTestId('recheck-banner').getByRole('button', { name: '回到原节点' }).click();
+    await win.getByTestId('recheck-banner').getByRole('button', { name: '回到原卡片' }).click();
     await expect(inspector(win)).toContainText('被数到的会是谁');
     await expect(win.getByTestId('stale-banner')).toBeVisible();
 
@@ -303,7 +303,7 @@ test('S4：讨论、我的结论、编辑与修订、失效提示、冲突、审
     await size(app, 1440, 900, 2);
     await win.waitForTimeout(400);
     await noHorizontalOverflow(win);
-    await win.getByRole('button', { name: '打开节点详情' }).click();
+    await win.getByRole('button', { name: '打开卡片详情' }).click();
     const drawer = win.locator('.context-drawer');
     await expect(drawer.getByTestId('discussion-panel')).toBeVisible();
     await expect(drawer.getByTestId('composer-input')).toBeInViewport();

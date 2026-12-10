@@ -120,7 +120,7 @@ describe('S6 版本、重写与比较', () => {
     const next = (await context.call<{ attemptId: string }>('POST', `/v1/exercises/${context.exerciseId}/rewrite`, {})).data.attemptId;
     await context.call('POST', `/v1/attempts/${next}/autosave`, { content: fields({ opening: '开篇', expectation: '读者想知道他为什么不敢用那把刀', hook: '刀柄上刻着他的名字' }) });
     const diff = (await context.call<Comparison>('GET', `/v1/versions/${frozen}/diff?against=${encodeURIComponent(`attempt:${next}`)}`)).data;
-    expect(diff.left).toMatchObject({ round: 1, frozen: true, live: false, label: '第 1 轮 · 冻结' });
+    expect(diff.left).toMatchObject({ round: 1, frozen: true, live: false, label: '第 1 轮 · 定稿' });
     expect(diff.right).toMatchObject({ round: 2, live: true, label: '第 2 轮 · 当前草稿' });
     const byKey = Object.fromEntries(diff.items.map((item) => [item.key, item]));
     expect(byKey.expectation).toMatchObject({ status: 'modified', left: '读者想知道他能否脱身', right: '读者想知道他为什么不敢用那把刀' });

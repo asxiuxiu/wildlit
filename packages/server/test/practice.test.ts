@@ -121,7 +121,7 @@ describe('S5 练习', () => {
     expect(data.spec).toMatchObject({ artifactKind: 'opening', material: 'new', allowReference: true, feedbackFocus: ['期待链', '章末钩子', '信息投放'] });
     expect(data.spec.goal).toContain('被数到的会是谁');
     expect(data.spec.sourceEvidenceIds).toHaveLength(1);
-    expect(data.artifactKinds).toEqual(['opening', 'prose']);
+    expect(data.artifactKinds).toEqual(['opening', 'prose', 'scene_list']);
     expect(data.supportedConstraints.opening).not.toContain('chapterCount');
     expect(fingerprint(context.repos, tables)).toBe(before);
     expect(context.model.state.bodies).toHaveLength(0);
