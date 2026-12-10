@@ -30,6 +30,10 @@ interface GraphUiState {
   setView: (view: ViewKey) => void;
   selection: string | null;
   select: (id: string | null) => void;
+  /** 图谱多选（Ctrl/Cmd+点击），用来「以所选节点组成练习」 */
+  picks: string[];
+  togglePick: (id: string) => void;
+  clearPicks: () => void;
   evidenceIndex: number;
   setEvidenceIndex: (index: number) => void;
   filters: GraphFilters;
@@ -69,6 +73,13 @@ export const useGraphUi = create<GraphUiState>((set, get) => ({
   setView: (view) => { window.localStorage.setItem('inkframe:graph:view', view); set({ view }); },
   selection: null,
   select: (id) => set((state) => (state.selection === id ? {} : { selection: id, evidenceIndex: 0 })),
+  picks: [],
+  togglePick: (id) => set((state) => {
+    // 第一次 Ctrl+点击时把当前选中的节点也算进来
+    const base = state.picks.length === 0 && state.selection && state.selection !== id ? [state.selection] : state.picks;
+    return { picks: base.includes(id) ? base.filter((item) => item !== id) : [...base, id] };
+  }),
+  clearPicks: () => set({ picks: [] }),
   evidenceIndex: 0,
   setEvidenceIndex: (index) => set({ evidenceIndex: index }),
   filters: emptyFilters(),

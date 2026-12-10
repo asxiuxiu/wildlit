@@ -3,6 +3,7 @@ import type { Conclusion, GraphNode } from '@inkframe/shared';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { api } from '../../lib/api';
 import { queryClient } from '../../lib/queryClient';
+import { openCreateExercise } from '../../practice/start';
 import { useNodeConclusions } from '../discussion';
 import { errorText, refreshNode } from '../edit';
 import { ReviewTag, StateGlyph } from '../StateBadges';
@@ -68,6 +69,7 @@ export function ConclusionList({ node, onWrite }: ConclusionListProps) {
               <div className="conclusion-actions">
                 {!item.primary ? <button type="button" className="btn-text" onClick={() => void mutate(() => api.patchConclusion(item.id, { primaryFlag: true }))} data-testid={`conclusion-primary-${index}`}>设为主结论</button> : null}
                 <button type="button" className="btn-text" onClick={() => onWrite(item)}>编辑</button>
+                <button type="button" className="btn-text" onClick={() => openCreateExercise({ sourceKind: 'conclusion', sourceId: item.id })} data-testid={`conclusion-practice-${index}`}>用这条结论练习</button>
                 <button type="button" className="btn-text btn-text-danger" onClick={() => setRemoving(item)}>删除</button>
               </div>
             </li>

@@ -13,6 +13,9 @@ import { useSettings } from './lib/useSettings';
 import { Reader } from './reader/Reader';
 import { SettingsPage } from './settings/SettingsPage';
 import { useUi } from './store';
+import { AttemptPage, PracticeFeedbackSlot, PracticeSidebar } from './practice/AttemptPage';
+import { CreateExercise } from './practice/CreateExercise';
+import { PracticeList } from './practice/PracticeList';
 import { FuturePage } from './workbench/FuturePage';
 import { Inspector } from './workbench/Inspector';
 import { Sidebar } from './workbench/Sidebar';
@@ -51,16 +54,20 @@ export function App() {
 
   const reading = view.kind === 'reader' || view.kind === 'reslice';
   const analysis = view.kind === 'analysis';
-  const sidebar = reading ? (close: () => void) => <Sidebar onSelect={close} /> : analysis ? (close: () => void) => <AnalysisIndex onSelect={close} /> : undefined;
-  const inspector = view.kind === 'reader' && evidenceFocus ? <EvidencePanel /> : reading ? <Inspector /> : analysis ? <AnalysisInspector /> : undefined;
+  const attempt = view.kind === 'practice' && view.exerciseId ? { exerciseId: view.exerciseId, ...(view.attemptId ? { attemptId: view.attemptId } : {}) } : null;
+  const sidebar = reading ? (close: () => void) => <Sidebar onSelect={close} /> : analysis ? (close: () => void) => <AnalysisIndex onSelect={close} /> : attempt ? () => <PracticeSidebar {...attempt} /> : undefined;
+  const inspector = view.kind === 'reader' && evidenceFocus ? <EvidencePanel /> : reading ? <Inspector /> : analysis ? <AnalysisInspector /> : attempt ? <PracticeFeedbackSlot {...attempt} /> : undefined;
   return (
-    <Shell sidebar={sidebar} inspector={inspector} dock={analysis ? <AnalysisDock /> : undefined} layout={analysis ? 'analysis' : 'reader'}>
+    <Shell sidebar={sidebar} inspector={inspector} dock={analysis ? <AnalysisDock /> : undefined} layout={analysis ? 'analysis' : attempt ? 'practice' : 'reader'}>
       {view.kind === 'library' ? <LibraryPage /> : null}
       {view.kind === 'import' ? <ImportWizard onDone={(bookId) => { setCurrentChapter(1); setView({ kind: 'reader', bookId }); }} onCancel={() => setView({ kind: 'library' })} /> : null}
       {view.kind === 'reader' ? <Reader bookId={view.bookId} initialOrdinal={view.chapterOrdinal} /> : null}
       {view.kind === 'reslice' ? <ReslicePage bookId={view.bookId} /> : null}
       {view.kind === 'analysis' ? <AnalysisPage /> : null}
       {view.kind === 'settings' ? <SettingsPage /> : null}
+      {view.kind === 'practice' && !attempt ? <PracticeList /> : null}
+      {attempt ? <AttemptPage key={attempt.exerciseId} {...attempt} /> : null}
+      {view.kind === 'practice-new' ? <CreateExercise key={JSON.stringify(view.source)} source={view.source} {...(view.back ? { back: view.back } : {})} /> : null}
       {view.kind === 'future' ? <FuturePage section={view.section} /> : null}
     </Shell>
   );

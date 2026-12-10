@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MORE_QUICK, PRIMARY_QUICK, QUICK_PROMPTS, type QuickAsk } from '@inkframe/shared';
+import { openCreateExercise } from '../../practice/start';
 import { useGraphUi } from '../state';
 
 /** 快捷提问只预填输入框并聚焦，不直接发送（S4 §2.1） */
@@ -55,6 +56,7 @@ export function QuickAskBar({ nodeId }: { nodeId: string }) {
         <span>对这一点有疑问？说说你的看法</span>
         <span className="quick-start-action">开始讨论</span>
       </button>
+      <button type="button" className="quick-practice" onClick={() => openCreateExercise({ sourceKind: 'node', sourceId: nodeId })} data-testid="practice-quick">针对此内容练习</button>
     </div>
   );
 }

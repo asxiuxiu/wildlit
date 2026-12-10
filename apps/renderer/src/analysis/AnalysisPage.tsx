@@ -13,6 +13,7 @@ import { GraphCanvas } from '../graph/canvas/GraphCanvas';
 import { StructureTree } from '../graph/tree/StructureTree';
 import { NodeTable } from '../graph/table/NodeTable';
 import { MismatchDialog } from '../graph/inspector/MismatchDialog';
+import { PickBar } from '../graph/PickBar';
 import { goto } from '../reader/jump';
 import { readStats } from './timeline';
 import { ScopeRequestDialog } from './ScopeRequestDialog';
@@ -200,7 +201,7 @@ export function AnalysisPage() {
   return (
     <div className="analysis-page" data-testid="analysis-page">
       {header}
-      <div className="graph-body">{body}</div>
+      <div className="graph-body">{body}<PickBar runId={runId} /></div>
       {run.data?.status === 'awaiting_scope' && run.data.scopeRequest ? <ScopeRequestDialog runId={run.data.id} request={run.data.scopeRequest} chapters={chapters.data ?? []} /> : null}
       {starting ? <StartRunDialog bookId={bookId} defaultFrom={run.data?.scope.chapterFrom ?? 1} defaultTo={run.data?.scope.chapterTo ?? 3} onCancel={() => setStarting(false)} onStarted={(id) => { setStarting(false); setView({ kind: 'analysis', bookId, runId: id }); useGraphUi.setState({ selection: null }); }} /> : null}
       {mismatch ? <MismatchDialog evidence={mismatch} runId={runId} onClose={() => setMismatch(null)} /> : null}

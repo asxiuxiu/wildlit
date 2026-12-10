@@ -10,18 +10,21 @@ export type NodeCardData = {
   /** 本次打开后才由真实事件创建的节点，原地淡入 */
   entering: boolean;
   related: boolean;
+  /** Ctrl/Cmd+点击多选中 */
+  picked?: boolean;
 };
 
 export type NodeCardNode = Node<NodeCardData, 'card'>;
 
 function NodeCardImpl({ data, selected }: NodeProps<NodeCardNode>) {
-  const { node, evidenceTotal, evidenceLocated, entering, related } = data;
+  const { node, evidenceTotal, evidenceLocated, entering, related, picked = false } = data;
   const stale = node.validity === 'potentially_stale';
   return (
     <div
       className="node-card"
       data-selected={selected}
       data-related={related}
+      data-picked={picked}
       data-stale={stale}
       data-incomplete={node.incomplete}
       data-entering={entering}
@@ -50,6 +53,7 @@ function NodeCardImpl({ data, selected }: NodeProps<NodeCardNode>) {
         {node.incomplete ? null : <EvidenceCount total={evidenceTotal} located={evidenceLocated} />}
       </div>
       {stale ? <span className="node-card-fold" aria-hidden="true" /> : null}
+      {picked ? <span className="node-card-pick" aria-label="已加入多选">✓</span> : null}
       <Handle id="r" type="source" position={Position.Right} className="node-handle" isConnectable={false} />
     </div>
   );

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent 
 import { layoutKey, toTable, type SemanticGraph, type TableSort, type TableSortKey } from '@inkframe/shared';
 import { VirtualList } from '../../components/VirtualList';
 import { useViewState } from '../data';
+import { useGraphUi } from '../state';
 import { viewScroll } from '../scroll';
 import { OriginTag, ReviewTag, StateGlyph, ValidityTag } from '../StateBadges';
 import { shortDateTime } from '../labels';
@@ -27,6 +28,7 @@ const COLUMNS: Array<{ key: TableSortKey; label: string }> = [
 export function NodeTable({ runId, graph, selection, onSelect, onOpen, initialScrollTop }: NodeTableProps) {
   const view = useViewState(layoutKey('table', { kind: 'run', runId }));
   const [sort, setSort] = useState<TableSort | null>(null);
+  const picks = useGraphUi((state) => state.picks);
   useEffect(() => {
     if (!view.loaded || sort) return;
     const saved = (view.state?.filters as { sort?: TableSort } | undefined)?.sort;
@@ -98,7 +100,8 @@ export function NodeTable({ runId, graph, selection, onSelect, onOpen, initialSc
             data-stale={row.validity === 'potentially_stale'}
             data-focus-id={row.id}
             data-testid={`table-row-${row.id}`}
-            onClick={() => onSelect(row.id)}
+            data-picked={picks.includes(row.id)}
+            onClick={(event) => { if (event.ctrlKey || event.metaKey) useGraphUi.getState().togglePick(row.id); else onSelect(row.id); }}
             onDoubleClick={() => onOpen(row.id)}
           >
             <span className="node-table-cell col-type" role="gridcell">{row.typeLabel}</span>

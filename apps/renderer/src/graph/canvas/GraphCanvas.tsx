@@ -61,6 +61,8 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
   const follow = useGraphUi((state) => state.follow);
   const setFollow = useGraphUi((state) => state.setFollow);
   const setCanvas = useGraphUi((state) => state.setCanvas);
+  const picks = useGraphUi((state) => state.picks);
+  const pickSet = useMemo(() => new Set(picks), [picks]);
   const [positions, setPositions] = useState<Positions | null>(null);
   const [zoom, setZoom] = useState(initialViewport?.zoom ?? 1);
   const [measured, setMeasured] = useState<Record<string, { width: number; height: number }>>({});
@@ -231,7 +233,7 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
         position: { x, y },
         ...(measured[node.id] ? { measured: measured[node.id] } : {}),
         selected: node.id === selection,
-        data: { node, evidenceTotal: stats.total, evidenceLocated: stats.located, entering: entering.has(node.id), related: relatedIds.has(node.id) },
+        data: { node, evidenceTotal: stats.total, evidenceLocated: stats.located, entering: entering.has(node.id), related: relatedIds.has(node.id), picked: pickSet.has(node.id) },
         ariaLabel: `${node.typeLabel}：${node.title}`,
       };
     });
@@ -251,7 +253,7 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
       };
     });
     return [...cards, ...pending];
-  }, [graph, positions, measured, selection, evidenceStats, entering, relatedIds, pendingCalls, placeholderPositions, typeLabels]);
+  }, [graph, positions, measured, selection, evidenceStats, entering, relatedIds, pickSet, pendingCalls, placeholderPositions, typeLabels]);
 
   const edges = useMemo<SemanticEdgeType[]>(() => {
     const visible = new Set(nodes.map((node) => node.id));
@@ -416,7 +418,12 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
         edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
         onNodeDragStop={onNodeDragStop}
-        onNodeClick={(_event, node) => { if (node.type === 'card') onSelect(node.id); }}
+        onNodeClick={(event, node) => {
+          if (node.type !== 'card') return;
+          // Ctrl/Cmd+点击：多选，用来以所选节点组成练习
+          if (event.ctrlKey || event.metaKey) useGraphUi.getState().togglePick(node.id);
+          else onSelect(node.id);
+        }}
         onNodeDoubleClick={(_event, node) => { if (node.type === 'card') onOpen(node.id); }}
         onPaneClick={() => onSelect(null)}
         onMoveStart={onMoveStart}

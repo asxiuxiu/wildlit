@@ -20,7 +20,9 @@ export function Rail() {
           const active =
             item.key === 'library'
               ? ['library', 'import', 'reader', 'reslice', 'analysis'].includes(view.kind)
-              : view.kind === 'future' && view.section === item.key;
+              : item.key === 'practice'
+                ? view.kind === 'practice' || view.kind === 'practice-new'
+                : view.kind === 'future' && view.section === item.key;
           return (
             <button
               key={item.key}
@@ -32,6 +34,7 @@ export function Rail() {
               aria-label={item.name}
               onClick={() => {
                 if (item.key === 'library') setView({ kind: 'library' });
+                else if (item.key === 'practice') setView({ kind: 'practice' });
                 else setView({ kind: 'future', section: item.key });
               }}
             >

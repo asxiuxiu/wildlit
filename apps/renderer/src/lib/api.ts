@@ -1,4 +1,10 @@
 import type {
+  ArtifactContent,
+  Attempt,
+  CreateExerciseRequest,
+  Exercise,
+  ExerciseDraft,
+  Feedback,
   AddEdgeRequest,
   AddEvidenceRequest,
   Conclusion,
@@ -365,6 +371,34 @@ export const api = {
   patchConclusion: (id: string, patch: PatchConclusionRequest) => request<Conclusion>(`/v1/conclusions/${encodeURIComponent(id)}`, json('PATCH', patch)),
 
   deleteConclusion: (id: string) => request<{ ok: boolean; promoted: string | null }>(`/v1/conclusions/${encodeURIComponent(id)}`, json('DELETE')),
+
+  exerciseDraft: (source: { sourceKind: 'node' | 'conclusion'; sourceId: string; nodeIds?: string[] }) => {
+    const params = new URLSearchParams({ sourceKind: source.sourceKind, sourceId: source.sourceId });
+    if (source.nodeIds && source.nodeIds.length > 1) params.set('nodeIds', source.nodeIds.join(','));
+    return request<ExerciseDraft>(`/v1/exercises/draft?${params.toString()}`);
+  },
+
+  listExercises: (filter: { status?: string; sourceKind?: string; sourceId?: string } = {}) => {
+    const params = new URLSearchParams(Object.entries(filter).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+    const query = params.toString();
+    return request<Exercise[]>(`/v1/exercises${query ? `?${query}` : ''}`);
+  },
+
+  getExercise: (id: string) => request<Exercise>(`/v1/exercises/${encodeURIComponent(id)}`),
+
+  createExercise: (input: CreateExerciseRequest) => request<{ exerciseId: string }>('/v1/exercises', json('POST', input)),
+
+  createAttempt: (exerciseId: string) => request<{ attemptId: string; round: number }>(`/v1/exercises/${encodeURIComponent(exerciseId)}/attempts`, json('POST', {})),
+
+  getAttempt: (id: string) => request<Attempt>(`/v1/attempts/${encodeURIComponent(id)}`),
+
+  autosave: (id: string, content: ArtifactContent) => request<{ savedAt: string }>(`/v1/attempts/${encodeURIComponent(id)}/autosave`, json('POST', { content })),
+
+  submitAttempt: (id: string, content: ArtifactContent) => request<{ feedbackId: string }>(`/v1/attempts/${encodeURIComponent(id)}/submit`, json('POST', { content })),
+
+  getFeedback: (attemptId: string) => request<Feedback | null>(`/v1/attempts/${encodeURIComponent(attemptId)}/feedback`),
+
+  retryFeedback: (attemptId: string) => request<{ feedbackId: string }>(`/v1/attempts/${encodeURIComponent(attemptId)}/feedback/retry`, json('POST')),
 };
 
 /**

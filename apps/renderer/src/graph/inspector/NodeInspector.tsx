@@ -15,6 +15,7 @@ import { DiscussionPanel } from './DiscussionPanel';
 import { EvidenceList } from './EvidenceList';
 import { MismatchDialog } from './MismatchDialog';
 import { NodeEditor } from './NodeEditor';
+import { PracticeTab } from './PracticeTab';
 import { QuickAskBar } from './QuickAskBar';
 import { RelationList } from './RelationList';
 import { ReviewPicker } from './ReviewPicker';
@@ -180,7 +181,7 @@ export function NodeInspector({ graph, model, lensId, scope, loading, onCollapse
                 </section>
               ) : null}
               {tab === 'revisions' ? <RevisionList node={node} typeLabel={typeLabel} relationLabel={relationLabel} /> : null}
-              {tab === 'practice' ? <p className="stage-note">针对这个节点的练习在 S5 开放；练习会从真实节点和你的结论创建，不预填 AI 答案。</p> : null}
+              {tab === 'practice' ? <PracticeTab node={node} /> : null}
             </div>
           </div>
           {tab === 'detail' && !editing ? <QuickAskBar nodeId={node.id} /> : null}

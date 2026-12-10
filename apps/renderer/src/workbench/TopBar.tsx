@@ -9,6 +9,8 @@ export function TopBar() {
   const books = useQuery({ queryKey: ['books'], queryFn: api.listBooks });
   const bookId = view.kind === 'reader' || view.kind === 'reslice' || view.kind === 'analysis' ? view.bookId : null;
   const book = books.data?.find((item) => item.id === bookId);
+  const exercise = useQuery({ queryKey: ['exercise', view.kind === 'practice' ? view.exerciseId ?? '' : ''], queryFn: () => api.getExercise((view as { exerciseId: string }).exerciseId), enabled: view.kind === 'practice' && view.exerciseId !== undefined, staleTime: 10_000 });
+  const practiceTitle = exercise.data?.title;
   const section =
     view.kind === 'library'
       ? '书库'
@@ -22,8 +24,12 @@ export function TopBar() {
               ? `${book?.title ?? '参考书'} / 拆书分析`
               : view.kind === 'settings'
                 ? '设置'
+                : view.kind === 'practice'
+                  ? (view.exerciseId ? `练习 / ${practiceTitle ?? '作答'}` : '练习')
+                  : view.kind === 'practice-new'
+                    ? '练习 / 新建练习'
                 : view.kind === 'future'
-                  ? { practice: '练习', method: '方法', records: '记录', settings: '数据与设置' }[view.section]
+                  ? { method: '方法', records: '记录', settings: '数据与设置' }[view.section]
                   : '未知';
 
   return (

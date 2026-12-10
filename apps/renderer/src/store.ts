@@ -7,7 +7,18 @@ export type View =
   | { kind: 'reslice'; bookId: string }
   | { kind: 'analysis'; bookId: string; runId?: string }
   | { kind: 'settings' }
-  | { kind: 'future'; section: 'practice' | 'method' | 'records' | 'settings' };
+  /** 练习：无 exerciseId 时是练习列表 */
+  | { kind: 'practice'; exerciseId?: string; attemptId?: string }
+  /** 新建练习：用户确认目标与限制后才创建（PRAC-031）；back 是取消时回到的地方 */
+  | { kind: 'practice-new'; source: PracticeSource; back?: View }
+  | { kind: 'future'; section: 'method' | 'records' | 'settings' };
+
+export interface PracticeSource {
+  sourceKind: 'node' | 'conclusion';
+  sourceId: string;
+  /** 图谱多选：全部所选节点（含 sourceId） */
+  nodeIds?: string[];
+}
 
 export interface JumpTarget {
   bookId: string;

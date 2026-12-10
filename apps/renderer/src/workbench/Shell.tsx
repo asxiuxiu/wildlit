@@ -16,7 +16,7 @@ interface ShellProps {
   /** 内容区底部的运行坞 */
   dock?: ReactNode;
   /** 不同工作台的面板宽度分别记忆 */
-  layout?: 'reader' | 'analysis';
+  layout?: 'reader' | 'analysis' | 'practice';
 }
 
 export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }: ShellProps) {
@@ -123,7 +123,7 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
         <div className="shell-content">
         <PanelGroup direction="horizontal" autoSaveId={`inkframe:workbench:${layout}:v3`} className="workbench-panels">
           {sidebar ? (
-            <Panel id="sidebar" order={1} defaultSize={layout === 'analysis' ? 17 : 16} minSize={13} maxSize={25} collapsible collapsedSize={0} ref={sidebarRef} onCollapse={() => setSidebarCollapsed(true)} onExpand={() => setSidebarCollapsed(false)}>
+            <Panel id="sidebar" order={1} defaultSize={layout === 'analysis' ? 17 : layout === 'practice' ? 19 : 16} minSize={13} maxSize={25} collapsible collapsedSize={0} ref={sidebarRef} onCollapse={() => setSidebarCollapsed(true)} onExpand={() => setSidebarCollapsed(false)}>
               {sidebar(() => setDrawer(null))}
             </Panel>
           ) : null}
@@ -143,7 +143,7 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
           </Panel>
           {inspector ? <Resizer /> : null}
           {inspector ? (
-            <Panel id="inspector" order={3} defaultSize={Math.max(inspectorMin, layout === 'analysis' ? 25 : 23)} minSize={inspectorMin} maxSize={32} collapsible collapsedSize={0} ref={inspectorRef} onCollapse={() => setInspectorCollapsed(true)} onExpand={() => setInspectorCollapsed(false)}>
+            <Panel id="inspector" order={3} defaultSize={Math.max(inspectorMin, layout === 'analysis' ? 25 : layout === 'practice' ? 27 : 23)} minSize={inspectorMin} maxSize={32} collapsible collapsedSize={0} ref={inspectorRef} onCollapse={() => setInspectorCollapsed(true)} onExpand={() => setInspectorCollapsed(false)}>
               <aside className="inspector" aria-label="上下文" tabIndex={-1} data-region="inspector">{inspector}</aside>
             </Panel>
           ) : null}
@@ -154,7 +154,7 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
       {compact && drawer ? (
         <div className="drawer-layer">
           <button type="button" className="drawer-scrim" aria-label="关闭抽屉" onClick={() => setDrawer(null)} />
-          <div className={`context-drawer context-drawer-${drawer}`} role="dialog" aria-modal="true" aria-label={drawer === 'sidebar' ? (layout === 'analysis' ? '分析索引' : '章节目录') : (layout === 'analysis' ? '节点详情' : '阅读排版')}>
+          <div className={`context-drawer context-drawer-${drawer}`} role="dialog" aria-modal="true" aria-label={drawer === 'sidebar' ? ({ analysis: '分析索引', practice: '目标与限制', reader: '章节目录' })[layout] : ({ analysis: '节点详情', practice: '反馈', reader: '阅读排版' })[layout]}>
             {drawer === 'sidebar' ? sidebar?.(() => setDrawer(null)) : inspector}
           </div>
         </div>
