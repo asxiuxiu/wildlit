@@ -37,6 +37,9 @@ const GOALS: Record<string, (title: string) => string> = {
   info_delivery: () => '把新世界的一条规则嵌进动作里透露，不停下来讲解',
   expectation: (title) => `在新开篇里建立一个像「${title}」这样的期待：让读者到章末最想知道一件事`,
   chapter_hook: () => '为新开篇的第一章写出章末钩子，留下一个没有回答的问题',
+  chapter_outline: (title) => `换人物和题材，设计一章像「${title}」这样推进的戏：写清每场戏的目标、阻碍、转折和结果`,
+  scene: (title) => `在新情境里写一场像「${title}」这样的戏：目标、阻碍、转折、结果都要落到具体人和事`,
+  finding: (title) => `在新材料里检验「${title}」：写出它描述的效果，看换了人物和处境是否仍然成立`,
 };
 
 const FOCUS: Record<string, string[]> = {
@@ -47,6 +50,8 @@ const FOCUS: Record<string, string[]> = {
   info_delivery: ['信息投放', '节奏'],
   expectation: ['期待链', '章末钩子'],
   chapter_hook: ['章末钩子', '期待链'],
+  chapter_outline: ['章内推进', '场景承接'],
+  scene: ['场景目标', '转折', '结果'],
 };
 
 const FOCUS_MAX = 5;
@@ -63,6 +68,7 @@ export function deriveExerciseDraft(input: DraftInput): DerivedDraft {
   const constraintsByKind: DerivedDraft['constraintsByKind'] = {
     opening: { maxChars: 1500, forbidden },
     prose: { chapterCount: 1, maxChars: 3000, forbidden },
+    scene_list: { maxNodes: 6, maxChars: 2000, forbidden },
   };
 
   let goal: string;
@@ -71,7 +77,8 @@ export function deriveExerciseDraft(input: DraftInput): DerivedDraft {
     goal = `检验你的判断「${clip(input.conclusion.replace(/\s+/g, ' ').trim(), 40)}」：在新材料里写出它描述的效果，看它是否成立`;
     title = `检验结论 · ${clip(input.conclusion.trim(), 16)}`;
   } else if (input.nodes.length > 1) {
-    goal = `组合${input.nodes.map((node) => `「${node.typeLabel}」`).join('')}的写法，完成一个新开篇`;
+    const sceneLike = input.nodes.every((node) => node.type === 'scene' || node.type === 'chapter_outline');
+    goal = `组合${input.nodes.map((node) => `「${node.typeLabel}」`).join('')}的写法，完成${sceneLike ? '一段连续的场景' : '一个新开篇'}`;
     title = `组合练习 · ${input.nodes.map((node) => node.typeLabel).join(' + ')}`;
   } else if (first) {
     goal = (GOALS[first.type] ?? ((name: string) => `在新情境中重建「${name}」背后的写法`))(first.title);

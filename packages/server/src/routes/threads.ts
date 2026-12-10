@@ -18,9 +18,9 @@ export function registerThreadRoutes(router: Router, ctx: AppContext): void {
   router.post('/v1/threads', (request) => {
     const parsed = CreateThreadRequestSchema.safeParse(request.body);
     if (!parsed.success) throw badRequest('讨论对象不合法', parsed.error.issues);
-    if (parsed.data.targetKind !== 'node') throw badRequest('当前阶段只支持在节点上讨论');
+    if (parsed.data.targetKind !== 'node') throw badRequest('当前阶段只支持在卡片上讨论');
     const node = ctx.repos.nodes.get(parsed.data.targetId);
-    if (!node) throw notFound('节点不存在');
+    if (!node) throw notFound('卡片不存在');
     return toSummary(ctx.repos.threads.ensure({ bookId: node.bookId, targetKind: 'node', targetId: node.id }));
   });
 
@@ -35,7 +35,7 @@ export function registerThreadRoutes(router: Router, ctx: AppContext): void {
    */
   router.post('/v1/nodes/:id/discuss', async (request) => {
     const nodeId = request.params.id!;
-    if (!ctx.repos.nodes.get(nodeId)) throw notFound('节点不存在');
+    if (!ctx.repos.nodes.get(nodeId)) throw notFound('卡片不存在');
     const parsed = DiscussRequestSchema.safeParse(request.body);
     if (!parsed.success) throw badRequest('讨论内容不合法', parsed.error.issues);
     const { res } = request;

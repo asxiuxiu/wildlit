@@ -141,6 +141,12 @@ export function buildRunGraph(repos: Repos, runId: string): RunGraphResponse | u
   }
   const messageCounts = repos.threads.messageCounts('node', nodeIds);
 
+  // 自由提问的节点回答的是读者自己的问题，按运行取
+  const questionOf = new Map<string, string | null>();
+  const askedQuestion = (runId: string): string | null => {
+    if (!questionOf.has(runId)) questionOf.set(runId, repos.runs.get(runId)?.question ?? null);
+    return questionOf.get(runId) ?? null;
+  };
   const graphNodes = nodes.map((node): GraphNode => {
     const first = (evidence[node.id] ?? []).find((item) => item.anchor);
     return {
@@ -148,7 +154,7 @@ export function buildRunGraph(repos: Repos, runId: string): RunGraphResponse | u
       runId: node.runId,
       type: node.type,
       typeLabel: getNodeType(node.type)?.label ?? node.type,
-      typeQuestion: getNodeType(node.type)?.question ?? null,
+      typeQuestion: (getNodeType(node.type)?.askedByReader ? askedQuestion(node.runId) : null) ?? getNodeType(node.type)?.question ?? null,
       title: node.title,
       summary: node.summary,
       attrs: JSON.parse(node.attrs) as Record<string, unknown>,

@@ -11,6 +11,8 @@ export interface PromptContext {
   depth?: RunDepth;
   /** 重新检查：用户对某个已有节点起疑，下层已变化（S4 §5.2） */
   target?: RecheckTarget;
+  /** 自由提问：读者自己的问题（LENS-080） */
+  question?: string;
 }
 
 export interface RecheckTarget {
@@ -46,14 +48,18 @@ export function buildSystemPrompt(): string {
 只能通过工具产生结果，不要用文字描述你打算建什么。工具返回失败时按提示修正后重试；建节点成功的返回里有本次进度，照着补齐尚缺的角度。完成后调用 conclude，用一句话概括这段原文的结构。`;
 }
 
-export function buildLensPrompt(lens: LensSpec): string {
+export function buildLensPrompt(lens: LensSpec, question?: string): string {
   const angles = lens.nodeTypes
     .map((type, index) => {
       const def = NODE_TYPE_REGISTRY[type];
       if (!def) return `${index + 1}. ${type}：未知类型`;
-      return `${index + 1}. ${type}（${def.label}）\n   回答：${def.question}\n   看什么：${def.guide}\n   attrs：${describeSchema(def.attrsSchema)}`;
+      const asked = def.askedByReader ? `读者的问题「${question ?? '（未提供）'}」的一个方面` : def.question;
+      return `${index + 1}. ${type}（${def.label}）\n   回答：${asked}\n   看什么：${def.guide}\n   attrs：${describeSchema(def.attrsSchema)}`;
     })
     .join('\n');
+  const askBlock = question && lens.nodeTypes.some((type) => NODE_TYPE_REGISTRY[type]?.askedByReader)
+    ? `\n读者的问题：${question}\n这是读者用自己的话提的问题。只回答它，不要扩展成全面分析；问题的前提在原文里不成立时，直接用一个节点说明不成立及原文依据。\n`
+    : '';
 
   const relations = lens.relationTypes
     .map((type) => {
@@ -64,7 +70,7 @@ export function buildLensPrompt(lens: LensSpec): string {
 
   return `镜头：${lens.name}
 ${lens.description}
-
+${askBlock}
 分析角度（节点标题直接回答「回答」里的问题；attrs 必须正好使用这些字段名，枚举只能取列出的值）：
 ${angles}
 
@@ -83,11 +89,34 @@ export function buildScopePrompt(ctx: PromptContext): string {
 /** 每个角度（章末钩子按章）建议的节点上限，进度反馈也按它提醒 */
 export const ANGLE_LIMIT: Record<RunDepth, number> = { quick: 1, deep: 3 };
 
-export function buildTaskPrompt(depth: RunDepth = 'quick'): string {
+/**
+ * 每个角度建几个节点：默认快速 1、深入 1–3；按章计数的类型（章末钩子、章纲、场景）按类型声明的每章上限；
+ * 读者提问的类型按问题的方面数。
+ */
+export function angleRule(lens: LensSpec | undefined, depth: RunDepth): string {
+  const defs = (lens?.nodeTypes ?? ['chapter_hook']).map((type) => NODE_TYPE_REGISTRY[type]).filter((def): def is NonNullable<typeof def> => Boolean(def));
+  const perChapter = defs.filter((def) => def.perChapter).map((def) => {
+    const max = def.perChapter![depth];
+    return max === 1 ? `${def.label}按章各一个` : `${def.label}每章按原文实际数量建，通常 2–${max} 个`;
+  });
+  const asked = defs.filter((def) => def.askedByReader).map((def) => `${def.label}节点 ${depth === 'deep' ? '3–6' : '2–4'} 个，每个回答问题的一个方面`);
+  const plain = defs.filter((def) => !def.perChapter && !def.askedByReader);
+  const head = plain.length === 0
+    ? ''
+    : depth === 'deep'
+      ? `每个角度 1–${ANGLE_LIMIT.deep} 个节点`
+      : '每个角度只建一个节点';
+  const notes = [...perChapter, ...asked].join('；');
+  if (!head) return notes;
+  return notes ? `${head}（${notes}）` : head;
+}
+
+export function buildTaskPrompt(depth: RunDepth = 'quick', lens?: LensSpec): string {
+  const rule = angleRule(lens, depth);
   if (depth === 'deep') {
     return `本次是深入分析：
 - 先读完范围内全部原文。需要看后文才能判断的（例如某个期待有没有兑现），可以 search_book 检索；证据必须在范围内，确有必要时 request_scope_expand 申请扩大范围，用户不同意就按现有范围分析。
-- 每个角度 1–${ANGLE_LIMIT.deep} 个节点（章末钩子按章各一个）。只有机制确实不同才另建，例如同是信息投放，一个借冲突带出、一个借人物误判带出；同一机制在不同章重复出现不算新节点，写进摘要。
+- ${rule}。只有机制确实不同才另建，例如同是信息投放，一个借冲突带出、一个借人物误判带出；同一机制在不同章重复出现不算新节点，写进摘要。
 - 摘要 100–220 字，在三步之后多走一步：换成常见写法（例如先交代背景、主角一出场就强）会损失什么。
 - 关系 10–16 条：除了从开篇到章末的主链，连出跨章的铺垫→兑现、期待→钩子。
 - 摘要长，每次回复最多 2 个 create_node、4 个 create_edge。
@@ -95,7 +124,7 @@ export function buildTaskPrompt(depth: RunDepth = 'quick'): string {
   }
   return `本次是快速分析：
 - 先读完范围内全部原文，只用范围内的原文。
-- 每个角度只建一个节点（章末钩子按章各一个），挑最能回答该角度问题的那个机制。
+- ${rule}，挑最能回答该角度问题的那个机制。
 - 摘要 60–150 字。
 - 连 6–10 条最关键的关系，最后 conclude。
 - 每次回复最多 4 个 create_node、6 个 create_edge。`;
@@ -121,9 +150,9 @@ export function buildFullPrompt(ctx: PromptContext): {
   return {
     system: buildSystemPrompt(),
     messages: [
-      { role: 'user', content: buildLensPrompt(ctx.lens) },
+      { role: 'user', content: buildLensPrompt(ctx.lens, ctx.question) },
       { role: 'user', content: buildScopePrompt(ctx) },
-      { role: 'user', content: ctx.target ? buildRecheckPrompt(ctx.target) : buildTaskPrompt(ctx.depth) },
+      { role: 'user', content: ctx.target ? buildRecheckPrompt(ctx.target) : buildTaskPrompt(ctx.depth, ctx.lens) },
     ],
   };
 }

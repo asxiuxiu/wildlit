@@ -1,0 +1,26 @@
+{
+  "key": "scenes",
+  "version": 1,
+  "name": "章纲与场景",
+  "description": "拆出每章推进了什么、由哪几场戏组成：每场戏的目标、阻碍、转折、结果与后续影响，以及场景之间怎样承接、切换。",
+  "questions": [
+    "这一章做成了什么事，它在推进里起什么作用？",
+    "这一章分成几场戏，边界在哪里？",
+    "每场戏谁想要什么、被什么挡住、怎么转、结果如何？",
+    "场景之间是顺接、因果，还是换了时间地点？靠什么衔接？"
+  ],
+  "scope": "chapter-range",
+  "minChapters": 1,
+  "maxChapters": 5,
+  "nodeTypes": ["chapter_outline", "scene"],
+  "relationTypes": ["follows", "causes", "transitions", "foreshadows", "escalates", "contrasts"],
+  "evidencePolicy": "required",
+  "outputContract": {
+    "minNodes": 3,
+    "requireEachNodeType": true
+  },
+  "exerciseHooks": {
+    "artifactKinds": ["scene_list", "prose"],
+    "feedbackFocus": ["场景目标", "转折", "场景承接"]
+  }
+}

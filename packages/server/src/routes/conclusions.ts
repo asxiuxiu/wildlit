@@ -13,7 +13,7 @@ export function registerConclusionRoutes(router: Router, ctx: AppContext): void 
   });
 
   router.get('/v1/nodes/:id/conclusions', (request) => {
-    if (!ctx.repos.nodes.get(request.params.id!)) throw notFound('节点不存在');
+    if (!ctx.repos.nodes.get(request.params.id!)) throw notFound('卡片不存在');
     return listConclusions(ctx.repos, 'node', request.params.id!);
   });
 

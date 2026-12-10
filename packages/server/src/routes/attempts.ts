@@ -38,7 +38,7 @@ export function registerAttemptRoutes(router: Router, ctx: AppContext): void {
 
   router.post('/v1/attempts/:id/freeze', (request) => {
     const parsed = FreezeAttemptRequestSchema.safeParse(request.body ?? {});
-    if (!parsed.success) throw badRequest('冻结请求不合法', parsed.error.issues);
+    if (!parsed.success) throw badRequest('定稿请求不合法', parsed.error.issues);
     return freezeAttempt(ctx.repos, request.params.id!, parsed.data.content);
   });
 

@@ -44,7 +44,7 @@ const locked = (): HttpError => new HttpError(409, 'ATTEMPT_LOCKED', '这一轮�
 export function assertWritable(attempt: AttemptRow, exercise: ExerciseRow, allowSubmitted = false): void {
   if (exercise.status === 'closed') throw new HttpError(409, 'EXERCISE_CLOSED', '这个练习已结束，只能查看');
   if (attempt.closedAt) throw new HttpError(409, 'ATTEMPT_CLOSED', `第 ${attempt.round} 轮已关闭，只能查看`);
-  if (attempt.status === 'frozen') throw new HttpError(409, 'ATTEMPT_FROZEN', `第 ${attempt.round} 轮已冻结：要修改请基于它新建一轮`);
+  if (attempt.status === 'frozen') throw new HttpError(409, 'ATTEMPT_FROZEN', `第 ${attempt.round} 轮已定稿：要修改请基于它新建一轮`);
   if (attempt.status === 'submitted' && !allowSubmitted) throw locked();
 }
 
@@ -98,7 +98,7 @@ interface ResolvedSource {
   method?: { name: string; claim: string; notWhen: string; focus: string[] };
 }
 
-const GENERIC_LENS: ResolvedSource['lens'] = { name: '方法', exerciseHooks: { artifactKinds: ['opening', 'prose'], feedbackFocus: [] } };
+const GENERIC_LENS: ResolvedSource['lens'] = { name: '方法', exerciseHooks: { artifactKinds: ['opening', 'prose', 'scene_list'], feedbackFocus: [] } };
 
 /** 方法 → 第一个还在的关联节点给镜头与证据；方法本身给标签、摘要、目标与关注点 */
 function resolveMethodSource(repos: Repos, methodId: string): ResolvedSource {
@@ -148,12 +148,12 @@ function resolveSource(repos: Repos, query: ExerciseDraftQuery): ResolvedSource 
     nodeIds = [...new Set([query.sourceId, ...extra])].slice(0, 12);
   }
   const first = repos.nodes.get(nodeIds[0]!);
-  if (!first) throw notFound('节点不存在');
+  if (!first) throw notFound('卡片不存在');
   const graph = buildRunGraph(repos, first.runId);
   if (!graph) throw notFound('分析不存在');
   const nodes = nodeIds.map((id) => {
     const view = graph.nodes.find((item) => item.id === id);
-    if (!view) throw badRequest('所选节点必须来自同一次分析');
+    if (!view) throw badRequest('所选卡片必须来自同一次分析');
     return view;
   });
   const run = repos.runs.get(first.runId)!;
@@ -169,7 +169,7 @@ function resolveSource(repos: Repos, query: ExerciseDraftQuery): ResolvedSource 
   return {
     bookId: first.bookId,
     runId: first.runId,
-    lens: { name: lensRow?.name ?? lensSpec.name ?? '镜头', ...(lensSpec.exerciseHooks ? { exerciseHooks: lensSpec.exerciseHooks } : {}) },
+    lens: { name: lensRow?.name ?? lensSpec.name ?? '拆法', ...(lensSpec.exerciseHooks ? { exerciseHooks: lensSpec.exerciseHooks } : {}) },
     nodes: nodes.map((node) => ({ id: node.id, type: node.type, typeLabel: node.typeLabel, title: node.title, summary: node.summary, attrs: node.attrs })),
     conclusion,
     snapshot: {

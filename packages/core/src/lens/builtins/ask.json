@@ -1,0 +1,21 @@
+{
+  "key": "ask",
+  "version": 1,
+  "name": "自由提问",
+  "description": "用你自己的话提一个问题，AI 读完范围内的原文后，用几条带原文证据的发现来回答。",
+  "questions": [],
+  "scope": "chapter-range",
+  "minChapters": 1,
+  "maxChapters": 5,
+  "nodeTypes": ["finding"],
+  "relationTypes": ["follows", "causes", "foreshadows", "reinforces", "pays_off", "escalates", "contrasts"],
+  "evidencePolicy": "required",
+  "outputContract": {
+    "minNodes": 2,
+    "requireEachNodeType": true
+  },
+  "exerciseHooks": {
+    "artifactKinds": ["prose", "scene_list", "opening"],
+    "feedbackFocus": []
+  }
+}

@@ -96,7 +96,7 @@ function resolveSource(repos: Repos, ref: MethodSourceRef): ResolvedSource {
     const excerpt: ResolvedSource['excerpt'] = [];
     if (info) excerpt.push({ role: 'source', text: `${info.label}：${info.summary}` }, ...info.evidence.map((quote) => ({ role: 'source' as const, text: `原文「${clip(quote, 120)}」` })));
     excerpt.push({ role: 'user', text: `我的结论：${body}${appliesWhen ? `\n适用：${appliesWhen}` : ''}${notWhen ? `\n不适用：${notWhen}` : ''}` });
-    return { kind: 'conclusion', id: ref.id, label: `我的结论 · ${info?.label ?? '节点已删除'}`, bookId: links.find((link) => link.kind === 'book')?.bookId ?? null, runModel: info?.runModel, userText: { claim: body, appliesWhen, notWhen }, excerpt, links };
+    return { kind: 'conclusion', id: ref.id, label: `我的结论 · ${info?.label ?? '卡片已删除'}`, bookId: links.find((link) => link.kind === 'book')?.bookId ?? null, runModel: info?.runModel, userText: { claim: body, appliesWhen, notWhen }, excerpt, links };
   }
   if (ref.kind === 'thread') {
     const thread = repos.threads.get(ref.id);
@@ -106,7 +106,7 @@ function resolveSource(repos: Repos, ref: MethodSourceRef): ResolvedSource {
     const excerpt: ResolvedSource['excerpt'] = info ? [{ role: 'source', text: `${info.label}：${info.summary}` }] : [];
     for (const message of messages) excerpt.push({ role: message.role === 'user' ? 'user' : 'ai', text: clip(message.content.trim(), 400) });
     const links: LinkInput[] = info ? [{ kind: 'node', refId: thread.targetId, label: info.label, bookId: info.bookId }, ...bookLink(repos, info.bookId)] : bookLink(repos, thread.bookId);
-    return { kind: 'thread', id: thread.id, label: `讨论 · ${info?.label ?? '节点已删除'}`, bookId: thread.bookId, runModel: info?.runModel, userText: null, excerpt, links };
+    return { kind: 'thread', id: thread.id, label: `讨论 · ${info?.label ?? '卡片已删除'}`, bookId: thread.bookId, runModel: info?.runModel, userText: null, excerpt, links };
   }
   const attempt = repos.practice.getAttempt(ref.id);
   if (!attempt) throw notFound('作答不存在');
@@ -242,7 +242,7 @@ export function addLink(repos: Repos, methodId: string, kind: 'conclusion' | 'ex
   else if (kind === 'exercise') links = exerciseLinks(repos, refId).links;
   else {
     const info = nodeInfo(repos, refId);
-    if (!info) throw notFound('节点不存在');
+    if (!info) throw notFound('卡片不存在');
     links = [{ kind: 'node', refId, label: info.label, bookId: info.bookId }, ...bookLink(repos, info.bookId)];
   }
   repos.db.transaction(() => { for (const link of links) repos.methods.addLink({ methodId, ...link }); })();

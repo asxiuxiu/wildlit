@@ -17,6 +17,8 @@ export const RELATION_TYPE_REGISTRY: Record<string, RelationTypeDef> = {
   reinforces: { type: 'reinforces', label: '强化', guide: 'from 加强 to 的效果或可信度' },
   pays_off: { type: 'pays_off', label: '兑现', guide: 'to 兑现 from 立下的期待或承诺' },
   escalates: { type: 'escalates', label: '升级', guide: 'to 把 from 的压力或代价推高' },
+  transitions: { type: 'transitions', label: '切换', guide: 'to 接在 from 之后，但换了时间、地点、视角或主线；note 写清换了什么、靠什么衔接' },
+  contrasts: { type: 'contrasts', label: '对照', guide: 'from 与 to 构成对比或反差，读者因对照而更清楚两者' },
   contains: { type: 'contains', label: '包含', guide: 'from 是上层判断，to 是撑起它的下层节点；to 变了，from 可能不再准确', structural: true },
 };
 

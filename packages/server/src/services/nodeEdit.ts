@@ -11,7 +11,7 @@ import { anchorIn, buildGraphNode } from './graph';
 
 export class StaleWriteError extends HttpError {
   constructor(current: GraphNode) {
-    super(409, 'STALE_WRITE', '该节点已被修改', { current });
+    super(409, 'STALE_WRITE', '该卡片已被修改', { current });
   }
 }
 
@@ -21,20 +21,20 @@ export function snapshotOf(node: NodeRow): NodeContentSnapshot {
 
 function requireNode(repos: Repos, nodeId: string): NodeRow {
   const node = repos.nodes.get(nodeId);
-  if (!node) throw notFound('节点不存在');
+  if (!node) throw notFound('卡片不存在');
   return node;
 }
 
 export function lensOfNode(repos: Repos, node: NodeRow): LensSpec {
   const run = repos.runs.get(node.runId);
   const lens = run ? repos.lens.get(run.lensId) : undefined;
-  if (!lens) throw notFound('节点所属镜头不存在');
+  if (!lens) throw notFound('卡片所属拆法不存在');
   return LensSpecSchema.parse(JSON.parse(lens.spec));
 }
 
 function view(repos: Repos, nodeId: string): GraphNode {
   const node = buildGraphNode(repos, nodeId);
-  if (!node) throw notFound('节点不存在');
+  if (!node) throw notFound('卡片不存在');
   return node;
 }
 
@@ -46,9 +46,9 @@ function record(repos: Repos, node: NodeRow, op: RevisionOp, patch: Record<strin
 function applyContent(repos: Repos, node: NodeRow, patch: PatchNodeRequest, op: 'edit' | 'revert', extra: Record<string, unknown> = {}): Record<string, unknown> {
   const lens = lensOfNode(repos, node);
   const type = patch.type ?? node.type;
-  if (patch.type !== undefined && !lens.nodeTypes.includes(patch.type)) throw badRequest(`类型「${patch.type}」不在镜头「${lens.name}」的白名单内`);
+  if (patch.type !== undefined && !lens.nodeTypes.includes(patch.type)) throw badRequest(`类型「${patch.type}」不在拆法「${lens.name}」的白名单内`);
   const def = getNodeType(type);
-  if (!def) throw badRequest(`未知节点类型 ${type}`);
+  if (!def) throw badRequest(`未知卡片类型 ${type}`);
   const attrsInput = patch.attrs ?? (JSON.parse(node.attrs) as Record<string, unknown>);
   const attrs = def.attrsSchema.safeParse(attrsInput);
   if (!attrs.success) {
@@ -77,7 +77,7 @@ function applyContent(repos: Repos, node: NodeRow, patch: PatchNodeRequest, op: 
 
 export function patchNode(repos: Repos, nodeId: string, patch: PatchNodeRequest, ifUnmodifiedSince: string | undefined): GraphNode {
   const node = requireNode(repos, nodeId);
-  if (!ifUnmodifiedSince) throw new HttpError(428, 'BAD_REQUEST', '编辑节点需要带 If-Unmodified-Since（节点的 updatedAt）');
+  if (!ifUnmodifiedSince) throw new HttpError(428, 'BAD_REQUEST', '编辑卡片需要带 If-Unmodified-Since（卡片的 updatedAt）');
   // 乐观锁：不匹配就返回当前版本，不自动合并（S4-5）
   if (ifUnmodifiedSince !== node.updatedAt) throw new StaleWriteError(view(repos, nodeId));
   applyContent(repos, node, patch, 'edit');
@@ -186,7 +186,7 @@ export function addEvidence(repos: Repos, nodeId: string, input: AddEvidenceRequ
     throw new HttpError(422, 'UNRESOLVED_QUOTE', candidates > 1 ? `这段文字在原文中出现了 ${candidates} 处以上，请多复制一些前后文，让它只出现一次` : '原文里没有找到这段文字，请从阅读器逐字复制，不要改写或省略', { candidates });
   }
   if (current.some((item) => item.blockId === located.blockId && item.charStart === located.charStart && item.charEnd === located.charEnd)) {
-    throw badRequest('这段原文已经是这个节点的证据');
+    throw badRequest('这段原文已经是这张卡片的证据');
   }
   let evidenceId = '';
   repos.db.transaction(() => {
@@ -269,13 +269,13 @@ function resnapshot(repos: Repos, nodeId: string): void {
 export function addEdge(repos: Repos, nodeId: string, input: AddEdgeRequest): GraphNode {
   const node = requireNode(repos, nodeId);
   const target = requireNode(repos, input.to);
-  if (target.runId !== node.runId) throw badRequest('只能连接同一次分析里的节点');
+  if (target.runId !== node.runId) throw badRequest('只能连接同一次分析里的卡片');
   if (target.id === node.id) throw badRequest('不能连到自己');
   const lens = lensOfNode(repos, node);
-  if (!lens.relationTypes.includes(input.type) && !STRUCTURAL_RELATIONS.includes(input.type)) throw badRequest(`关系「${input.type}」不在镜头「${lens.name}」的白名单内`);
+  if (!lens.relationTypes.includes(input.type) && !STRUCTURAL_RELATIONS.includes(input.type)) throw badRequest(`关系「${input.type}」不在拆法「${lens.name}」的白名单内`);
   if (!getRelationType(input.type)) throw badRequest(`未知关系类型 ${input.type}`);
   const between = repos.edges.findBetween(node.id, target.id);
-  if (between) throw badRequest(`这两个节点之间已有一条「${getRelationType(between.type)?.label ?? between.type}」关系，先删掉它再连`);
+  if (between) throw badRequest(`这两张卡片之间已有一条「${getRelationType(between.type)?.label ?? between.type}」关系，先删掉它再连`);
   repos.db.transaction(() => {
     const removed = repos.edges.findDuplicate(node.id, target.id, input.type);
     let edgeId: string;
@@ -310,7 +310,7 @@ export function restoreEdge(repos: Repos, nodeId: string, edgeId: string, note?:
   const edge = repos.edges.get(edgeId);
   if (!edge || (edge.fromNode !== nodeId && edge.toNode !== nodeId)) throw notFound('关系不存在');
   if (!edge.removedAt) return view(repos, nodeId);
-  if (repos.edges.findBetween(edge.fromNode, edge.toNode)) throw badRequest('这两个节点之间已经有了另一条关系，不能恢复');
+  if (repos.edges.findBetween(edge.fromNode, edge.toNode)) throw badRequest('这两张卡片之间已经有了另一条关系，不能恢复');
   const other = repos.nodes.get(edge.fromNode === nodeId ? edge.toNode : edge.fromNode);
   repos.db.transaction(() => {
     repos.edges.restore(edgeId);

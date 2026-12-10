@@ -66,6 +66,36 @@ export const ChapterHookAttrsSchema = z.object({
 });
 export type ChapterHookAttrs = z.infer<typeof ChapterHookAttrsSchema>;
 
+export const ChapterOutlineAttrsSchema = z.object({
+  chapter: z.number().int().positive(),
+  role: z.string(),
+  beats: z.array(z.string()),
+  endState: z.string(),
+});
+export type ChapterOutlineAttrs = z.infer<typeof ChapterOutlineAttrsSchema>;
+
+export const SceneAttrsSchema = z.object({
+  chapter: z.number().int().positive(),
+  time: z.string(),
+  place: z.string(),
+  goal: z.string(),
+  obstacle: z.string(),
+  turn: z.string(),
+  result: z.string(),
+  aftermath: z.string(),
+});
+export type SceneAttrs = z.infer<typeof SceneAttrsSchema>;
+
+export const FindingConfidenceSchema = z.enum(['low', 'medium', 'high']);
+
+export const FindingAttrsSchema = z.object({
+  mechanism: z.string(),
+  condition: z.string(),
+  uncertainty: z.string(),
+  confidence: FindingConfidenceSchema,
+});
+export type FindingAttrs = z.infer<typeof FindingAttrsSchema>;
+
 export interface NodeTypeDef {
   type: string;
   label: string;
@@ -74,6 +104,10 @@ export interface NodeTypeDef {
   question: string;
   /** 回答时该看原文的哪里、问什么。写进提示词，不参与校验 */
   guide: string;
+  /** 按章计数：每章的节点上限（快速 / 深入）。attrs 必须有 chapter 字段 */
+  perChapter?: { quick: number; deep: number };
+  /** 问题来自运行时读者自己提的问题（自由提问），question 只是兜底 */
+  askedByReader?: boolean;
 }
 
 export const NODE_TYPE_REGISTRY: Record<string, NodeTypeDef> = {
@@ -125,6 +159,31 @@ export const NODE_TYPE_REGISTRY: Record<string, NodeTypeDef> = {
     attrsSchema: ChapterHookAttrsSchema,
     question: '这一章结束时，读者还想知道什么？',
     guide: '每章最后几段留下的未解问题与拉力来源；一章一个节点，chapter 写章序号。',
+    perChapter: { quick: 1, deep: 1 },
+  },
+  chapter_outline: {
+    type: 'chapter_outline',
+    label: '章纲',
+    attrsSchema: ChapterOutlineAttrsSchema,
+    question: '这一章做成了什么事，它在推进里起什么作用？',
+    guide: '一章一个节点，chapter 写章序号。标题写这一章推进了什么（不是复述情节）；role 写它在这几章里的作用（建立处境、抬高压力、兑现期待、转向等）；beats 按顺序列 3–6 个推进节拍，每个一句；endState 写章末局面和留给下一章的问题。',
+    perChapter: { quick: 1, deep: 1 },
+  },
+  scene: {
+    type: 'scene',
+    label: '场景',
+    attrsSchema: SceneAttrsSchema,
+    question: '这场戏谁想要什么、被什么挡住、怎么转、结果如何？',
+    guide: '场景以时间、地点或核心人物的变化为界，一场戏一个节点，按原文顺序建，chapter 写章序号。goal 写这场戏里推动的人想要什么；obstacle 写挡住他的人或事；turn 写局面在哪里转向；result 写这场戏结束时比开始时多了或少了什么；aftermath 写它给后面留下的影响。time / place 写原文能确认的时间和地点，看不出写「未交代」。只是过渡的一两段不单独成场，并进前后场景。',
+    perChapter: { quick: 6, deep: 8 },
+  },
+  finding: {
+    type: 'finding',
+    label: '发现',
+    attrsSchema: FindingAttrsSchema,
+    question: '读者提出的问题',
+    guide: '每个节点回答读者问题的一个方面，标题是一句判断。mechanism 写作者具体怎么做；condition 写它在这里为什么成立（人物处境、信息差、节奏位置等）；uncertainty 写哪里还拿不准、可能有别的解释，拿得准就写「无」；confidence 只能取 low / medium / high。',
+    askedByReader: true,
   },
 };
 

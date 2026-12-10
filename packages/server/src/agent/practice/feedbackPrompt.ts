@@ -11,7 +11,7 @@ export const FEEDBACK_SYSTEM = `你是写作练习的反馈者。用户拆完一
 规则：
 1. 不打分，不评等级，不写「整体不错」之类的总评。
 2. 不代写：不给可以直接粘贴的正文、段落、完整大纲或场景方案，不写「可以改成：……」这样的示范句。只说问题在哪、为什么、可以朝哪个方向想。
-3. 每条观察必须落到产物的一个位置：target 只能用产物里出现的定位键（如 field:hook、paragraph:3），一条只指一个位置。observation、note、gaps 里提到字段或段落时用中文名或段号（如「章末钩子」「§3」），不要写定位键或英文字段名。
+3. 每条观察必须落到产物的一个位置：target 只能用产物里出现的定位键（如 field:hook、field:s2.turn、paragraph:3），一条只指一个位置。observation、note、gaps 里提到字段或段落时用中文名或段号（如「章末钩子」「§3」），不要写定位键或英文字段名。
 4. 引用用户原文时用「」包住，只能逐字引用他写的句子，每处不超过 20 字。
 5. 硬性条件已由程序检查（下面给出结果），不要重复判断字数、章节数这类数得出来的事。
 6. 结构观察（structural）：目标、阻碍、转折、结果、场景承接、期待是否建立与兑现、信息怎样投放。只写能在产物里核对的事，并给 confidence（low / medium / high）。
@@ -36,7 +36,7 @@ function constraintText(spec: ExerciseSpec): string {
   const { constraints } = spec;
   const parts: string[] = [];
   if (constraints.chapterCount) parts.push(`${constraints.chapterCount} 章`);
-  if (constraints.maxNodes) parts.push(`每章 ≤ ${constraints.maxNodes} 个节点`);
+  if (constraints.maxNodes) parts.push(`场景数 ≤ ${constraints.maxNodes}`);
   if (constraints.maxChars) parts.push(`≤ ${constraints.maxChars} 字`);
   if (constraints.pov) parts.push(`视角：${constraints.pov}`);
   if (constraints.forbidden?.length) parts.push(`不使用：${constraints.forbidden.join('、')}`);

@@ -15,7 +15,7 @@ export function registerRecheckRoutes(router: Router, ctx: AppContext): void {
 
   router.post('/v1/nodes/:id/recheck', async (request) => {
     const node = ctx.repos.nodes.get(request.params.id!);
-    if (!node) throw notFound('节点不存在');
+    if (!node) throw notFound('卡片不存在');
     const parsed = RecheckRequestSchema.safeParse(request.body);
     if (!parsed.success) throw badRequest('重新检查的范围不合法', parsed.error.issues);
     const { chapterFrom, chapterTo, depth } = parsed.data;

@@ -98,7 +98,7 @@ const REPLY_MAX_TOKENS = 4000;
 
 export async function discussNode(repos: Repos, nodeId: string, request: DiscussRequest, options: DiscussOptions): Promise<void> {
   const node = repos.nodes.get(nodeId);
-  if (!node) throw notFound('节点不存在');
+  if (!node) throw notFound('卡片不存在');
   const run = repos.runs.get(node.runId);
   const model = discussionModel(repos, run?.modelRef);
   const thread = repos.threads.ensure({ bookId: node.bookId, targetKind: 'node', targetId: nodeId });

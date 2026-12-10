@@ -16,6 +16,8 @@ const CreateRunRequestSchema = z.object({
   model: ModelRefSchema,
   depth: RunDepthSchema.optional(),
   budget: RunBudgetSchema.optional(),
+  /** 自由提问镜头必填：读者用自己的话提的问题 */
+  question: z.string().trim().min(2).max(300).optional(),
 });
 
 export function registerRunRoutes(router: Router, ctx: AppContext): void {
@@ -33,7 +35,7 @@ export function registerRunRoutes(router: Router, ctx: AppContext): void {
     if (!book) throw notFound('找不到这本书');
 
     const lens = ctx.repos.lens.getByKey(input.lensKey, input.lensVersion);
-    if (!lens) throw notFound('找不到这个镜头');
+    if (!lens) throw notFound('找不到这种拆法');
 
     const source = ctx.repos.sources.get(input.model.sourceId);
     if (!source) throw badRequest('模型来源不存在');
@@ -43,6 +45,7 @@ export function registerRunRoutes(router: Router, ctx: AppContext): void {
       return await startRun(ctx.repos, input);
     } catch (error) {
       if (error instanceof Error && error.message === 'INVALID_SCOPE') throw badRequest('章节范围无效');
+      if (error instanceof Error && error.message === 'QUESTION_REQUIRED') throw badRequest('自由提问需要先写下你的问题');
       throw error;
     }
   });
@@ -64,6 +67,7 @@ export function registerRunRoutes(router: Router, ctx: AppContext): void {
       scope: JSON.parse(run.scope),
       modelRef: JSON.parse(run.modelRef),
       depth: run.depth,
+      question: run.question,
       target: targetOf(run.targetNodeId),
       status: run.status,
       paused: run.paused,
@@ -218,6 +222,7 @@ export function registerRunRoutes(router: Router, ctx: AppContext): void {
       lensId: run.lensId,
       lensVersion: run.lensVersion,
       depth: run.depth,
+      question: run.question,
       target: targetOf(run.targetNodeId),
       status: run.status,
       startedAt: run.startedAt,

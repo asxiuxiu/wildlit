@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Db } from '@inkframe/db';
-import { EXPORT_FORMAT_VERSION, type ExportFormat, type ExportResult, type ImportResult } from '@inkframe/shared';
+import { EXPORT_FORMAT_VERSION, SCENE_FIELDS, type ExportFormat, type ExportResult, type ImportResult } from '@inkframe/shared';
 import { HttpError } from '../http';
 import { diag } from '../diagnostics';
 
@@ -32,7 +32,7 @@ const TABLES: readonly TableExport[] = [
   { table: 'content', columns: ['book_id', 'text'] },
   { table: 'block', columns: ['id', 'book_id', 'offset', 'length', 'kind'] },
   { table: 'chapter', columns: ['id', 'book_id', 'ordinal', 'title', 'start_block', 'end_block', 'source', 'confidence', 'volume'] },
-  { table: 'run', columns: ['id', 'book_id', 'lens_id', 'lens_version', 'scope', 'model_ref', 'status', 'stop_reason', 'token_in', 'token_out', 'started_at', 'ended_at', 'error', 'depth', 'target_node_id'], transform: (row) => ({ ...row, model_ref: modelIdOnly(row.model_ref) }) },
+  { table: 'run', columns: ['id', 'book_id', 'lens_id', 'lens_version', 'scope', 'model_ref', 'status', 'stop_reason', 'token_in', 'token_out', 'started_at', 'ended_at', 'error', 'depth', 'target_node_id', 'question'], transform: (row) => ({ ...row, model_ref: modelIdOnly(row.model_ref) }) },
   { table: 'node', columns: ['id', 'run_id', 'book_id', 'type', 'title', 'summary', 'attrs', 'status', 'incomplete', 'created_at', 'origin', 'review', 'children_hash', 'updated_at', 'reviewed_by_user', 'children_seen'] },
   { table: 'edge', columns: ['id', 'run_id', 'book_id', 'from_node', 'to_node', 'type', 'note', 'created_at', 'origin', 'review', 'removed_at'] },
   { table: 'evidence', columns: ['id', 'node_id', 'edge_id', 'block_id', 'char_start', 'char_end', 'quote', 'status', 'located_by', 'created_at', 'role', 'origin', 'removed_at', 'removed_reason'] },
@@ -47,6 +47,8 @@ const TABLES: readonly TableExport[] = [
   { table: 'method', columns: ['id', 'name', 'claim_md', 'applies_when', 'not_when', 'explanation', 'origin', 'source_kind', 'source_id', 'source_label', 'created_at', 'updated_at'] },
   { table: 'method_link', columns: ['method_id', 'kind', 'ref_id', 'label', 'book_id', 'created_at'] },
 ];
+
+const SCENE_LABELS = SCENE_FIELDS.filter((field) => field.key !== 'title').map((field) => [field.key, field.label] as const);
 
 const quote = (column: string): string => `"${column}"`;
 
@@ -154,10 +156,14 @@ export function renderMarkdown(doc: ExportDoc): string {
         out.push(`#### 第 ${attempt.round as number} 轮`, '');
         const artifactIds = (t.artifact ?? []).filter((row) => row.attempt_id === attempt.id).map((row) => row.id);
         for (const version of (t.artifact_version ?? []).filter((row) => artifactIds.includes(row.artifact_id))) {
-          const content = parse<{ fields?: Record<string, string>; paragraphs?: string[] }>(version.snapshot, {});
+          const content = parse<{ fields?: Record<string, string>; paragraphs?: string[]; scenes?: Array<Record<string, string>> }>(version.snapshot, {});
           out.push(`**${version.frozen ? '冻结' : version.label as string} · ${version.created_at as string}**`, '');
           if (content.fields) for (const [key, value] of Object.entries(content.fields)) if (value.trim()) out.push(`- ${key}：${value}`);
           if (content.paragraphs) for (const paragraph of content.paragraphs) if (paragraph.trim()) out.push(paragraph, '');
+          if (content.scenes) content.scenes.forEach((scene, index) => {
+            out.push(`- 场景 ${index + 1}：${scene['title'] ?? ''}`);
+            for (const [key, label] of SCENE_LABELS) if (scene[key]?.trim()) out.push(`  - ${label}：${scene[key]}`);
+          });
           out.push('');
         }
         if (attempt.review) out.push(`复盘：${attempt.review as string}`, '');

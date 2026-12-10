@@ -30,6 +30,8 @@ export interface HarnessOptions {
   depth?: RunDepth;
   /** 重新检查的目标；不传时按运行记录上的 target_node_id 读取 */
   target?: RecheckTarget;
+  /** 自由提问的问题；不传时取运行记录上的 question */
+  question?: string;
   provider?: {
     baseUrl: string;
     apiKey: string;
@@ -170,19 +172,21 @@ export function failInterruptedRuns(repos: Repos, idleMs = 10 * 60_000): number 
 /**
  * 建节点成功后附上本次运行的进度事实（各类型已建数量、尚缺类型），只提供信息，不拦截建节点。
  * 真实模型走查里出现过同一类型连建十几个的循环：模型看不到自己已经建了什么。
- * 同角度数量超过本档上限（快速 1、深入 3）时提醒。
+ * 同角度数量超过本档上限（快速 1、深入 3；按章计数的类型用类型自己声明的每章上限）时提醒。
  */
 function withProgress(result: unknown, nodes: Array<{ id: string; type: string; title: string; attrs: string }>, lens: LensSpec, depth: RunDepth): unknown {
   const counts: Record<string, number> = {};
   for (const node of nodes) counts[node.type] = (counts[node.type] ?? 0) + 1;
   const missing = lens.nodeTypes.filter((type) => !counts[type]);
   const latest = nodes.at(-1);
-  // 带 chapter 字段的类型（章末钩子）按章计数：不同章各一个是预期，同章重复才提醒
+  // 带 chapter 字段的类型（章末钩子、章纲、场景）按章计数：不同章各一个是预期，同章重复才提醒
   const chapterOf = (attrs: string): unknown => { try { return (JSON.parse(attrs) as { chapter?: unknown }).chapter; } catch { return undefined; } };
   const latestChapter = latest ? chapterOf(latest.attrs) : undefined;
   const same = latest ? nodes.filter((node) => node.type === latest.type && (latestChapter === undefined || chapterOf(node.attrs) === latestChapter)).length : 0;
-  const limit = ANGLE_LIMIT[depth];
-  const repeated = latest && same > limit
+  // 读者提问的类型按问题的方面数，不按角度上限提醒
+  const asked = latest ? getNodeType(latest.type)?.askedByReader === true : false;
+  const limit = (latest ? getNodeType(latest.type)?.perChapter?.[depth] : undefined) ?? ANGLE_LIMIT[depth];
+  const repeated = latest && same > limit && !asked
     ? `本次运行已有 ${same} 个 ${latest.type} 节点${latestChapter !== undefined ? `（第 ${String(latestChapter)} 章）` : ''}，超过${depth === 'deep' ? '深入' : '快速'}分析每个角度 ${limit} 个的约定。只有在它们说明的是不同机制时才保留，不要再建同类节点。`
     : '';
   const next = missing.length > 0 ? `尚缺类型：${missing.join('、')}。` : '镜头要求的类型已齐，可以连接关系后 conclude。';
@@ -269,7 +273,8 @@ export async function runHarness(options: HarnessOptions): Promise<void> {
 
   try {
     const totalChars = chapterChars(repos, bookId, Array.from(scopeState.allowedChapters));
-    const prompt = buildFullPrompt({ lens, bookTitle, chapterFrom: scope.chapterFrom, chapterTo: scope.chapterTo, totalChars, depth, ...(target ? { target } : {}) });
+    const question = options.question ?? repos.runs.get(runId)?.question ?? undefined;
+    const prompt = buildFullPrompt({ lens, bookTitle, chapterFrom: scope.chapterFrom, chapterTo: scope.chapterTo, totalChars, depth, ...(target ? { target } : {}), ...(question ? { question } : {}) });
     const messages: ChatMessage[] = [...prompt.messages];
     const provider = options.provider ?? await (async () => {
       const source = repos.sources.get(model.sourceId);
@@ -428,19 +433,23 @@ export function getRunSnapshot(repos: Repos, runId: string): { scopeRequest: { r
   };
 }
 
-export async function startRun(repos: Repos, input: { bookId: string; lensKey: string; lensVersion: number; scope: RunScope; model: ModelRef; depth?: RunDepth; budget?: RunBudget; targetNodeId?: string }): Promise<{ runId: string; status: 'queued' }> {
+export async function startRun(repos: Repos, input: { bookId: string; lensKey: string; lensVersion: number; scope: RunScope; model: ModelRef; depth?: RunDepth; budget?: RunBudget; targetNodeId?: string; question?: string }): Promise<{ runId: string; status: 'queued' }> {
   const book = repos.books.get(input.bookId);
   if (!book) throw new Error('BOOK_NOT_FOUND');
   const lens = repos.lens.getByKey(input.lensKey, input.lensVersion);
   if (!lens) throw new Error('LENS_NOT_FOUND');
   if (!repos.sources.get(input.model.sourceId)) throw new Error('SOURCE_NOT_FOUND');
+  const spec = LensSpecSchema.parse(JSON.parse(lens.spec));
+  const needsQuestion = spec.nodeTypes.some((type) => getNodeType(type)?.askedByReader);
+  const question = input.question?.trim();
+  if (needsQuestion && !question) throw new Error('QUESTION_REQUIRED');
   if (input.scope.bookId !== input.bookId || input.scope.chapterFrom > input.scope.chapterTo) throw new Error('INVALID_SCOPE');
   const chapters = repos.chapters.list(input.bookId);
   if (!chapters.some((chapter) => chapter.ordinal === input.scope.chapterFrom) || !chapters.some((chapter) => chapter.ordinal === input.scope.chapterTo)) throw new Error('INVALID_SCOPE');
-  const run = repos.runs.insert({ bookId: input.bookId, lensId: lens.id, lensVersion: lens.version, scope: JSON.stringify(input.scope), modelRef: JSON.stringify(input.model), depth: input.depth ?? 'quick', ...(input.targetNodeId ? { targetNodeId: input.targetNodeId } : {}) });
+  const run = repos.runs.insert({ bookId: input.bookId, lensId: lens.id, lensVersion: lens.version, scope: JSON.stringify(input.scope), modelRef: JSON.stringify(input.model), depth: input.depth ?? 'quick', ...(input.targetNodeId ? { targetNodeId: input.targetNodeId } : {}), ...(needsQuestion && question ? { question } : {}) });
   setImmediate(() => void runHarness({
     repos, runId: run.id, bookId: book.id, bookTitle: book.title,
-    lens: LensSpecSchema.parse(JSON.parse(lens.spec)), scope: input.scope, model: input.model,
+    lens: spec, scope: input.scope, model: input.model,
     depth: input.depth ?? 'quick',
     budget: input.budget ?? RUN_BUDGETS[input.depth ?? 'quick'],
   }));

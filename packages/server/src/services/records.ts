@@ -19,7 +19,7 @@ export function getRecords(repos: Repos, limit = 30): RecordsResponse {
     const scope = JSON.parse(String(run.scope)) as { chapterFrom?: number; chapterTo?: number };
     recent.push({
       kind: 'run', id: String(run.id), title: `${String(run.lens ?? '分析')} · ${String(run.book)}`,
-      detail: `第 ${scope.chapterFrom ?? '?'}–${scope.chapterTo ?? '?'} 章 · ${STATUS[String(run.status)] ?? String(run.status)} · ${Number(run.nodes)} 个节点`,
+      detail: `第 ${scope.chapterFrom ?? '?'}–${scope.chapterTo ?? '?'} 章 · ${STATUS[String(run.status)] ?? String(run.status)} · ${Number(run.nodes)} 张卡片`,
       at: String(run.at ?? ''), bookId: String(run.book_id), runId: String(run.id), exerciseId: null, attemptId: null, methodId: null,
     });
   }
@@ -27,7 +27,7 @@ export function getRecords(repos: Repos, limit = 30): RecordsResponse {
       (SELECT COUNT(*) FROM artifact_version v JOIN artifact f ON f.id = v.artifact_id WHERE f.attempt_id = a.id) AS versions
     FROM attempt a JOIN exercise e ON e.id = a.exercise_id ORDER BY at DESC LIMIT ?`).all(limit) as Raw[];
   for (const attempt of attempts) {
-    const state = attempt.closed_at ? '已关闭' : attempt.status === 'editing' ? '作答中' : attempt.status === 'frozen' ? '已冻结' : '已提交';
+    const state = attempt.closed_at ? '已关闭' : attempt.status === 'editing' ? '作答中' : attempt.status === 'frozen' ? '已定稿' : '已提交';
     recent.push({
       kind: 'attempt', id: String(attempt.id), title: `练习 · ${String(attempt.title)}`, detail: `第 ${Number(attempt.round)} 轮 · ${state} · ${Number(attempt.versions)} 个版本`,
       at: String(attempt.at), bookId: (attempt.book_id as string | null) ?? null, runId: null, exerciseId: String(attempt.exercise_id), attemptId: String(attempt.id), methodId: null,
@@ -51,7 +51,7 @@ export function getRecords(repos: Repos, limit = 30): RecordsResponse {
     FROM run r JOIN book b ON b.id = r.book_id WHERE r.status IN ('cancelled', 'failed') ORDER BY at DESC LIMIT 10`).all() as Raw[];
   for (const run of partial) {
     if (Number(run.nodes) === 0) continue;
-    recovery.push({ kind: 'partial_run', id: String(run.id), title: `分析运行 · ${String(run.title)}`, detail: `${STATUS[String(run.status)]} · 保留 ${Number(run.nodes)} 个已建节点`, at: String(run.at ?? ''), bookId: String(run.book_id), runId: String(run.id), exerciseId: null, attemptId: null });
+    recovery.push({ kind: 'partial_run', id: String(run.id), title: `分析运行 · ${String(run.title)}`, detail: `${STATUS[String(run.status)]} · 保留 ${Number(run.nodes)} 张已写好的卡片`, at: String(run.at ?? ''), bookId: String(run.book_id), runId: String(run.id), exerciseId: null, attemptId: null });
   }
 
   const retestable = (db.prepare(`SELECT e.id, e.title, COUNT(a.id) AS rounds, MAX(COALESCE(a.submitted_at, a.created_at)) AS last_at FROM exercise e JOIN attempt a ON a.exercise_id = e.id

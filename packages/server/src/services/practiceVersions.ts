@@ -18,7 +18,7 @@ function parseSnapshot(kind: ArtifactKind, raw: string): ArtifactContent {
 
 /** 同一轮里第几次提交：冻结快照单独叫「冻结」 */
 function versionLabel(row: VersionRow, siblings: VersionRow[]): string {
-  if (row.frozen) return '冻结';
+  if (row.frozen) return '定稿';
   const index = siblings.filter((item) => !item.frozen && item.seq <= row.seq).length;
   return `提交 ${index}`;
 }
@@ -73,12 +73,12 @@ export function freezeAttempt(repos: Repos, attemptId: string, content?: unknown
   assertWritable(attempt, exercise, true);
   const kind = kindOrThrow(spec.artifactKind);
   const final = attempt.status === 'editing' && content !== undefined ? parseContent(kind, content) : currentContent(repos, attempt, kind);
-  if (getArtifactDef(kind).isEmpty(final)) throw badRequest('还没有写任何内容，不能冻结');
+  if (getArtifactDef(kind).isEmpty(final)) throw badRequest('还没有写任何内容，不能定稿');
   let versionId = '';
   repos.db.transaction(() => {
     const artifact = repos.practice.getArtifact(attemptId) ?? repos.practice.insertArtifact(attemptId, kind, JSON.stringify(final));
     repos.practice.writeArtifact(attemptId, JSON.stringify(final));
-    versionId = repos.practice.insertVersion(artifact.id, JSON.stringify(final), true, '冻结').id;
+    versionId = repos.practice.insertVersion(artifact.id, JSON.stringify(final), true, '定稿').id;
     repos.practice.markFrozen(attemptId);
   })();
   return { versionId };
@@ -95,7 +95,7 @@ export function rewriteExercise(repos: Repos, exerciseId: string, fromVersionId?
   const kind = kindOrThrow((JSON.parse(exercise.spec) as { artifactKind: string }).artifactKind);
   const attempts = repos.practice.listAttempts(exerciseId);
   const editing = attempts.find((item) => item.status === 'editing' && !item.closedAt);
-  if (editing) throw new HttpError(409, 'ATTEMPT_EDITING', `第 ${editing.round} 轮还在编辑：先提交或冻结它，再开始新一轮`);
+  if (editing) throw new HttpError(409, 'ATTEMPT_EDITING', `第 ${editing.round} 轮还在编辑：先提交或定稿它，再开始新一轮`);
   let base: { content: ArtifactContent; versionId: string | null };
   if (fromVersionId) {
     const version = versionOrThrow(repos, fromVersionId);

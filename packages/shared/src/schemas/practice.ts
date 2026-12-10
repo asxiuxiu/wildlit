@@ -10,7 +10,7 @@ export const ArtifactKindSchema = z.enum(['opening', 'prose', 'outline', 'scene_
 export type ArtifactKind = z.infer<typeof ArtifactKindSchema>;
 
 /** 已实现的产物：创建面板只列这些 */
-export const IMPLEMENTED_ARTIFACT_KINDS = ['opening', 'prose'] as const satisfies readonly ArtifactKind[];
+export const IMPLEMENTED_ARTIFACT_KINDS = ['opening', 'prose', 'scene_list'] as const satisfies readonly ArtifactKind[];
 
 export const ARTIFACT_KIND_LABELS: Record<ArtifactKind, string> = {
   opening: '开篇结构',
@@ -48,8 +48,34 @@ export const ProseContentSchema = z.object({
 });
 export type ProseContent = z.infer<typeof ProseContentSchema>;
 
+/** 场景清单的每场戏：目标、阻碍、转折、结果、承接（PRAC-042） */
+export const SCENE_FIELDS = [
+  { key: 'title', label: '这场戏', hint: '一句话：这场戏里发生了什么' },
+  { key: 'goal', label: '目标', hint: '推动这场戏的人想要什么' },
+  { key: 'obstacle', label: '阻碍', hint: '谁或什么挡着他' },
+  { key: 'turn', label: '转折', hint: '局面在哪一刻转向' },
+  { key: 'result', label: '结果', hint: '结束时比开始多了或少了什么' },
+  { key: 'link', label: '承接', hint: '怎样接到下一场：顺势、因果，还是换了时间地点' },
+] as const;
+export type SceneFieldKey = (typeof SCENE_FIELDS)[number]['key'];
+export const SCENE_FIELD_KEYS = SCENE_FIELDS.map((field) => field.key) as SceneFieldKey[];
+/** 场景的稳定 id：移动、删除别的场景时不变，反馈与比较都按它定位（PRAC-051） */
+export const SCENE_ID = /^s\d{1,4}$/;
+export const SCENES_MAX = 40;
+
+export const SceneSchema = z.object({
+  id: z.string().regex(SCENE_ID),
+  ...(Object.fromEntries(SCENE_FIELD_KEYS.map((key) => [key, z.string().max(ARTIFACT_FIELD_MAX)])) as Record<SceneFieldKey, z.ZodString>),
+});
+export type Scene = z.infer<typeof SceneSchema>;
+
+export const SceneListContentSchema = z.object({
+  scenes: z.array(SceneSchema).min(1).max(SCENES_MAX).refine((scenes) => new Set(scenes.map((scene) => scene.id)).size === scenes.length, '场景 id 重复'),
+});
+export type SceneListContent = z.infer<typeof SceneListContentSchema>;
+
 /** artifact.content 的格式：S6 的版本比较依赖它，不得改 */
-export const ArtifactContentSchema = z.union([OpeningContentSchema, ProseContentSchema]);
+export const ArtifactContentSchema = z.union([OpeningContentSchema, ProseContentSchema, SceneListContentSchema]);
 export type ArtifactContent = z.infer<typeof ArtifactContentSchema>;
 
 export const ExerciseSourceKindSchema = z.enum(['node', 'edge', 'scene_group', 'run', 'lens', 'method', 'conclusion']);
