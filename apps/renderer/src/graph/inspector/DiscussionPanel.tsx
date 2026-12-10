@@ -45,7 +45,7 @@ export function DiscussionPanel({ node, bookId, onBack, onConclude }: Discussion
     if (composerFocus === 0) return;
     const element = input.current;
     // 窄屏时检查器同时挂在收起的面板与抽屉里，只让看得见的那个获得焦点
-    if (!element || element.offsetWidth === 0) return;
+    if (!element || element.offsetWidth === 0 || document.querySelector('.modal-overlay')) return;
     element.focus();
     element.setSelectionRange(element.value.length, element.value.length);
   }, [composerFocus]);

@@ -76,7 +76,7 @@ export function AnalysisPage() {
     const timer = window.setTimeout(() => {
       const target = document.querySelector<HTMLElement>(`[data-focus-id="${CSS.escape(restoreToken.focus.id)}"]`);
       const focusable = target?.matches('button, [tabindex]') ? target : target?.querySelector<HTMLElement>('button') ?? target?.closest<HTMLElement>('[tabindex]');
-      focusable?.focus({ preventScroll: true });
+      if (!document.querySelector('.modal-overlay')) focusable?.focus({ preventScroll: true });
       useGraphUi.getState().setRestore(null);
     }, 80);
     return () => window.clearTimeout(timer);

@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 interface ModalProps {
   title: string;
@@ -15,9 +16,10 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
 /** 模态：保存触发元素、约束 Tab、Esc 关闭、关闭后焦点回到触发元素（交互契约 §五）。 */
 export function Modal({ title, onClose, children, width = 560, initialFocus, testId }: ModalProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const titleId = useId();
   const trigger = useRef<Element | null>(document.activeElement);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current;
     const target = (initialFocus ? dialog?.querySelector<HTMLElement>(initialFocus) : null) ?? dialog?.querySelector<HTMLElement>(FOCUSABLE);
     target?.focus();
@@ -25,7 +27,7 @@ export function Modal({ title, onClose, children, width = 560, initialFocus, tes
     return () => { if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus(); };
   }, [initialFocus]);
 
-  return (
+  return createPortal(
     <div
       className="overlay modal-overlay"
       role="presentation"
@@ -45,10 +47,10 @@ export function Modal({ title, onClose, children, width = 560, initialFocus, tes
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
       }}
     >
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" ref={ref} style={{ width }} data-testid={testId}>
-        <div className="modal-head"><h3 id="modal-title">{title}</h3></div>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} style={{ width }} data-testid={testId}>
+        <div className="modal-head"><h3 id={titleId}>{title}</h3></div>
         {children}
       </div>
-    </div>
+    </div>, document.body,
   );
 }
