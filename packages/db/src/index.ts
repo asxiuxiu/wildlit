@@ -129,4 +129,4 @@ export type { NodeRevisionRow } from './repos/revisionRepo';
 export type { NodeContentPatch } from './repos/nodeRepo';
 export type { EvidenceRole } from './repos/evidenceRepo';
 export { PracticeRepo } from './repos/practiceRepo';
-export type { ExerciseRow, AttemptRow, ArtifactRow, FeedbackRow, ExerciseRowStatus, AttemptRowStatus, FeedbackRowStatus } from './repos/practiceRepo';
+export type { ExerciseRow, AttemptRow, ArtifactRow, FeedbackRow, VersionRow, ExerciseRowStatus, AttemptRowStatus, FeedbackRowStatus } from './repos/practiceRepo';
