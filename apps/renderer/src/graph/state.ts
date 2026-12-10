@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { emptyFilters, pushToken, type GraphFilters, type QuickAsk, type UndoToken, type ViewKey } from '@inkframe/shared';
+import { emptyFilters, pushToken, ViewKeySchema, type GraphFilters, type QuickAsk, type UndoToken, type ViewKey } from '@inkframe/shared';
 
 export interface CanvasViewport {
   zoom: number;
@@ -58,8 +58,8 @@ interface GraphUiState {
 }
 
 const storedView = (): ViewKey => {
-  const value = window.localStorage.getItem('inkframe:graph:view');
-  return value === '1' || value === '2' || value === '3' ? value : '2';
+  const value = ViewKeySchema.safeParse(window.localStorage.getItem('inkframe:graph:view'));
+  return value.success ? value.data : '2';
 };
 
 export const useGraphUi = create<GraphUiState>((set, get) => ({

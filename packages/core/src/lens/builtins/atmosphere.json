@@ -1,0 +1,19 @@
+{
+  "key": "atmosphere",
+  "version": 1,
+  "name": "时代感与语料",
+  "description": "拆出物象、对话和日常动作怎样让世界有时代感，同时积累可回查原文的词汇与写作素材。",
+  "questions": [
+    "选一处具体场景：哪些称谓、物件、空间或动作让读者意识到人物生活在怎样的世界？",
+    "这些具体线索合在一起透露了什么身份、习惯或社会秩序？去掉某一处后，读者会少知道什么？",
+    "哪些原文词语值得积累？记录它在谁对谁、什么地方或什么动作里出现，避免堆古风词。"
+  ],
+  "scope": "chapter-range",
+  "minChapters": 1,
+  "maxChapters": 5,
+  "nodeTypes": ["atmosphere_mechanism", "language_example"],
+  "relationTypes": ["illustrates", "reinforces", "contrasts"],
+  "evidencePolicy": "required",
+  "outputContract": { "minNodes": 3, "requireEachNodeType": true },
+  "exerciseHooks": { "artifactKinds": ["prose", "scene_list"], "feedbackFocus": ["时代感", "人物身份", "情境里的细节"] }
+}

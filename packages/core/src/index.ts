@@ -42,6 +42,7 @@ export { parsePresets, getPreset } from './model/preset';
 export type { ProviderPreset, ProviderProtocol, ModelInfo } from './model/preset';
 
 export { LensSpecSchema } from './lens/spec';
+export { BUILTIN_LENSES } from './lens/builtins';
 export type { LensSpec, LensScope, EvidencePolicy, OutputContract, ExerciseHooks } from './lens/spec';
 
 export {

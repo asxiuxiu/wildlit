@@ -13,7 +13,7 @@ import {
 import '@xyflow/react/dist/base.css';
 import { layoutKey, toSceneFlow, type SceneFlow, type SemanticGraph } from '@inkframe/shared';
 import { useViewState } from '../data';
-import { estimateHeight, layoutInWorker, placeNew, type Positions } from '../layout';
+import { estimateHeight, layoutInWorker, NODE_WIDTH, placeNew, type Positions } from '../layout';
 import type { InflightCall } from '../live';
 import { useGraphUi } from '../state';
 import { NodeCard, type NodeCardNode } from './NodeCard';
@@ -65,6 +65,8 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
   const pickSet = useMemo(() => new Set(picks), [picks]);
   const [positions, setPositions] = useState<Positions | null>(null);
   const [zoom, setZoom] = useState(initialViewport?.zoom ?? 1);
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
+  const selectedEdge = graph.edges.find((edge) => edge.id === selectedEdgeId);
   const [measured, setMeasured] = useState<Record<string, { width: number; height: number }>>({});
   const [entering, setEntering] = useState<Set<string>>(() => new Set());
   const known = useRef<Set<string> | null>(null);
@@ -258,6 +260,11 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
   const edges = useMemo<SemanticEdgeType[]>(() => {
     const visible = new Set(nodes.map((node) => node.id));
     const at = new Map(nodes.map((node) => [node.id, node.position]));
+    const boxes = nodes.map((item) => ({
+      ...item.position,
+      width: measured[item.id]?.width ?? NODE_WIDTH,
+      height: measured[item.id]?.height ?? heights.get(item.id) ?? 76,
+    }));
     /** 按两端相对位置选连接点：向右走右→左，回指走左→右，同列上下走下→上，避免绕圈 */
     const ports = (from: string, to: string): { sourceHandle: string; targetHandle: string } => {
       const a = at.get(from);
@@ -269,21 +276,22 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
       return b.y >= a.y ? { sourceHandle: 'bs', targetHandle: 't' } : { sourceHandle: 'ts', targetHandle: 'bt' };
     };
     return graph.edges.filter((edge) => visible.has(edge.from) && visible.has(edge.to) && edge.from !== edge.to).map((edge) => {
-      const highlighted = selection !== null && (edge.from === selection || edge.to === selection);
+      const highlighted = selectedEdge ? edge.id === selectedEdge.id : selection !== null && (edge.from === selection || edge.to === selection);
+      const muted = Boolean(selectedEdge || selection) && !highlighted;
       return {
         id: edge.id,
         source: edge.from,
         target: edge.to,
         ...ports(edge.from, edge.to),
         type: 'semantic' as const,
-        selectable: false,
+        selectable: true,
         focusable: false,
         zIndex: highlighted ? 1 : 0,
-        data: { label: edge.typeLabel, note: edge.note, highlighted },
+        data: { label: edge.typeLabel, note: edge.note, highlighted, muted, boxes },
         markerEnd: { type: MarkerType.ArrowClosed, width: 12, height: 12, color: highlighted ? 'var(--if-accent)' : 'var(--if-border-strong)' },
       };
     });
-  }, [graph, nodes, selection]);
+  }, [graph, nodes, selection, selectedEdge, measured, heights]);
 
   const onNodesChange = useCallback((changeset: NodeChangeset<FlowNode>) => {
     const changes = changeset.toArray();
@@ -420,12 +428,14 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
         onNodeDragStop={onNodeDragStop}
         onNodeClick={(event, node) => {
           if (node.type !== 'card') return;
+          setSelectedEdgeId(null);
           // Ctrl/Cmd+点击：多选，用来以所选节点组成练习
           if (event.ctrlKey || event.metaKey) useGraphUi.getState().togglePick(node.id);
           else onSelect(node.id);
         }}
         onNodeDoubleClick={(_event, node) => { if (node.type === 'card') onOpen(node.id); }}
-        onPaneClick={() => onSelect(null)}
+        onEdgeClick={(_event, edge) => { setSelectedEdgeId(edge.id); }}
+        onPaneClick={() => { setSelectedEdgeId(null); onSelect(null); }}
         onMoveStart={onMoveStart}
         onMove={onMove}
         onMoveEnd={onMoveEnd}
@@ -449,6 +459,15 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
         selectionKeyCode={null}
         multiSelectionKeyCode={null}
       >
+        {selectedEdge ? (
+          <Panel position="top-right" className="edge-detail" aria-label="关系详情" data-testid="edge-detail">
+            <div className="edge-detail-head"><b>{selectedEdge.typeLabel}</b><button type="button" className="btn-text" onClick={() => setSelectedEdgeId(null)}>关闭</button></div>
+            <div className="edge-endpoints">
+              {[selectedEdge.from, selectedEdge.to].map((id, index) => <button key={id} type="button" className="btn-text" onClick={() => { setSelectedEdgeId(null); onOpen(id); }}>{index === 0 ? '起点' : '终点'} · {titles[id]}</button>)}
+            </div>
+            {selectedEdge.note ? <p>{selectedEdge.note}</p> : null}
+          </Panel>
+        ) : null}
         {minimap ? (
           <MiniMap
             pannable

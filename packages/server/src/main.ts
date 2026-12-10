@@ -15,7 +15,7 @@ import { listenLocal } from './listen';
 import { devKeyForSource, ensureDevSources } from './devSources';
 import { setDevKeyResolver } from './secrets';
 
-const VERSION = '0.1.0';
+const VERSION = process.env.INKFRAME_APP_VERSION ?? '0.1.0';
 
 export function defaultDataDir(): string {
   if (process.env.INKFRAME_DATA_DIR) return process.env.INKFRAME_DATA_DIR;

@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { AnalysisDock, AnalysisInspector } from './analysis/AnalysisSlots';
 import { AnalysisIndex } from './analysis/AnalysisIndex';
 import { AnalysisPage } from './analysis/AnalysisPage';
+import { OutlinePage } from './analysis/OutlinePage';
+import { PlanPage } from './planning/PlanPage';
 import { EvidencePanel } from './reader/EvidencePanel';
 import { useGraphUi } from './graph/state';
 import { ImportWizard } from './library/ImportWizard';
@@ -79,6 +81,8 @@ export function App() {
       {view.kind === 'reader' ? <Reader bookId={view.bookId} initialOrdinal={view.chapterOrdinal} /> : null}
       {view.kind === 'reslice' ? <ReslicePage bookId={view.bookId} /> : null}
       {view.kind === 'analysis' ? <AnalysisPage /> : null}
+      {view.kind === 'outline' ? <OutlinePage bookId={view.bookId} /> : null}
+      {view.kind === 'plan' ? <PlanPage key={view.planId ?? 'plans'} planId={view.planId} reference={view.reference} /> : null}
       {view.kind === 'settings' ? <SettingsPage /> : null}
       {view.kind === 'practice' && !attempt ? <PracticeList /> : null}
       {attempt?.compare ? <ComparePage exerciseId={attempt.exerciseId} compare={attempt.compare} /> : null}

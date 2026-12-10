@@ -187,6 +187,16 @@ export const api = {
     }),
 
   listBooks: () => request<BookSummary[]>('/v1/books'),
+  getBookOutline: (id: string) => request<import('@inkframe/shared').BookOutline>(`/v1/books/${encodeURIComponent(id)}/outline`),
+  startBookOutline: (id: string) => request(`/v1/books/${encodeURIComponent(id)}/outline`, { method: 'POST' }),
+  stopBookOutline: (id: string) => request(`/v1/books/${encodeURIComponent(id)}/outline/stop`, { method: 'POST' }),
+  getOutlineStage: (id: string, from: number, to: number) => request<{ analysis: import('@inkframe/shared').OutlineStage; stale: boolean } | null>(`/v1/books/${encodeURIComponent(id)}/outline/stage?from=${from}&to=${to}`),
+  analyzeOutlineStage: (id: string, from: number, to: number) => request(`/v1/books/${encodeURIComponent(id)}/outline/stage`, { method: 'POST', body: JSON.stringify({ from, to }) }),
+  listPlans: () => request<import('@inkframe/shared').PlanListItem[]>('/v1/plans'),
+  getPlan: (id: string, revision?: number) => request<import('@inkframe/shared').Plan>(`/v1/plans/${encodeURIComponent(id)}${revision ? `?revision=${revision}` : ''}`),
+  createPlan: (content: import('@inkframe/shared').PlanContent) => request<import('@inkframe/shared').Plan>('/v1/plans', { method: 'POST', body: JSON.stringify(content) }),
+  savePlan: (id: string, revision: number, content: import('@inkframe/shared').PlanContent) => request<import('@inkframe/shared').Plan>(`/v1/plans/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ revision, content }) }),
+  discussPlan: (id: string, cardId: string, question: string) => request<{ text: string; model: string }>(`/v1/plans/${encodeURIComponent(id)}/advice`, { method: 'POST', body: JSON.stringify({ cardId, question }) }),
 
   listChapters: (bookId: string) =>
     request<ChapterRow[]>(`/v1/books/${encodeURIComponent(bookId)}/chapters`),

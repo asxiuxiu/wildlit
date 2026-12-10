@@ -58,7 +58,8 @@ if (background) {
   app.commandLine.appendSwitch('disable-renderer-backgrounding');
   app.commandLine.appendSwitch('disable-background-timer-throttling');
 }
-const serverEntry = join(repoRoot, 'packages', 'server', 'dist', 'main.js');
+const serverRoot = app.isPackaged ? join(process.resourcesPath, 'core') : join(repoRoot, 'packages', 'server');
+const serverEntry = join(serverRoot, 'dist', 'main.js');
 const rendererEntry = join(repoRoot, 'apps', 'renderer', 'dist', 'index.html');
 const preloadEntry = join(__dirname, 'preload.js');
 
@@ -191,12 +192,12 @@ async function handleSecret(request: SecretRequest): Promise<SecretResponse> {
 
 function startCore(): Promise<Handshake> {
   return new Promise((resolvePromise, reject) => {
-    // 用系统 node 跑 core：better-sqlite3 是给系统 Node ABI 编译的。
-    // Electron 自带的 Node ABI 不同，需要 @electron/rebuild，打包前再引入。
-    const nodeBinary = process.env.INKFRAME_NODE ?? 'node';
+    // 安装包内的 Node 与 better-sqlite3 使用相同的 ABI。
+    const nodeBinary = app.isPackaged ? join(process.resourcesPath, 'node.exe') : process.env.INKFRAME_NODE ?? 'node';
     const child = spawn(nodeBinary, [serverEntry], {
-      cwd: repoRoot,
-      env: { ...process.env, INKFRAME_DATA_DIR: dataDir(), ...sideDirs(), ...(lastCoreExit === null ? {} : { INKFRAME_LAST_CORE_EXIT: String(lastCoreExit) }) },
+      cwd: serverRoot,
+      windowsHide: true,
+      env: { ...process.env, INKFRAME_DATA_DIR: dataDir(), ...(app.isPackaged ? { INKFRAME_APP_VERSION: app.getVersion() } : {}), ...sideDirs(), ...(lastCoreExit === null ? {} : { INKFRAME_LAST_CORE_EXIT: String(lastCoreExit) }) },
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
     core = child;
@@ -218,7 +219,7 @@ function startCore(): Promise<Handshake> {
     const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
-      reject(new Error('本地服务启动超时（20 s），请检查 node 是否可用'));
+      reject(new Error('本地服务启动超时（20 s）'));
     }, 20_000);
 
     child.stdout?.setEncoding('utf8');
@@ -404,7 +405,7 @@ app.whenReady().then(async () => {
     await dialog.showMessageBox({
       type: 'error',
       message: '本地服务启动失败',
-      detail: `${(error as Error).message}\n\n请确认已安装 Node 22 并完成 pnpm build。`,
+      detail: `${(error as Error).message}\n\n${app.isPackaged ? '请查看本机诊断日志。' : '请确认已安装 Node 22 或更高版本并完成 pnpm build。'}`,
     });
     app.quit();
     return;

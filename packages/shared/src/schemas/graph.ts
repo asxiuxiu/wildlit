@@ -43,6 +43,13 @@ export const GraphEvidenceSchema = z.object({
 });
 export type GraphEvidence = z.infer<typeof GraphEvidenceSchema>;
 
+export const LanguageExampleAttrsSchema = z.object({
+  term: z.string().trim().min(2).max(28),
+  category: z.enum(['称谓', '器物', '场所', '动作', '话语', '制度与习惯']),
+  context: z.string().trim().min(1).max(150),
+  usage: z.string().trim().min(1).max(180),
+});
+
 export const GraphNodeSchema = z.object({
   id: z.string(),
   runId: z.string(),
@@ -141,7 +148,7 @@ export const ViewStateResponseSchema = ViewStateSchema.extend({
 });
 export type ViewStateResponse = z.infer<typeof ViewStateResponseSchema>;
 
-export const ViewKeySchema = z.enum(['1', '2', '3']);
+export const ViewKeySchema = z.enum(['1', '2', '3', '4']);
 export type ViewKey = z.infer<typeof ViewKeySchema>;
 
 /** 跳转前的现场快照；back 用它恢复章节、滚动、焦点、画布与视图。 */

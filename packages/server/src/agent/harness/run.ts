@@ -185,7 +185,9 @@ function withProgress(result: unknown, nodes: Array<{ id: string; type: string; 
   const same = latest ? nodes.filter((node) => node.type === latest.type && (latestChapter === undefined || chapterOf(node.attrs) === latestChapter)).length : 0;
   // 读者提问的类型按问题的方面数，不按角度上限提醒
   const asked = latest ? getNodeType(latest.type)?.askedByReader === true : false;
-  const limit = (latest ? getNodeType(latest.type)?.perChapter?.[depth] : undefined) ?? ANGLE_LIMIT[depth];
+  const limit = latest?.type === 'language_example' ? (depth === 'deep' ? 8 : 5)
+    : latest?.type === 'atmosphere_mechanism' ? (depth === 'deep' ? 3 : 2)
+      : (latest ? getNodeType(latest.type)?.perChapter?.[depth] : undefined) ?? ANGLE_LIMIT[depth];
   const repeated = latest && same > limit && !asked
     ? `本次运行已有 ${same} 个 ${latest.type} 节点${latestChapter !== undefined ? `（第 ${String(latestChapter)} 章）` : ''}，超过${depth === 'deep' ? '深入' : '快速'}分析每个角度 ${limit} 个的约定。只有在它们说明的是不同机制时才保留，不要再建同类节点。`
     : '';

@@ -10,6 +10,8 @@ export * from './schemas/discussion';
 export * from './schemas/practice';
 export * from './schemas/method';
 export * from './schemas/workspace';
+export * from './schemas/outline';
+export * from './schemas/plan';
 export * from './discussion/quickPrompts';
 export * from './graph/project';
 export * from './graph/undo';

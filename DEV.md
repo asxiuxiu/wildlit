@@ -36,6 +36,23 @@ pnpm build
 pnpm start
 ```
 
+## Windows 安装与发布
+
+使用者在 [GitHub Releases](https://github.com/asxiuxiu/inkframe/releases) 下载 `InkFrame-<版本>-windows-x64.exe`。安装包内含桌面应用、后台 Node 和 SQLite。首次使用时在「设置 · 模型来源」配置自己的模型。
+
+本地验证使用 Windows x64 和 Node 24。
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm build
+pnpm package:windows
+node scripts/smoke-windows.mjs
+```
+
+GitHub 的 **Checks** 在 PR 和 `main` 校验代码、构建、单元测试和桌面流程。**Windows release** 支持推送 `vMAJOR.MINOR.PATCH` 标签和在 `main` 手动运行并指定版本。构建和安装包冒烟检查通过后，工作流发布安装程序与 SHA-256 校验文件。Windows 安装程序目前未签名。
+
+官网由 **Website** 工作流部署 `site/`。首次使用时在仓库 **Settings → Pages** 把发布源设为 **GitHub Actions**。
+
 ## 真实模型跑测
 
 改动提示词、Agent 工具、harness 或分析界面后，本机有 dev key 时直接用真实模型验证（规范见 `docs/development/CONVENTIONS.md` §一）。

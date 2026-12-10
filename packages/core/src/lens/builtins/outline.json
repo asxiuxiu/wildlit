@@ -1,0 +1,14 @@
+{
+  "key": "outline",
+  "version": 1,
+  "name": "章纲速览",
+  "description": "逐章记录剧情推进、阶段作用和章末局面，供全书大纲汇总。",
+  "questions": ["按章序阅读，每章恰好创建一个章纲。用具体事件写明目标推进、冲突升级或期待兑现，并记录章末仍悬着的事。"],
+  "scope": "chapter-range",
+  "minChapters": 1,
+  "maxChapters": 5,
+  "nodeTypes": ["chapter_outline"],
+  "relationTypes": [],
+  "evidencePolicy": "required",
+  "outputContract": { "minNodes": 1, "requireEachNodeType": true }
+}

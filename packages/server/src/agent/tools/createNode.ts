@@ -94,6 +94,9 @@ export function createNode(ctx: ToolContext, input: CreateNodeInput): CreateNode
       const near = blockTexts.find((block) => block.id === ev.nearBlock);
       const exact = near?.text.indexOf(ev.quote) ?? -1;
       if (near && exact !== -1) {
+        if (ctx.readBlocks && !ctx.readBlocks.has(near.id)) {
+          return { ok: false, reason: 'evidence_not_read', index: i, quote: ev.quote, hint: '必须先用 read_blocks 阅读证据所在的段落，再创建节点' };
+        }
         locatedEvidence.push({
           index: i, status: 'resolved', blockId: near.id, charStart: exact,
           charEnd: exact + ev.quote.length, quote: ev.quote, locatedBy: 'exact',
@@ -140,6 +143,13 @@ export function createNode(ctx: ToolContext, input: CreateNodeInput): CreateNode
       quote: located.quote,
       locatedBy: located.locatedBy,
     });
+  }
+
+  if (input.type === 'language_example') {
+    const term = attrsResult.data.term as string;
+    if (input.title.trim() !== term || !locatedEvidence.some((item) => item.quote?.includes(term))) {
+      return { ok: false, reason: 'invalid_attrs', hint: '语料标题必须与 term 相同，且至少一条已定位的原文证据包含该词。' };
+    }
   }
 
   const node = ctx.repos.nodes.insert({

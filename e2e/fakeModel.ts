@@ -6,7 +6,7 @@ import { createServer, type Server } from 'node:http';
  */
 type Call = { name: string; input: (ids: string[]) => unknown };
 
-const q = (chapter: number, paragraph: number): string => `像有人在数着什么。　　第${chapter}章 的第${paragraph}段。`;
+const q = (chapter: number, paragraph: number): string => `像有人在数着什么。　　第${chapter}章${chapter === 6 ? '' : ' '}的第${paragraph}段。`;
 
 const SCRIPT: Call[] = [
   { name: 'list_chapters', input: () => ({}) },
@@ -26,6 +26,25 @@ const SCRIPT: Call[] = [
   { name: 'create_edge', input: (ids) => ({ from: ids[6], to: ids[5], type: 'reinforces', note: '章末钩子强化期待', evidence: [] }) },
   { name: 'conclude', input: () => ({ summary: '以身体感知切入，用不停的计数把期待推到章末。' }) },
 ];
+
+const ATMOSPHERE: Call[] = [
+  { name: 'read_blocks', input: () => ({ chapter: 1, from: 1, to: 40 }) },
+  { name: 'create_node', input: () => ({ type: 'atmosphere_mechanism', title: '声音勾出夜行场合', summary: '角色听见远处的声响，让读者从行动感知这个地方。', evidence: [{ quote: q(1, 2) }], attrs: { scene: '夜行', signal: '远处有人活动', technique: '通过可辨的声音暗示环境', transfer: '让人物对场所里的声音作出反应' } }) },
+  ...['骨笼', '夜色'].map((term): Call => ({ name: 'create_node', input: () => ({ type: 'language_example', title: term, summary: '这处语料帮助读者辨别夜行场合。', evidence: [{ quote: term === '骨笼' ? `远处传来骨笼的轻响，一下，又一下，${q(1, 3)}` : `${q(1, 4)}夜色像一层浸了油的布` }], attrs: { term, category: term === '骨笼' ? '器物' : '场所', context: '角色在夜行途中听见并观察周围', usage: '通过物件和感官写场所' } }) })),
+  { name: 'create_edge', input: ([to, from]) => ({ from, to, type: 'illustrates', note: '物件用声音写出场所', evidence: [] }) },
+  { name: 'conclude', input: () => ({ summary: '环境由角色的感官带出。' }) },
+];
+
+function outlineScript(from: number, to: number): Call[] {
+  const steps: Call[] = [];
+  for (let chapter = from; chapter <= to; chapter += 1) {
+    steps.push(
+      { name: 'read_blocks', input: () => ({ chapter, from: 1, to: 40 }) },
+      { name: 'create_node', input: () => ({ type: 'chapter_outline', title: `第 ${chapter} 章推动了夜行`, summary: '这一章让夜行的局势进一步发生了变化。', evidence: [{ quote: q(chapter, 3) }], attrs: { chapter, role: '推动旅程', beats: ['赶路', '留意声响'], endState: '继续前行' } }) },
+    );
+  }
+  return [...steps, { name: 'conclude', input: () => ({ summary: '逐章记录了旅程的变化。' }) }];
+}
 
 export const DISCUSS_REPLY = ['你说的', '「失控」', '更贴原文。', `原文写 [[${q(1, 3)}]]，`, '这句', '先于', '任何疼痛描写；', '而 [[他从来没有说过这样一句话]] ', '只是我的转述，', '不能当证据。'];
 
@@ -77,7 +96,9 @@ export async function startFakeModel(stepDelayMs = 350, streamDelayMs = 90): Pro
       // 讨论：流式文字回复，一条真实引文 + 一条原文里没有的引文（验证降级为「未定位」）
       if (parsed.stream) {
         res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-        const pieces = [...DISCUSS_REPLY];
+        const pieces = system.includes('局部剧情阶段')
+          ? [JSON.stringify({ title: '夜行的压力上升', summary: '前两章把远处的声响逐步带到人物面前。', turningPoints: [{ kind: '加压', finding: '第一章建立威胁，第二章声响进一步逼近。', chapters: [1, 2] }], openQuestions: ['后文何时兑现期待？'] })]
+          : [...DISCUSS_REPLY];
         const timer = setInterval(() => {
           const piece = pieces.shift();
           if (piece === undefined || res.destroyed) {
@@ -99,7 +120,12 @@ export async function startFakeModel(stepDelayMs = 350, streamDelayMs = 90): Pro
         } catch { /* 非 JSON 结果 */ }
       }
       const step = messages.filter((message) => message.role === 'assistant').length;
-      const call = SCRIPT[Math.min(step, SCRIPT.length - 1)]!;
+      const lens = messages.find((message) => typeof message.content === 'string' && message.content.startsWith('镜头：'))?.content;
+      const range = messages.find((message) => typeof message.content === 'string' && message.content.includes('本次范围'))?.content;
+      const chapters = typeof range === 'string' ? /第 (\d+)–(\d+) 章/.exec(range) : null;
+      const script = typeof lens === 'string' && lens.startsWith('镜头：章纲速览') && chapters ? outlineScript(Number(chapters[1]), Number(chapters[2]))
+        : typeof lens === 'string' && lens.startsWith('镜头：时代感与语料') ? ATMOSPHERE : SCRIPT;
+      const call = script[Math.min(step, script.length - 1)]!;
       setTimeout(() => {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({

@@ -179,7 +179,7 @@ h2 { margin: 8px 0 12px; font-size: clamp(28px, 3.4vw, 40px); line-height: 1.25;
 .conclusion small { display: block; color: var(--ink-3); font-size: 11.5px; }
 
 /* 三种拆法 */
-.lenses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.lenses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .lens { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); overflow: hidden; }
 .lens-top { padding: 24px 24px 18px; }
 .lens h3 { margin: 0 0 6px; font-size: 20px; }
@@ -275,3 +275,40 @@ footer { padding: 36px 0 48px; border-top: 1px solid var(--line); color: var(--i
   section { padding: 64px 0; }
 }
 .respect-note { font-family: var(--mono); font-size: 13px !important; opacity: .75; }
+
+.hero { padding-bottom: 80px; background: radial-gradient(ellipse at 82% 36%, var(--accent-soft), transparent 64%); }
+.hero h1 { font-family: 'Songti SC', 'Noto Serif CJK SC', SimSun, serif; font-weight: 800; }
+.hero .eyebrow { color: var(--ink-2); }
+.hero-example .app-bar { justify-content: space-between; padding-inline: 20px; height: 44px; }
+.app-path > span { margin-inline: 5px; }
+.example-tag { color: var(--ink-2); }
+.example-graph {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr) 36px minmax(0, 1.1fr);
+  align-items: center;
+  padding: 28px 20px;
+  background-image: radial-gradient(var(--line-strong) .8px, transparent .8px);
+  background-size: 14px 14px;
+}
+.example-node { min-height: 75px; padding-inline: 9px; }
+.example-node:hover, .example-node[aria-pressed='true'] { transform: none; }
+.example-node::before { display: none; }
+.example-edge { position: relative; height: 2px; background: var(--line-strong); color: var(--ink-2); }
+.example-edge::after { position: absolute; top: -3px; right: 1px; width: 6px; height: 6px; content: ''; border-top: 2px solid var(--line-strong); border-right: 2px solid var(--line-strong); transform: rotate(45deg); }
+.example-edge span { display: block; text-align: center; margin-top: -20px; font-size: 10px; }
+.example-reader { border: solid var(--line); border-width: 1px 0; padding: 14px 20px 18px; }
+.example-reader h2 { margin: 0 0 8px; color: var(--ink-2); font: 600 12px/1.4 var(--sans); }
+.example-reader p { padding: 5px 9px; text-indent: 0; font-size: 13px; line-height: 1.75; }
+.example-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 10px 20px; color: var(--ink-2); font-size: 12px; }
+.download { padding: 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
+.download h3 { margin: 0 0 8px; }
+.download p, .start p { color: var(--ink-2); }
+.download-source { display: inline-block; margin-inline-start: 12px; color: var(--ink-2); }
+@media (max-width: 500px) {
+  .example-graph { padding: 20px 10px; grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr) 24px minmax(0, 1fr); }
+  .example-node { padding: 6px; }
+  .example-node .card-title { font-size: 12px; }
+  .example-node .card-type { font-size: 10px; }
+  .hero { padding: 52px 0; }
+  .hero-grid { gap: 30px; }
+}

@@ -11,6 +11,7 @@
     "build": "tsc -b && pnpm --filter @inkframe/renderer build",
     "build:node": "tsc -b",
     "start": "electron apps/desktop/dist/main.js",
+    "package:windows": "node scripts/package-windows.mjs",
     "dev": "pnpm build:node && pnpm dev:renderer",
     "dev:renderer": "pnpm --filter @inkframe/renderer dev",
     "dev:desktop": "electron apps/desktop/dist/main.js",
@@ -29,13 +30,14 @@
     "@playwright/test": "1.65.2",
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^22.10.0",
+    "electron": "33.4.11",
+    "electron-builder": "26.18.1",
     "eslint": "9.39.5",
     "eslint-plugin-boundaries": "7.4.5",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
     "typescript-eslint": "8.75.0",
-    "vitest": "3.2.7",
-    "electron": "33.4.11"
+    "vitest": "3.2.7"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

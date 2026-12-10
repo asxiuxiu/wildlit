@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { MethodSourceRef } from '@inkframe/shared';
+import type { MethodSourceRef, PlanReference } from '@inkframe/shared';
 
 export type View =
   | { kind: 'library' }
@@ -7,6 +7,8 @@ export type View =
   | { kind: 'reader'; bookId: string; chapterOrdinal?: number }
   | { kind: 'reslice'; bookId: string }
   | { kind: 'analysis'; bookId: string; runId?: string }
+  | { kind: 'outline'; bookId: string }
+  | { kind: 'plan'; planId?: string; reference?: PlanReference }
   | { kind: 'settings' }
   /** 练习：无 exerciseId 时是练习列表；versionId 是回看某个版本（只读）；compare 是两版比较 */
   | { kind: 'practice'; exerciseId?: string; attemptId?: string; versionId?: string; compare?: { left: string; right: string } }

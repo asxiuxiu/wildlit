@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { filterGraph, type ViewKey } from '@inkframe/shared';
+import { filterGraph, ViewKeySchema } from '@inkframe/shared';
 import { api } from '../lib/api';
 import { queryClient } from '../lib/queryClient';
 import { useUi } from '../store';
@@ -12,6 +12,7 @@ import { ViewTabs } from '../graph/ViewTabs';
 import { GraphCanvas } from '../graph/canvas/GraphCanvas';
 import { StructureTree } from '../graph/tree/StructureTree';
 import { NodeTable } from '../graph/table/NodeTable';
+import { LanguageExamples } from '../graph/table/LanguageExamples';
 import { PickBar } from '../graph/PickBar';
 import { readStats } from './timeline';
 import { ScopeRequestDialog } from './ScopeRequestDialog';
@@ -89,7 +90,7 @@ export function AnalysisPage() {
     useUi.getState().revealInspector();
   };
 
-  // 键盘：1 2 3 切视图，[ ] 切证据，Ctrl+J 收起运行坞
+  // 数字键切视图，[ ] 切证据，Ctrl+J 收起运行坞。
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.isComposing || isTyping(event.target) || document.querySelector('.modal-overlay')) return;
@@ -102,9 +103,10 @@ export function AnalysisPage() {
         return;
       }
       if (mod || event.altKey) return;
-      if (event.key === '1' || event.key === '2' || event.key === '3') {
+      const nextView = ViewKeySchema.safeParse(event.key);
+      if (nextView.success) {
         event.preventDefault();
-        setGraphView(event.key as ViewKey);
+        setGraphView(nextView.data);
         return;
       }
       if ((event.key === '[' || event.key === ']') && selection && fullGraph) {
@@ -128,6 +130,7 @@ export function AnalysisPage() {
         <ViewTabs view={view} onChange={setGraphView} />
         <span className="spacer" />
         {fullGraph ? <span className="graph-count meta" data-testid="graph-count">{graph!.nodes.length === fullGraph.nodes.length ? `${fullGraph.nodes.length} 张卡片 · ${fullGraph.edges.length} 条关系` : `显示 ${graph!.nodes.length} / ${fullGraph.nodes.length} 张卡片`}</span> : null}
+        <button type="button" className="btn btn-sm" onClick={() => setView({ kind: 'outline', bookId })}>全书大纲</button>
         <button type="button" className="btn btn-sm graph-drawer-toggle" data-drawer="sidebar" aria-label="打开分析索引">索引</button>
         <button type="button" className="btn btn-sm graph-drawer-toggle" data-drawer="inspector" aria-label="打开卡片详情">详情</button>
       </div>
@@ -190,6 +193,7 @@ export function AnalysisPage() {
         {view === '1' ? <StructureTree runId={runId} bookId={bookId} bookTitle={book?.title ?? ''} graph={graph} currentChapter={currentChapter} initialScrollTop={restoreToken?.view === '1' ? restoreToken.scrollTop : undefined} {...common} /> : null}
         {view === '2' ? <GraphCanvas runId={runId} graph={graph} fullGraph={fullGraph} inflight={live ? inflight : []} handoff={handoff} live={live} initialViewport={restoreToken ? { zoom: restoreToken.canvas.zoom, x: restoreToken.canvas.pan.x, y: restoreToken.canvas.pan.y } : null} {...common} /> : null}
         {view === '3' ? <NodeTable runId={runId} graph={graph} initialScrollTop={restoreToken?.view === '3' ? restoreToken.scrollTop : undefined} {...common} /> : null}
+        {view === '4' ? <LanguageExamples bookId={bookId} runId={runId} graph={fullGraph} initialScrollTop={restoreToken?.view === '4' ? restoreToken.scrollTop : undefined} onOpen={open} onStart={() => setStarting(true)} /> : null}
       </div>
     );
   }

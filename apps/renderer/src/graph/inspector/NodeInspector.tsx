@@ -161,6 +161,7 @@ export function NodeInspector({ graph, model, lensId, scope, loading, onCollapse
                   {editing ? <NodeEditor node={node} types={types} onDone={() => setEditing(false)} /> : <p className="inspector-summary">{node.summary || <span className="meta">（摘要为空）</span>}</p>}
                   {!editing && attrs.length > 0 ? <dl className="attr-list">{attrs.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{formatAttr(value)}</dd></div>)}</dl> : null}
                   <ConclusionList node={node} onWrite={(item) => setWriting({ editing: item })} />
+                  <button type="button" className="btn btn-sm" onClick={() => useUi.getState().setView({ kind: 'plan', reference: { bookId: graph.bookId, runId: node.runId, nodeId: node.id, title: node.title } })}>引用到我的构思</button>
                   <section className="inspector-section">
                     <h3>证据 <span className="meta">{evidence.filter((item) => item.located).length}/{evidence.length} 已定位 · [ ] 切换</span></h3>
                     <EvidenceList evidence={evidence} current={current} onPick={pick} onJump={jump} onMismatch={(index) => setMismatch(evidence[index] ?? null)} />

@@ -1,15 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
 import type { AppContext } from '../context';
 import type { Router } from '../router';
-import { describeFields, getNodeType, getRelationType, LensSpecSchema, STRUCTURAL_RELATIONS } from '@inkframe/core';
+import { BUILTIN_LENSES, describeFields, getNodeType, getRelationType, LensSpecSchema, STRUCTURAL_RELATIONS } from '@inkframe/core';
 import { RunDepthSchema, type LensTypesResponse } from '@inkframe/shared';
 import { badRequest, notFound } from '../http';
 import { reviewStats } from '../services/reviewStats';
-
-const BUILTINS_DIR = resolve(__dirname, '../../../core/src/lens/builtins');
-/** 内置镜头，按列表顺序出现在开始分析对话框里 */
-const BUILTIN_FILES = ['golden3.json', 'scenes.json', 'ask.json'];
 
 export function registerLensRoutes(router: Router, ctx: AppContext): void {
   router.get('/v1/lens', () => {
@@ -69,8 +63,7 @@ export function registerLensRoutes(router: Router, ctx: AppContext): void {
 
   router.post('/v1/lens/seed-builtins', () => {
     let seeded = 0;
-    for (const file of BUILTIN_FILES) {
-      const spec = LensSpecSchema.parse(JSON.parse(readFileSync(join(BUILTINS_DIR, file), 'utf8')));
+    for (const spec of BUILTIN_LENSES) {
       if (ctx.repos.lens.getByKey(spec.key, spec.version)) continue;
       ctx.repos.lens.insert({ key: spec.key, version: spec.version, name: spec.name, spec: JSON.stringify(spec), builtin: true });
       seeded += 1;

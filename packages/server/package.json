@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "main": "dist/main.js",
+  "files": ["dist"],
   "exports": {
     ".": "./dist/main.js",
     "./agent/harness/run": "./dist/agent/harness/run.js",

@@ -1,4 +1,4 @@
-// 墨构官网的少量交互：样机卡片 ↔ 原文高亮、使用步骤切换、进入视野淡入、AI 工作记录逐行出现
+// 图谱示例、使用步骤和安装包入口。
 (function () {
   document.documentElement.classList.remove('no-js');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -10,7 +10,6 @@
 
   // 首屏样机：点卡片，左侧对应段落高亮
   const hero = document.querySelector('.hero .app');
-  const hint = hero.querySelector('.hint');
   const cards = hero.querySelectorAll('.card');
   const paragraphs = hero.querySelectorAll('.reader p');
   const light = (card) => {
@@ -18,15 +17,23 @@
     const target = card.getAttribute('data-lit');
     paragraphs.forEach((p) => p.setAttribute('data-lit', String(p.getAttribute('data-p') === target)));
   };
-  cards.forEach((card) => card.addEventListener('click', () => { light(card); if (hint) hint.remove(); }));
+  cards.forEach((card) => card.addEventListener('click', () => light(card)));
   light(cards[0]);
 
-  // AI 工作记录逐行出现
-  const lines = hero.querySelectorAll('.dock-line');
-  lines.forEach((line, index) => {
-    if (reduced) line.setAttribute('data-on', 'true');
-    else window.setTimeout(() => line.setAttribute('data-on', 'true'), 500 + index * 650);
-  });
+  const download = document.querySelector('[data-download]');
+  const releaseNote = document.querySelector('[data-release-note]');
+  fetch('https://api.github.com/repos/asxiuxiu/inkframe/releases/latest', { signal: AbortSignal.timeout(5000) })
+    .then((response) => {
+      if (response.status === 404) releaseNote.textContent = 'Windows 安装包尚未公开发布。';
+      return response.ok ? response.json() : null;
+    })
+    .then((release) => {
+      const file = release?.assets?.find((asset) => /^InkFrame-\d+\.\d+\.\d+-windows-x64\.exe$/.test(asset.name));
+      if (!file || !file.browser_download_url?.startsWith('https://github.com/asxiuxiu/inkframe/releases/download/')) return;
+      releaseNote.textContent = `${release.tag_name} · ${(file.size / (1024 * 1024)).toFixed(0)} MB`;
+      download.href = file.browser_download_url;
+      download.textContent = '下载安装程序';
+    }).catch(() => { /* 发布页链接在 GitHub API 无法访问时仍可使用。 */ });
 
   // 使用步骤：标签页，上下 / 左右键切换
   const tabs = Array.from(document.querySelectorAll('.step'));

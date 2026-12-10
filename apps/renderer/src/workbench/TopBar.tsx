@@ -13,6 +13,8 @@ function sectionOf(view: View, names: { book?: string | undefined; exercise?: st
     case 'reader': return `${names.book ?? '参考书'} / 阅读`;
     case 'reslice': return `${names.book ?? '参考书'} / 章节切分`;
     case 'analysis': return `${names.book ?? '参考书'} / 拆书分析`;
+    case 'outline': return `${names.book ?? '参考书'} / 全书大纲`;
+    case 'plan': return '构思';
     case 'settings': return '数据与设置';
     case 'practice': return view.compare ? `练习 / ${names.exercise ?? '作答'} / 比较版本` : view.exerciseId ? `练习 / ${names.exercise ?? '作答'}` : '练习';
     case 'practice-new': return '练习 / 新建练习';
@@ -26,7 +28,7 @@ export function TopBar() {
   const view = useUi((state) => state.view);
   const { settings, update } = useSettings();
   const books = useQuery({ queryKey: ['books'], queryFn: api.listBooks });
-  const bookId = view.kind === 'reader' || view.kind === 'reslice' || view.kind === 'analysis' ? view.bookId : null;
+  const bookId = view.kind === 'reader' || view.kind === 'reslice' || view.kind === 'analysis' || view.kind === 'outline' ? view.bookId : null;
   const book = books.data?.find((item) => item.id === bookId);
   const exercise = useQuery({ queryKey: ['exercise', view.kind === 'practice' ? view.exerciseId ?? '' : ''], queryFn: () => api.getExercise((view as { exerciseId: string }).exerciseId), enabled: view.kind === 'practice' && view.exerciseId !== undefined, staleTime: 10_000 });
   const method = useMethod(view.kind === 'method' || view.kind === 'method-edit' ? view.methodId : undefined);

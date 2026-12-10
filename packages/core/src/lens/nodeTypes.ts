@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LanguageExampleAttrsSchema } from '@inkframe/shared';
 
 export const OpeningModeSchema = z.enum([
   '危机切入',
@@ -96,6 +97,13 @@ export const FindingAttrsSchema = z.object({
 });
 export type FindingAttrs = z.infer<typeof FindingAttrsSchema>;
 
+const AtmosphereMechanismAttrsSchema = z.object({
+  scene: z.string().trim().min(1).max(100),
+  signal: z.string().trim().min(1).max(180),
+  technique: z.string().trim().min(1).max(220),
+  transfer: z.string().trim().min(1).max(220),
+});
+
 export interface NodeTypeDef {
   type: string;
   label: string;
@@ -184,6 +192,20 @@ export const NODE_TYPE_REGISTRY: Record<string, NodeTypeDef> = {
     question: '读者提出的问题',
     guide: '每个节点回答读者问题的一个方面，标题是一句判断。mechanism 写作者具体怎么做；condition 写它在这里为什么成立（人物处境、信息差、节奏位置等）；uncertainty 写哪里还拿不准、可能有别的解释，拿得准就写「无」；confidence 只能取 low / medium / high。',
     askedByReader: true,
+  },
+  atmosphere_mechanism: {
+    type: 'atmosphere_mechanism',
+    label: '时代感写法',
+    attrsSchema: AtmosphereMechanismAttrsSchema,
+    question: '哪些具体细节一起写出了这个世界的生活方式？',
+    guide: '快速档聚焦一到两个机制。scene 写场合；signal 写细节让读者推断出的身份、习俗或规则；technique 解释几个细节如何在动作或对话中共同起作用；transfer 写换到另一种情境还可以怎样使用。保留架空世界的语境，不推断未经证实的历史事实。',
+  },
+  language_example: {
+    type: 'language_example',
+    label: '语料',
+    attrsSchema: LanguageExampleAttrsSchema,
+    question: '这个原文用词或物象在哪里使用，为什么贴合当时场合？',
+    guide: '快速档提取三到五条有代表性的语料。每条一个可检索的词或短语，title 和 term 使用同一个原文词，证据引用包含该词的原句，至少 12 字。category 选称谓、器物、场所、动作、话语、制度与习惯之一；context 写场合及人物，usage 写可迁移的用法。同一场合的同一个词避免重复。语料有助于说明某个写法时，用 illustrates 从语料连到写法。',
   },
 };
 

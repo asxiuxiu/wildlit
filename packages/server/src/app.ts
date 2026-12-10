@@ -24,6 +24,8 @@ import { registerExerciseRoutes } from './routes/exercises';
 import { registerAttemptRoutes } from './routes/attempts';
 import { registerMethodRoutes } from './routes/methods';
 import { registerWorkspaceRoutes } from './routes/workspace';
+import { registerOutlineRoutes } from './routes/outline';
+import { registerPlanRoutes } from './routes/plans';
 import { diag } from './diagnostics';
 
 const CORS_HEADERS: Record<string, string> = {
@@ -105,6 +107,8 @@ function buildRouter(ctx: AppContext): Router {
   registerAttemptRoutes(router, ctx);
   registerMethodRoutes(router, ctx);
   registerWorkspaceRoutes(router, ctx);
+  registerOutlineRoutes(router, ctx);
+  registerPlanRoutes(router, ctx);
   return router;
 }
 

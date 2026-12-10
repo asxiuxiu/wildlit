@@ -5,6 +5,7 @@ const ITEMS = [
   { key: 'library', name: '书库', icon: 'library' },
   { key: 'practice', name: '练习', icon: 'practice' },
   { key: 'method', name: '方法', icon: 'method' },
+  { key: 'plan', name: '构思', icon: 'practice' },
   { key: 'records', name: '记录', icon: 'analysis' },
 ] as const;
 
@@ -18,12 +19,12 @@ export function Rail() {
         {ITEMS.map((item) => {
           const active =
             item.key === 'library'
-              ? ['library', 'import', 'reader', 'reslice', 'analysis'].includes(view.kind)
+              ? ['library', 'import', 'reader', 'reslice', 'analysis', 'outline'].includes(view.kind)
               : item.key === 'practice'
                 ? view.kind === 'practice' || view.kind === 'practice-new'
                 : item.key === 'method'
                   ? view.kind === 'method' || view.kind === 'method-edit'
-                  : view.kind === 'records';
+                  : view.kind === item.key;
           return (
             <button
               key={item.key}
@@ -37,7 +38,7 @@ export function Rail() {
                 if (item.key === 'library') setView({ kind: 'library' });
                 else if (item.key === 'practice') setView({ kind: 'practice' });
                 else if (item.key === 'method') setView({ kind: 'method' });
-                else setView({ kind: 'records' });
+                else setView({ kind: item.key });
               }}
             >
               <Icon name={item.icon} />
