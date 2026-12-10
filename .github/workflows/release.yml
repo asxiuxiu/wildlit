@@ -20,7 +20,7 @@ concurrency:
 jobs:
   package:
     if: github.ref_type == 'tag' || github.ref_name == github.event.repository.default_branch
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 35
     outputs:
       tag: ${{ steps.version.outputs.tag }}

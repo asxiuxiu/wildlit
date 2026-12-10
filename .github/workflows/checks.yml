@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   windows:
-    runs-on: windows-latest
+    # pnpm 的 node-gyp 11 使用 Visual Studio 2022 构建原生依赖。
+    runs-on: windows-2022
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
