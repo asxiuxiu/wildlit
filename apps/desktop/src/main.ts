@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { join, resolve } from 'node:path';
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { app, BrowserWindow, dialog, ipcMain, safeStorage } from 'electron';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } from 'electron';
 
 interface Handshake {
   port: number;
@@ -24,6 +24,8 @@ interface SecretResponse {
   available: boolean;
   maskedKey?: string | null;
   plaintext?: string;
+  /** 密文在但解不开（例如系统密钥丢了）：界面标出要重新填写 */
+  unreadable?: boolean;
   error?: string;
 }
 
@@ -31,6 +33,19 @@ const repoRoot = resolve(__dirname, '../../..');
 
 if (process.env.INKFRAME_USER_DATA) {
   app.setPath('userData', process.env.INKFRAME_USER_DATA);
+}
+
+/**
+ * 只给 e2e 用：每个用例都是全新的 profile，首次保存 Key 要等系统主密钥落盘（约 10 秒，见 waitForKeyOnDisk）。
+ * Playwright 的 globalSetup 先准备一份已有主密钥的 Local State（DPAPI 只认 Windows 用户，不认目录），这里复制进新 profile。
+ */
+const seededLocalState = process.env.INKFRAME_E2E_LOCAL_STATE;
+if (seededLocalState && existsSync(seededLocalState)) {
+  const target = join(app.getPath('userData'), 'Local State');
+  if (!existsSync(target)) {
+    mkdirSync(app.getPath('userData'), { recursive: true });
+    copyFileSync(seededLocalState, target);
+  }
 }
 
 /**
@@ -51,9 +66,33 @@ let core: ChildProcess | null = null;
 let handshake: Handshake | null = null;
 let stopping = false;
 let windowRef: BrowserWindow | null = null;
+/** 上一个本地服务的退出码：重启时传给新服务记进诊断日志（S8 §0.2） */
+let lastCoreExit: number | null = null;
+
+/** 用户切换过的工作区（例如从备份恢复到新目录后）记在 userData/workspace.json，优先于默认目录 */
+function workspaceFile(): string {
+  return join(app.getPath('userData'), 'workspace.json');
+}
 
 function dataDir(): string {
+  try {
+    const chosen = (JSON.parse(readFileSync(workspaceFile(), 'utf8')) as { dataDir?: string }).dataDir;
+    if (chosen && existsSync(chosen)) return chosen;
+  } catch {
+    // 没切换过
+  }
   return process.env.INKFRAME_DATA_DIR ?? join(app.getPath('userData'), 'data');
+}
+
+/** 备份、导出、恢复、诊断都在 userData 下、工作区之外：删掉工作区后备份还在 */
+function sideDirs(): Record<string, string> {
+  const base = app.getPath('userData');
+  return {
+    INKFRAME_BACKUP_DIR: join(base, 'backups'),
+    INKFRAME_EXPORT_DIR: join(base, 'exports'),
+    INKFRAME_RESTORE_DIR: join(base, 'restored'),
+    INKFRAME_DIAG_FILE: join(base, 'diag.log'),
+  };
 }
 
 function secretsDir(): string {
@@ -73,7 +112,39 @@ function maskKey(plaintext: string): string {
   return `${head}…${tail}`;
 }
 
-function handleSecret(request: SecretRequest): SecretResponse {
+/**
+ * Windows 上 safeStorage 的主密钥存在 userData/Local State 里，由 Chromium 在约 10 秒后才写盘；
+ * 这之前进程被强杀，下次启动会生成另一把主密钥，已保存的 API Key 全部解不开（S8 §0.1，已复现确认）。
+ * 所以：启动时先用一次 safeStorage 让主密钥尽早生成并落盘；保存密钥后，等 Local State 里确实有主密钥再回复「已保存」。
+ * macOS（钥匙串）与 Linux 不依赖这个文件，直接放行。
+ */
+function localStateHasKey(): boolean {
+  if (process.platform !== 'win32') return true;
+  try {
+    return readFileSync(join(app.getPath('userData'), 'Local State'), 'utf8').includes('"encrypted_key"');
+  } catch {
+    return false;
+  }
+}
+
+async function waitForKeyOnDisk(timeoutMs = 20_000): Promise<boolean> {
+  const started = Date.now();
+  while (!localStateHasKey()) {
+    if (Date.now() - started > timeoutMs) return false;
+    await new Promise((resolveWait) => setTimeout(resolveWait, 100));
+  }
+  return true;
+}
+
+function warmSecretKey(): void {
+  try {
+    if (safeStorage.isEncryptionAvailable() && !localStateHasKey()) safeStorage.encryptString('warm');
+  } catch {
+    // 安全存储不可用时由保存密钥的请求报告
+  }
+}
+
+async function handleSecret(request: SecretRequest): Promise<SecretResponse> {
   const base: SecretResponse = {
     kind: 'secret',
     id: request.id,
@@ -90,6 +161,7 @@ function handleSecret(request: SecretRequest): SecretResponse {
       mkdirSync(secretsDir(), { recursive: true });
       const encrypted = safeStorage.encryptString(JSON.stringify({ apiKey: plaintext }));
       writeFileSync(file, encrypted);
+      if (!(await waitForKeyOnDisk())) return { ...base, error: 'system key not persisted' };
       return { ...base, ok: true, maskedKey: maskKey(plaintext) };
     }
     if (request.op === 'decrypt') {
@@ -100,9 +172,12 @@ function handleSecret(request: SecretRequest): SecretResponse {
     }
     if (request.op === 'has') {
       if (!existsSync(file)) return { ...base, ok: true, maskedKey: null };
-      const buffer = readFileSync(file);
-      const parsed = JSON.parse(safeStorage.decryptString(buffer)) as { apiKey?: string };
-      return { ...base, ok: true, maskedKey: maskKey(parsed.apiKey ?? '') };
+      try {
+        const parsed = JSON.parse(safeStorage.decryptString(readFileSync(file))) as { apiKey?: string };
+        return { ...base, ok: true, maskedKey: maskKey(parsed.apiKey ?? '') };
+      } catch {
+        return { ...base, ok: true, maskedKey: null, unreadable: true };
+      }
     }
     if (request.op === 'delete') {
       if (existsSync(file)) unlinkSync(file);
@@ -121,7 +196,7 @@ function startCore(): Promise<Handshake> {
     const nodeBinary = process.env.INKFRAME_NODE ?? 'node';
     const child = spawn(nodeBinary, [serverEntry], {
       cwd: repoRoot,
-      env: { ...process.env, INKFRAME_DATA_DIR: dataDir() },
+      env: { ...process.env, INKFRAME_DATA_DIR: dataDir(), ...sideDirs(), ...(lastCoreExit === null ? {} : { INKFRAME_LAST_CORE_EXIT: String(lastCoreExit) }) },
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
     core = child;
@@ -129,12 +204,13 @@ function startCore(): Promise<Handshake> {
     child.on('message', (message) => {
       const request = message as SecretRequest;
       if (request?.kind !== 'secret') return;
-      const response = handleSecret(request);
-      try {
-        child.send(response);
-      } catch {
-        // core 已经退出
-      }
+      void handleSecret(request).then((response) => {
+        try {
+          child.send(response);
+        } catch {
+          // core 已经退出
+        }
+      });
     });
 
     let buffer = '';
@@ -184,6 +260,7 @@ function startCore(): Promise<Handshake> {
 
     child.on('exit', (code) => {
       if (core === child) core = null;
+      if (!stopping) lastCoreExit = code ?? -1;
       if (!settled) {
         settled = true;
         clearTimeout(timer);
@@ -269,11 +346,58 @@ ipcMain.handle('inkframe:restart-core', async () => {
   }
 });
 
+/** 切换到恢复出来的工作区：只接受带 restore.json 且标记为 restored 的目录，原工作区不动 */
+ipcMain.handle('inkframe:switch-workspace', async (_event, target: unknown) => {
+  if (typeof target !== 'string' || !existsSync(join(target, 'inkframe.db'))) return { ok: false, message: '这个目录里没有工作区数据库' };
+  try {
+    const marker = JSON.parse(readFileSync(join(target, 'restore.json'), 'utf8')) as { status?: string };
+    if (marker.status !== 'restored') return { ok: false, message: '这个目录没有通过恢复校验' };
+  } catch {
+    return { ok: false, message: '这个目录不是恢复出来的工作区' };
+  }
+  writeFileSync(workspaceFile(), JSON.stringify({ dataDir: target, switchedAt: new Date().toISOString() }));
+  stopCore();
+  try {
+    await startCore();
+    windowRef?.reload();
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, message: (error as Error).message };
+  }
+});
+
+/** 在文件夹中显示：只对备份、导出、恢复目录里的文件有效 */
+ipcMain.handle('inkframe:show-item', (_event, target: unknown) => {
+  if (typeof target !== 'string') return false;
+  const allowed = Object.values(sideDirs()).map((dir) => resolve(dir));
+  const full = resolve(target);
+  if (!allowed.some((dir) => full === dir || full.startsWith(`${dir}\\`) || full.startsWith(`${dir}/`))) return false;
+  shell.showItemInFolder(full);
+  return true;
+});
+
+ipcMain.handle('inkframe:pick-backup', async () => {
+  const result = await dialog.showOpenDialog({ title: '选择备份文件', properties: ['openFile'], filters: [{ name: '墨构备份', extensions: ['zip'] }], defaultPath: sideDirs().INKFRAME_BACKUP_DIR });
+  return result.canceled ? null : result.filePaths[0] ?? null;
+});
+
+ipcMain.handle('inkframe:pick-import', async () => {
+  const result = await dialog.showOpenDialog({ title: '选择导出的 JSON', properties: ['openFile'], filters: [{ name: '墨构导出', extensions: ['json'] }], defaultPath: sideDirs().INKFRAME_EXPORT_DIR });
+  return result.canceled ? null : result.filePaths[0] ?? null;
+});
+
 ipcMain.on('inkframe:quit', () => {
   app.quit();
 });
 
 app.whenReady().then(async () => {
+  warmSecretKey();
+  // e2e 的 globalSetup：只生成并落盘系统主密钥，然后退出
+  if (process.env.INKFRAME_WARM_SECRETS_ONLY === '1') {
+    await waitForKeyOnDisk(30_000);
+    app.quit();
+    return;
+  }
   try {
     await startCore();
   } catch (error) {
