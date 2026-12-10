@@ -7,8 +7,8 @@ export type View =
   | { kind: 'reslice'; bookId: string }
   | { kind: 'analysis'; bookId: string; runId?: string }
   | { kind: 'settings' }
-  /** 练习：无 exerciseId 时是练习列表 */
-  | { kind: 'practice'; exerciseId?: string; attemptId?: string }
+  /** 练习：无 exerciseId 时是练习列表；versionId 是回看某个版本（只读）；compare 是两版比较 */
+  | { kind: 'practice'; exerciseId?: string; attemptId?: string; versionId?: string; compare?: { left: string; right: string } }
   /** 新建练习：用户确认目标与限制后才创建（PRAC-031）；back 是取消时回到的地方 */
   | { kind: 'practice-new'; source: PracticeSource; back?: View }
   | { kind: 'future'; section: 'method' | 'records' | 'settings' };

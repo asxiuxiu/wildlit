@@ -7,6 +7,8 @@ import { queryClient } from '../lib/queryClient';
 export const exerciseKey = (id: string) => ['exercise', id] as const;
 export const attemptKey = (id: string) => ['attempt', id] as const;
 export const feedbackKey = (attemptId: string) => ['feedback', attemptId] as const;
+export const versionsKey = (exerciseId: string) => ['versions', exerciseId] as const;
+export const recoveryKey = ['practice-recovery'] as const;
 
 export function useExercises(filter: { sourceKind?: string; sourceId?: string } = {}, enabled = true) {
   return useQuery({ queryKey: ['exercises', filter], queryFn: () => api.listExercises(filter), enabled, staleTime: 10_000 });
@@ -20,20 +22,48 @@ export function useAttempt(id: string | undefined) {
   return useQuery({ queryKey: attemptKey(id ?? ''), queryFn: () => api.getAttempt(id!), enabled: id !== undefined, staleTime: Infinity });
 }
 
-/** 模型部分在后台生成：pending 时每 1.5 秒取一次，出结果就停 */
-export function useFeedback(attemptId: string | undefined, enabled: boolean) {
+/** 模型部分在后台生成：pending 时每 1.5 秒取一次，出结果就停。带 versionId 时取针对那次提交的反馈 */
+export function useFeedback(attemptId: string | undefined, enabled: boolean, versionId?: string) {
   return useQuery({
-    queryKey: feedbackKey(attemptId ?? ''),
-    queryFn: () => api.getFeedback(attemptId!),
+    queryKey: versionId ? [...feedbackKey(attemptId ?? ''), versionId] : feedbackKey(attemptId ?? ''),
+    queryFn: () => (versionId ? api.getVersionFeedback(attemptId!, versionId) : api.getFeedback(attemptId!)),
     enabled: attemptId !== undefined && enabled,
     refetchInterval: (query) => (query.state.data?.status === 'pending' ? 1500 : false),
     staleTime: 5_000,
   });
 }
 
+/** 版本只增、快照不可变：列表随提交/冻结失效，单个版本永久缓存 */
+export function useVersions(exerciseId: string | undefined) {
+  return useQuery({ queryKey: versionsKey(exerciseId ?? ''), queryFn: () => api.listVersions(exerciseId!), enabled: exerciseId !== undefined, staleTime: 10_000 });
+}
+
+export function useVersion(id: string | undefined) {
+  return useQuery({ queryKey: ['version', id ?? ''], queryFn: () => api.getVersion(id!), enabled: id !== undefined, staleTime: Infinity });
+}
+
+export function useComparison(left: string | undefined, right: string | undefined) {
+  return useQuery({
+    queryKey: ['comparison', left ?? '', right ?? ''],
+    queryFn: () => api.compareVersions(left!, right!),
+    enabled: Boolean(left && right && left !== right),
+    // 一侧是当前草稿时内容会变，切回来重新取；两侧都是版本时结果不变
+    staleTime: left?.startsWith('attempt:') || right?.startsWith('attempt:') ? 0 : Infinity,
+    placeholderData: (previous) => previous,
+  });
+}
+
+/** 只在启动时扫描一次：之后编辑产生的自动保存不再弹提示 */
+export function useRecovery() {
+  return useQuery({ queryKey: recoveryKey, queryFn: api.listRecovery, staleTime: Infinity, gcTime: Infinity, retry: false, refetchOnWindowFocus: false });
+}
+
 export function invalidatePractice(exerciseId?: string): void {
   void queryClient.invalidateQueries({ queryKey: ['exercises'] });
-  if (exerciseId) void queryClient.invalidateQueries({ queryKey: exerciseKey(exerciseId) });
+  if (exerciseId) {
+    void queryClient.invalidateQueries({ queryKey: exerciseKey(exerciseId) });
+    void queryClient.invalidateQueries({ queryKey: versionsKey(exerciseId) });
+  }
 }
 
 /* ---------- 作答草稿与自动保存 ---------- */

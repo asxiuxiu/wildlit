@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { ArtifactKind, Feedback, FeedbackTarget, HardCheck } from '@inkframe/shared';
 import { Mochi } from '../workbench/Mochi';
 import { targetLabel } from './FocusTarget';
@@ -12,8 +12,12 @@ interface FeedbackPanelProps {
   loading: boolean;
   retrying: boolean;
   onRetry: () => void;
-  onNextRound: (() => void) | null;
-  startingNext: boolean;
+  /** 这份反馈针对哪个版本、和当前内容的关系 */
+  notice?: string | null;
+  /** 没有反馈时的说明；省略时是「提交后，反馈会出现在这里」 */
+  emptyText?: string | undefined;
+  /** 下一步：由用户决定重写、空白再练或结束 */
+  footer?: ReactNode;
 }
 
 function Locate({ kind, target }: { kind: ArtifactKind; target: FeedbackTarget | null }) {
@@ -62,8 +66,13 @@ function HardSection({ kind, hard }: { kind: ArtifactKind; hard: HardCheck[] }) 
  * 反馈三段（S5 §4.3）：硬性条件 / 结构观察 / 主观效果，再加「需要你自己判断」。
  * 段间 1px 分隔线，不用卡片；没有总分、星级、雷达图（S5-2）；每条都能定位（S5-3）。
  */
-export function FeedbackPanel({ kind, round, submitted, feedback, loading, retrying, onRetry, onNextRound, startingNext }: FeedbackPanelProps) {
-  const head = <div className="panel-head"><span>反馈 · 第 {round} 轮</span>{submitted ? <span className="feedback-noscore">不打总分</span> : null}</div>;
+export function FeedbackPanel({ kind, round, submitted, feedback, loading, retrying, onRetry, notice, emptyText, footer }: FeedbackPanelProps) {
+  const head = (
+    <>
+      <div className="panel-head"><span>反馈 · 第 {round} 轮</span>{submitted ? <span className="feedback-noscore">不打总分</span> : null}</div>
+      {notice ? <p className="feedback-notice" data-testid="feedback-notice">{notice}</p> : null}
+    </>
+  );
 
   if (!submitted) {
     return (
@@ -71,9 +80,10 @@ export function FeedbackPanel({ kind, round, submitted, feedback, loading, retry
         {head}
         <div className="inspector-scroll feedback-empty">
           <Mochi />
-          <p>提交后，反馈会出现在这里。</p>
+          <p>{emptyText ?? '提交后，反馈会出现在这里。'}</p>
           <p className="meta">硬性条件由程序检查；结构观察与主观效果由模型给出，每条都定位到你写的字段或段落。不打分，也不替你写。</p>
         </div>
+        {footer}
       </div>
     );
   }
@@ -146,12 +156,7 @@ export function FeedbackPanel({ kind, round, submitted, feedback, loading, retry
           </div>
         ) : null}
       </div>
-      {onNextRound && feedback.status !== 'pending' ? (
-        <div className="feedback-actions">
-          <p className="meta">要不要改、往哪改由你决定。</p>
-          <button type="button" className="btn" onClick={onNextRound} disabled={startingNext} data-testid="next-round">{startingNext ? '正在准备…' : `再练一轮（第 ${round + 1} 轮，从空白开始）`}</button>
-        </div>
-      ) : null}
+      {feedback.status !== 'pending' ? footer : null}
     </div>
   );
 }

@@ -1,6 +1,10 @@
 import type {
   ArtifactContent,
+  ArtifactVersion,
+  ArtifactVersionDetail,
   Attempt,
+  Comparison,
+  RecoveryItem,
   CreateExerciseRequest,
   Exercise,
   ExerciseDraft,
@@ -399,6 +403,28 @@ export const api = {
   getFeedback: (attemptId: string) => request<Feedback | null>(`/v1/attempts/${encodeURIComponent(attemptId)}/feedback`),
 
   retryFeedback: (attemptId: string) => request<{ feedbackId: string }>(`/v1/attempts/${encodeURIComponent(attemptId)}/feedback/retry`, json('POST')),
+
+  getVersionFeedback: (attemptId: string, versionId: string) => request<Feedback | null>(`/v1/attempts/${encodeURIComponent(attemptId)}/feedback?versionId=${encodeURIComponent(versionId)}`),
+
+  reopenAttempt: (id: string) => request<Attempt>(`/v1/attempts/${encodeURIComponent(id)}/reopen`, json('POST')),
+
+  freezeAttempt: (id: string, content?: ArtifactContent) => request<{ versionId: string }>(`/v1/attempts/${encodeURIComponent(id)}/freeze`, json('POST', content === undefined ? {} : { content })),
+
+  discardAutosave: (id: string) => request<Attempt>(`/v1/attempts/${encodeURIComponent(id)}/autosave`, json('DELETE')),
+
+  writeReview: (id: string, body: string) => request<{ reviewedAt: string | null }>(`/v1/attempts/${encodeURIComponent(id)}/review`, json('PUT', { body })),
+
+  rewriteExercise: (exerciseId: string, fromVersionId?: string) => request<{ attemptId: string; round: number }>(`/v1/exercises/${encodeURIComponent(exerciseId)}/rewrite`, json('POST', fromVersionId ? { fromVersionId } : {})),
+
+  closeExercise: (exerciseId: string) => request<{ ok: true }>(`/v1/exercises/${encodeURIComponent(exerciseId)}/close`, json('POST')),
+
+  listVersions: (exerciseId: string) => request<ArtifactVersion[]>(`/v1/exercises/${encodeURIComponent(exerciseId)}/versions`),
+
+  getVersion: (id: string) => request<ArtifactVersionDetail>(`/v1/versions/${encodeURIComponent(id)}`),
+
+  compareVersions: (left: string, right: string) => request<Comparison>(`/v1/versions/${encodeURIComponent(left)}/diff?against=${encodeURIComponent(right)}`),
+
+  listRecovery: () => request<RecoveryItem[]>('/v1/practice/recovery'),
 };
 
 /**

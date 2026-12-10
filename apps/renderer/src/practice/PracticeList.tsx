@@ -7,8 +7,10 @@ import { useExercises } from './data';
 
 function progress(exercise: Exercise): { label: string; state: string } {
   const last = exercise.attempts.at(-1);
+  if (exercise.status === 'closed') return { label: `已结束 · 共 ${exercise.attempts.length} 轮`, state: 'closed' };
   if (!last) return { label: '还没开始作答', state: 'idle' };
   if (last.status === 'editing') return { label: `第 ${last.round} 轮作答中`, state: 'editing' };
+  if (last.status === 'frozen') return { label: `第 ${last.round} 轮已冻结`, state: 'done' };
   if (last.feedbackStatus === 'pending') return { label: `第 ${last.round} 轮 · 反馈生成中`, state: 'pending' };
   if (last.feedbackStatus === 'failed') return { label: `第 ${last.round} 轮 · 反馈未完成`, state: 'failed' };
   return { label: `第 ${last.round} 轮 · 已有反馈`, state: 'done' };
