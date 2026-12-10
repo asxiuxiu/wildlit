@@ -3,7 +3,7 @@
 - **版本**：v2.0
 - **日期**：2026-12-09
 - **效力**：所有阶段的 UI 实现必须遵守本文；阶段规格可补充对象行为，不得另造一套壳层或状态语义。
-- **视觉依据**：`docs/design/INKFRAME_App_References/` 的 32 页明暗原型、`screens.manifest.json`、语义令牌与桌宠规范。
+- **视觉依据**：已实现页面以应用为准；`docs/design/INKFRAME_App_References/` 保留设计系统、语义令牌、桌宠规范与尚未实现的 P1/P2 原型（见其 `START_HERE.md`）。
 - **默认主题**：墨团 `mochi` + 浅色 `light`；角色、明暗、氛围和动态偏好相互独立。
 
 ## 一、信息架构

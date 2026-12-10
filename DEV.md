@@ -47,7 +47,7 @@ pnpm start
 
 ## 真实模型跑测
 
-改动提示词、Agent 工具、harness 或分析界面后，本机有 dev key 时直接用真实模型验证（规范见 `docs/development/stages/README.md` §四）。
+改动提示词、Agent 工具、harness 或分析界面后，本机有 dev key 时直接用真实模型验证（规范见 `docs/development/CONVENTIONS.md` §一）。
 
 ### 1. 本机配置（不进仓库）
 
@@ -79,7 +79,7 @@ pnpm test:real      # 先跑 harness 级跑测，再跑界面边跑边看
 INKFRAME_BACKGROUND_WINDOW=0 pnpm test:e2e
 ```
 
-Windows 上首次保存 API Key 要等系统主密钥写进 `userData/Local State`（约 10 秒，见 `S6-S8.md` §8.1）。`e2e/globalSetup.ts` 整轮只预热一次，之后每个用例的新 profile 复制它；`s8-backup.spec.ts` 故意不复制，验证真实的首次保存与强杀后仍可解。
+Windows 上首次保存 API Key 要等系统主密钥写进 `userData/Local State`（约 10 秒，见 `docs/development/CONVENTIONS.md`「已知的坑」）。`e2e/globalSetup.ts` 整轮只预热一次，之后每个用例的新 profile 复制它；`s8-backup.spec.ts` 故意不复制，验证真实的首次保存与强杀后仍可解。
 
 ## 备份、导出与诊断的位置
 
@@ -134,3 +134,13 @@ inkframe/
 │   └── shared/       # 共享类型和工具
 └── docs/             # 文档和设计资源
 ```
+
+## 官网
+
+`site/` 是产品官网，纯静态页面（`index.html` + `styles.css` + `main.js`），没有构建步骤和依赖。本地预览：
+
+```bash
+cd site && python -m http.server 5917
+```
+
+示例作品《雾港守灯人》《沙漠驿站的最后一桶水》都是虚构的；官网不得使用真实作品的文本或截图。

@@ -3,8 +3,8 @@
 - **版本**：v1.1
 - **日期**：2026-12-08
 - **分支**：`restart`
-- **需求依据**：`docs/PRD.md` v1.1、`docs/DEVELOPMENT_PLAN.md` v1.1
-- **性质**：记录「选了什么、为什么、否掉了什么、能不能反悔、从哪个阶段生效」。架构细节见 `ARCHITECTURE.md`，阶段拆解见 `PLAN_DETAILED.md`。
+- **需求依据**：`docs/PRD.md`；实现状态见 `docs/ROADMAP.md`
+- **性质**：记录「选了什么、为什么、否掉了什么、能不能反悔、从哪个阶段生效」。架构细节见 `ARCHITECTURE.md`，工程约定与实现要点见 `CONVENTIONS.md`。
 
 ---
 
@@ -147,7 +147,7 @@ LensSpec = {
 
 React 19 + Vite + TanStack Query（把本地服务当远端服务对待，缓存与失效逻辑免费）+ Zustand（纯 UI 状态）+ Tailwind（工具类可按需使用，视觉以语义 CSS 变量为准）。
 
-D18 · UI 令牌与陪伴主题（2026-12-09）：直接复用 `INKFRAME_App_References/tokens/inkframe.tokens.css` 与 `inkframe.companion-themes.css`，默认 `mochi + light`。角色、明暗、氛围、减少动态分别写根元素属性；主题切换不重挂 React 工作区。陪伴组件只订阅真实事件，可 quiet/隐藏插画，不保存业务状态。页面结构以 manifest 和对应 SVG 为准，禁止把原型演示数据接入正式 UI。
+D18 · UI 令牌与陪伴主题（2026-12-09）：直接复用 `INKFRAME_App_References/tokens/inkframe.tokens.css` 与 `inkframe.companion-themes.css`，默认 `mochi + light`。角色、明暗、氛围、减少动态分别写根元素属性；主题切换不重挂 React 工作区。陪伴组件只订阅真实事件，可 quiet/隐藏插画，不保存业务状态。已实现页面以应用为准，P1/P2 页面参照保留的原型，禁止把原型演示数据接入正式 UI。
 
 不用 Next.js：没有 SSR 场景，路由只有工作台切页。
 不用 Redux：服务状态和 UI 状态分开管更省事。

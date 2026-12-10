@@ -722,7 +722,7 @@ harness 的具体技术形态（自研、基于开源 Agent 框架还是基于�
 
 > **安静、精确、可追踪的专业工作台，以墨团陪伴提供克制的情绪反馈。工作对象永远比品牌、角色和 AI 特效更醒目。**
 
-完整契约见 `docs/design/INTERACTION_SPEC.md`；页面结构以 `docs/design/INKFRAME_App_References/screens.manifest.json` 和对应明暗原型为准。
+完整契约见 `docs/design/INTERACTION_SPEC.md`；设计系统与尚未实现页面的原型见 `docs/design/INKFRAME_App_References/START_HERE.md`，实现状态见 `docs/ROADMAP.md`。
 
 ### 12.2 明确排除的表达
 
