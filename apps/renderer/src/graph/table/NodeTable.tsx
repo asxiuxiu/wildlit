@@ -83,7 +83,7 @@ export function NodeTable({ runId, graph, selection, onSelect, onOpen, initialSc
         items={rows}
         rowHeight={28}
         role="rowgroup"
-        ariaLabel="卡片行：上下键选择，Enter 跳原文"
+        ariaLabel="卡片行：上下键选择，Enter 打开详情"
         tabIndex={0}
         testId="node-table"
         onKeyDown={onKeyDown}

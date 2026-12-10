@@ -105,7 +105,7 @@ export function StructureTree({ runId, bookId, bookTitle, graph, selection, curr
         items={rows}
         rowHeight={ROW_HEIGHT}
         role="tree"
-        ariaLabel="结构树：方向键移动，左右折叠展开，Enter 跳原文"
+        ariaLabel="结构树：方向键移动，左右折叠展开，Enter 打开详情"
         tabIndex={0}
         testId="structure-tree"
         onKeyDown={onKeyDown}

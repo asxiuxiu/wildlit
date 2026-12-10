@@ -158,6 +158,23 @@ test('拆书结果：实时看图、三视图同一套节点、证据跳转与�
     await expect(win.locator('.node-card[data-selected="true"]')).toContainText('夜色与铁锈味切入');
     expect(await win.locator('.react-flow__viewport').getAttribute('style')).toBe(viewportBefore);
 
+    // 两侧面板收起后边缘留展开入口；双击卡片打开详情，右栏收起时自动展开
+    await win.getByRole('button', { name: '收起分析索引' }).click();
+    await expect(win.getByTestId('reveal-sidebar')).toBeFocused();
+    await win.getByTestId('reveal-sidebar').click();
+    await expect(win.getByRole('button', { name: '收起分析索引' })).toBeVisible();
+    await expect(win.getByTestId('reveal-sidebar')).toHaveCount(0);
+    await win.getByRole('button', { name: '收起卡片详情' }).click();
+    await expect(win.getByTestId('reveal-inspector')).toBeVisible();
+    await win.getByTestId('reveal-inspector').click();
+    await expect(win.getByRole('button', { name: '收起卡片详情' })).toBeVisible();
+    await win.getByRole('button', { name: '收起卡片详情' }).click();
+    await win.locator('.node-card').filter({ hasText: '醒来的他' }).dblclick();
+    await expect(win.getByTestId('analysis-page')).toBeVisible();
+    await expect(win.getByTestId('reveal-inspector')).toHaveCount(0);
+    await expect(win.getByTestId('node-inspector')).toContainText('醒来的他');
+    await win.screenshot({ path: join(shots, 's3-05b-reveal.png') });
+
     // 手工改库制造失配：显示「待定位」+ 快照，不跳转
     const Database = require(join(repoRoot, 'packages', 'db', 'node_modules', 'better-sqlite3')) as new (file: string) => { prepare: (sql: string) => { run: (...args: unknown[]) => unknown }; close: () => void };
     const db = new Database(join(dataDir, 'inkframe.db'));

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { filterGraph, type GraphEvidence, type ViewKey } from '@inkframe/shared';
+import { filterGraph, type ViewKey } from '@inkframe/shared';
 import { api } from '../lib/api';
 import { queryClient } from '../lib/queryClient';
 import { useUi } from '../store';
@@ -12,9 +12,7 @@ import { ViewTabs } from '../graph/ViewTabs';
 import { GraphCanvas } from '../graph/canvas/GraphCanvas';
 import { StructureTree } from '../graph/tree/StructureTree';
 import { NodeTable } from '../graph/table/NodeTable';
-import { MismatchDialog } from '../graph/inspector/MismatchDialog';
 import { PickBar } from '../graph/PickBar';
-import { goto } from '../reader/jump';
 import { readStats } from './timeline';
 import { ScopeRequestDialog } from './ScopeRequestDialog';
 import { StartRunDialog } from './StartRunDialog';
@@ -48,7 +46,6 @@ export function AnalysisPage() {
   const setPendingRun = useUi((state) => state.setPendingRun);
   const fromMethod = pendingRun && pendingRun.bookId === bookId ? pendingRun : null;
   useEffect(() => { if (fromMethod) setStarting(true); }, [fromMethod]);
-  const [mismatch, setMismatch] = useState<GraphEvidence | null>(null);
   const [restoreToken] = useState(() => restore);
 
   useRunStream(runId, bookId ?? '');
@@ -86,17 +83,10 @@ export function AnalysisPage() {
 
   useEffect(() => { viewScroll.current = restoreToken?.scrollTop ?? 0; }, [view, restoreToken]);
 
-  const open = (nodeId: string, index?: number): void => {
-    if (!fullGraph || !bookId || !runId) return;
-    const evidence = fullGraph.evidence[nodeId] ?? [];
-    const target = index ?? Math.max(0, evidence.findIndex((item) => item.located));
+  // 双击 / Enter：打开卡片详情。右栏收起时展开，窄屏时打开详情抽屉；跳原文走详情里的证据行
+  const open = (nodeId: string): void => {
     select(nodeId);
-    if (!evidence[target]?.located) {
-      setMismatch(evidence[target] ?? null);
-      return;
-    }
-    useGraphUi.getState().setEvidenceIndex(target);
-    goto({ bookId, runId, nodeId, evidence, index: target, focus: 'graph-node' });
+    useUi.getState().revealInspector();
   };
 
   // 键盘：1 2 3 切视图，[ ] 切证据，Ctrl+J 收起运行坞
@@ -221,7 +211,6 @@ export function AnalysisPage() {
           onStarted={(id) => { setStarting(false); setPendingRun(null); setView({ kind: 'analysis', bookId, runId: id }); useGraphUi.setState({ selection: null }); }}
         />
       ) : null}
-      {mismatch ? <MismatchDialog evidence={mismatch} runId={runId} onClose={() => setMismatch(null)} /> : null}
     </div>
   );
 }

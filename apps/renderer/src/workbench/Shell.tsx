@@ -20,6 +20,9 @@ interface ShellProps {
   layout?: 'reader' | 'analysis' | 'practice' | 'method';
 }
 
+const SIDEBAR_LABEL = { analysis: '分析索引', practice: '目标与限制', reader: '章节目录', method: '方法筛选' } as const;
+const INSPECTOR_LABEL = { analysis: '卡片详情', practice: '反馈', reader: '阅读排版', method: 'AI 建议' } as const;
+
 export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }: ShellProps) {
   const sidebarRef = useRef<ImperativePanelHandle>(null);
   const inspectorRef = useRef<ImperativePanelHandle>(null);
@@ -35,17 +38,33 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
   // 上下文面板不窄于 280px（交互契约 §2.4：960–1279px 时上下文 280–320px），面板库只认百分比，按可用宽度换算
   const contentWidth = Math.max(1, viewportWidth - 56 - 32);
   const inspectorMin = Math.min(32, Math.max(19, Math.ceil((280 / contentWidth) * 100)));
-  const [drawer, setDrawer] = useState<'sidebar' | 'inspector' | null>(null);
+  const drawer = useUi((state) => state.drawer);
+  const setDrawer = useUi((state) => state.setDrawer);
+  const toggleDrawer = (which: 'sidebar' | 'inspector'): void => setDrawer(useUi.getState().drawer === which ? null : which);
+  const sidebarRevealRef = useRef<HTMLButtonElement>(null);
+  const inspectorRevealRef = useRef<HTMLButtonElement>(null);
   const hasSidebar = sidebar !== undefined;
+  const hasInspector = inspector !== undefined;
+  const sidebarLabel = SIDEBAR_LABEL[layout];
+  const inspectorLabel = INSPECTOR_LABEL[layout];
 
   useEffect(() => onCoreStatus((state) => setCoreDown(state === 'down')), []);
+  // 面板收起时焦点若还在里面，移到对应的展开按钮（交互契约 §4.4）
+  const focusLeftPanel = (panelId: string, reveal: HTMLButtonElement | null): void => {
+    const panel = document.querySelector(`[data-panel-id="${panelId}"]`);
+    if (panel?.contains(document.activeElement)) (reveal ?? mainRef.current)?.focus();
+  };
   useEffect(() => {
-    if (sidebarCollapsed) sidebarRef.current?.collapse();
-    else sidebarRef.current?.expand();
+    if (sidebarCollapsed) {
+      sidebarRef.current?.collapse();
+      focusLeftPanel('sidebar', sidebarRevealRef.current);
+    } else sidebarRef.current?.expand();
   }, [sidebarCollapsed]);
   useEffect(() => {
-    if (inspectorCollapsed) inspectorRef.current?.collapse();
-    else inspectorRef.current?.expand();
+    if (inspectorCollapsed) {
+      inspectorRef.current?.collapse();
+      focusLeftPanel('inspector', inspectorRevealRef.current);
+    } else inspectorRef.current?.expand();
   }, [inspectorCollapsed]);
 
   useEffect(() => {
@@ -72,7 +91,7 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
     onResize();
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, [setInspectorCollapsed, setSidebarCollapsed]);
+  }, [setDrawer, setInspectorCollapsed, setSidebarCollapsed]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -81,7 +100,7 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
       const editable = target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b' && !editable && hasSidebar) {
         event.preventDefault();
-        if (window.innerWidth < 960) setDrawer((current) => current === 'sidebar' ? null : 'sidebar');
+        if (window.innerWidth < 960) toggleDrawer('sidebar');
         else useUi.getState().toggleSidebar();
       }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
@@ -114,21 +133,21 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [drawer, hasSidebar]);
+  }, [drawer, hasSidebar, setDrawer]);
 
   return (
     <div className="shell">
       <TopBar />
       <div className="shell-body" onClick={(event) => {
         const target = event.target as HTMLElement;
-        if (target.closest('.reader-panel-toggle, [data-drawer="sidebar"]')) setDrawer((current) => current === 'sidebar' ? null : 'sidebar');
-        if (target.closest('.reader-typography-button, [data-drawer="inspector"]') && compact) setDrawer((current) => current === 'inspector' ? null : 'inspector');
+        if (target.closest('.reader-panel-toggle, [data-drawer="sidebar"]')) toggleDrawer('sidebar');
+        if (target.closest('.reader-typography-button, [data-drawer="inspector"]') && compact) toggleDrawer('inspector');
       }}>
         <Rail />
         <div className="shell-content">
         <PanelGroup direction="horizontal" autoSaveId={`inkframe:workbench:${layout}:v3`} className="workbench-panels">
           {sidebar ? (
-            <Panel id="sidebar" order={1} defaultSize={layout === 'analysis' ? 17 : layout === 'practice' ? 19 : 16} minSize={13} maxSize={25} collapsible collapsedSize={0} ref={sidebarRef} onCollapse={() => setSidebarCollapsed(true)} onExpand={() => setSidebarCollapsed(false)}>
+            <Panel id="sidebar" order={1} defaultSize={layout === 'analysis' ? 17 : layout === 'practice' ? 19 : 16} minSize={13} maxSize={25} collapsible collapsedSize={0} ref={sidebarRef} inert={sidebarCollapsed && !compact} onCollapse={() => setSidebarCollapsed(true)} onExpand={() => setSidebarCollapsed(false)}>
               {sidebar(() => setDrawer(null))}
             </Panel>
           ) : null}
@@ -148,18 +167,28 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
           </Panel>
           {inspector ? <Resizer /> : null}
           {inspector ? (
-            <Panel id="inspector" order={3} defaultSize={Math.max(inspectorMin, layout === 'analysis' ? 25 : layout === 'practice' ? 27 : 23)} minSize={inspectorMin} maxSize={32} collapsible collapsedSize={0} ref={inspectorRef} onCollapse={() => setInspectorCollapsed(true)} onExpand={() => setInspectorCollapsed(false)}>
+            <Panel id="inspector" order={3} defaultSize={Math.max(inspectorMin, layout === 'analysis' ? 25 : layout === 'practice' ? 27 : 23)} minSize={inspectorMin} maxSize={32} collapsible collapsedSize={0} ref={inspectorRef} inert={inspectorCollapsed && !compact} onCollapse={() => setInspectorCollapsed(true)} onExpand={() => setInspectorCollapsed(false)}>
               <aside className="inspector" aria-label="上下文" tabIndex={-1} data-region="inspector">{inspector}</aside>
             </Panel>
           ) : null}
         </PanelGroup>
+        {!compact && hasSidebar && sidebarCollapsed ? (
+          <button type="button" ref={sidebarRevealRef} className="panel-reveal panel-reveal-left" onClick={() => setSidebarCollapsed(false)} aria-label={`展开${sidebarLabel}`} title={`展开${sidebarLabel}（Ctrl+B）`} data-testid="reveal-sidebar">
+            <span className="panel-reveal-arrow" aria-hidden="true">›</span><span className="panel-reveal-label">{sidebarLabel}</span>
+          </button>
+        ) : null}
+        {!compact && hasInspector && inspectorCollapsed ? (
+          <button type="button" ref={inspectorRevealRef} className="panel-reveal panel-reveal-right" onClick={() => setInspectorCollapsed(false)} aria-label={`展开${inspectorLabel}`} title={`展开${inspectorLabel}`} data-testid="reveal-inspector">
+            <span className="panel-reveal-arrow" aria-hidden="true">‹</span><span className="panel-reveal-label">{inspectorLabel}</span>
+          </button>
+        ) : null}
         {dock ? <div className="shell-dock">{dock}</div> : null}
         </div>
       </div>
       {compact && drawer ? (
         <div className="drawer-layer">
           <button type="button" className="drawer-scrim" aria-label="关闭抽屉" onClick={() => setDrawer(null)} />
-          <div className={`context-drawer context-drawer-${drawer}`} role="dialog" aria-modal="true" aria-label={drawer === 'sidebar' ? ({ analysis: '分析索引', practice: '目标与限制', reader: '章节目录', method: '方法筛选' })[layout] : ({ analysis: '卡片详情', practice: '反馈', reader: '阅读排版', method: 'AI 建议' })[layout]}>
+          <div className={`context-drawer context-drawer-${drawer}`} role="dialog" aria-modal="true" aria-label={drawer === 'sidebar' ? sidebarLabel : inspectorLabel}>
             {drawer === 'sidebar' ? sidebar?.(() => setDrawer(null)) : inspector}
           </div>
         </div>

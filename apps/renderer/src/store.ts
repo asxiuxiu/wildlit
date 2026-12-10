@@ -66,6 +66,11 @@ interface UiState {
   inspectorCollapsed: boolean;
   setInspectorCollapsed: (collapsed: boolean) => void;
   toggleInspector: () => void;
+  /** 窄屏下目录/索引与上下文是互斥抽屉 */
+  drawer: 'sidebar' | 'inspector' | null;
+  setDrawer: (drawer: 'sidebar' | 'inspector' | null) => void;
+  /** 让上下文面板可见：宽屏展开右栏，窄屏打开右侧抽屉 */
+  revealInspector: () => void;
   currentChapter: number | null;
   setCurrentChapter: (ordinal: number | null) => void;
   searchOpen: boolean;
@@ -96,6 +101,9 @@ export const useUi = create<UiState>((set) => ({
   inspectorCollapsed: false,
   setInspectorCollapsed: (collapsed) => set({ inspectorCollapsed: collapsed }),
   toggleInspector: () => set((state) => ({ inspectorCollapsed: !state.inspectorCollapsed })),
+  drawer: null,
+  setDrawer: (drawer) => set({ drawer }),
+  revealInspector: () => set(window.innerWidth < 960 ? { drawer: 'inspector' } : { inspectorCollapsed: false }),
   currentChapter: null,
   setCurrentChapter: (ordinal) => set({ currentChapter: ordinal }),
   searchOpen: false,

@@ -410,7 +410,7 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
   }
 
   return (
-    <div className="graph-canvas" ref={wrapper} onKeyDown={onKeyDown} tabIndex={0} aria-label="场景流程画布：方向键切换卡片，Enter 跳原文，Ctrl+0 缩放到全部可见" data-testid="graph-canvas">
+    <div className="graph-canvas" ref={wrapper} onKeyDown={onKeyDown} tabIndex={0} aria-label="场景流程画布：方向键切换卡片，双击或 Enter 打开详情，Ctrl+0 缩放到全部可见" data-testid="graph-canvas">
       <ReactFlow<FlowNode, SemanticEdgeType>
         nodes={nodes}
         edges={edges}

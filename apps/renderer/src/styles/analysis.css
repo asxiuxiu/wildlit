@@ -2,7 +2,7 @@
 
 :root { --minimap-mask: color-mix(in srgb, var(--if-app) 72%, transparent); --stale-stripe: color-mix(in srgb, var(--if-warning) 8%, transparent); }
 
-.shell-content { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.shell-content { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .shell-content > .workbench-panels { flex: 1; min-height: 0; height: auto; }
 .shell-dock { flex: 0 0 auto; padding: 0 16px 16px; min-width: 0; }
 

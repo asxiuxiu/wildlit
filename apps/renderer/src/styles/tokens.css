@@ -123,6 +123,13 @@ h1, h2, h3, p { margin: 0; }
 .resize-handle { width: 12px; flex: 0 0 12px; cursor: col-resize; position: relative; }
 .resize-handle::after { content: ''; position: absolute; top: 45%; bottom: 45%; left: 5px; width: 2px; border-radius: 2px; background: var(--if-border-strong); opacity: 0; transition: opacity 120ms; }
 .resize-handle:hover::after, .resize-handle[data-dragging='true']::after { opacity: 1; }
+.panel-reveal { position: absolute; top: 16px; z-index: 6; width: 22px; padding: 10px 0; display: flex; flex-direction: column; align-items: center; gap: 6px; background: var(--if-panel); border: 1px solid var(--if-border); color: var(--if-text-2); font-size: 11px; line-height: 1; cursor: pointer; transition: background 120ms, color 120ms, border-color 120ms; }
+.panel-reveal-left { left: 3px; border-radius: 0 8px 8px 0; }
+.panel-reveal-right { right: 3px; border-radius: 8px 0 0 8px; }
+.panel-reveal:hover { background: var(--if-hover); color: var(--if-text); border-color: var(--if-border-strong); }
+.panel-reveal:focus-visible { outline: 2px solid var(--if-accent); outline-offset: 1px; }
+.panel-reveal-arrow { font-size: 13px; }
+.panel-reveal-label { writing-mode: vertical-rl; letter-spacing: 2px; }
 .offline-banner { display: flex; align-items: center; gap: 12px; padding: 8px 12px; margin-bottom: 8px; background: var(--if-danger-soft); color: var(--if-danger); border: 1px solid var(--if-danger); border-radius: var(--radius-control); }
 .statusbar { display: flex; align-items: center; gap: 18px; padding: 0 16px 0 72px; background: var(--if-panel); border-top: 1px solid var(--if-border); color: var(--if-text-3); font-size: 11px; white-space: nowrap; overflow: hidden; }
 .local-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -333,6 +340,9 @@ h1, h2, h3, p { margin: 0; }
 
 @media (max-width: 1279px) {
   .workbench-panels { padding: 12px; }
+  .panel-reveal { top: 12px; width: 20px; }
+  .panel-reveal-left { left: 1px; }
+  .panel-reveal-right { right: 1px; }
   .library-layout { grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; }
   .book-row { gap: 10px; padding: 12px; }
   .book-actions .secondary-actions { flex-direction: column; }
