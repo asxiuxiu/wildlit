@@ -79,6 +79,12 @@ pnpm test:real      # 先跑 harness 级跑测，再跑界面边跑边看
 INKFRAME_BACKGROUND_WINDOW=0 pnpm test:e2e
 ```
 
+Windows 上首次保存 API Key 要等系统主密钥写进 `userData/Local State`（约 10 秒，见 `S6-S8.md` §8.1）。`e2e/globalSetup.ts` 整轮只预热一次，之后每个用例的新 profile 复制它；`s8-backup.spec.ts` 故意不复制，验证真实的首次保存与强杀后仍可解。
+
+## 备份、导出与诊断的位置
+
+桌面应用把它们放在工作区之外的 `userData` 下：`backups/`、`exports/`、`restored/`、`diag.log`；切换过的工作区记在 `userData/workspace.json`。独立运行本地服务时放在工作区目录旁边（`<工作区>-backups` 等），也可以用 `INKFRAME_BACKUP_DIR` / `INKFRAME_EXPORT_DIR` / `INKFRAME_RESTORE_DIR` / `INKFRAME_DIAG_FILE` 指定。
+
 ## VSCode 调试
 
 按 `F5` 或选择调试配置：

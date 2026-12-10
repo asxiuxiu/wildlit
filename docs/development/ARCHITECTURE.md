@@ -529,7 +529,15 @@ POST /v1/methods/suggest {source}                  // 只写 method_draft
 GET  /v1/method-drafts  GET /v1/method-drafts/:id  DELETE /v1/method-drafts/:id
 
 GET  /v1/view-state/:key        PUT /v1/view-state/:key
-POST /v1/backup                 POST /v1/restore
+
+GET  /v1/workspace                                 → 工作区状态（ok | corrupt）与各目录
+POST /v1/backup  GET /v1/backups                   // 单文件 zip，写在工作区之外
+POST /v1/restore {backup, targetDir?}              // 只恢复到新的空目录，三项校验后才标记 restored
+POST /v1/export  {format: json|md, bookId?}        // 白名单序列化
+POST /v1/import  {path}                            // 只接受 export.json，重复 409 IMPORT_CONFLICT
+GET  /v1/diagnostics  PUT /v1/diagnostics {enabled}  POST /v1/diagnostics/export
+POST /v1/maintenance/clear-cache  POST /v1/maintenance/reindex
+GET  /v1/records                                   → 最近工作、恢复点、可手动复测的练习
 ```
 
 **约束**：所有 GET 都是纯读，不触发任何 AI 调用（`DEC-052`、`GRAPH-025`）。AI 只在 `POST /v1/runs`、`POST /v1/nodes/:id/discuss`、`POST /v1/attempts/:id/submit`（含 `feedback/retry`）、`POST /v1/methods/suggest` 这几个显式入口发生。
@@ -610,7 +618,9 @@ interface GraphCanvas {
 | 流中断 | run 标 `failed`，已提交节点保留并标 `incomplete`；可「继续」发起续跑 run |
 | 引文定位失败 | 节点不建，工具返回失败原因，模型重试；最终未定位的证据在界面显示「待定位」 |
 | core 进程崩溃 | Electron 检测到退出，主窗口进入「离线」态，提供重启；DB 事务保证不半写 |
-| 数据库损坏 | 启动时 `PRAGMA integrity_check`，失败则引导从备份恢复，不动原文件 |
+| 数据库损坏 | 打不开或 `PRAGMA integrity_check` 失败时本地服务进入维护模式（只有工作区状态、备份列表、恢复到新目录），界面显示损坏说明与恢复入口，不动原文件（S8） |
+| 随机端口撞上 fetch 禁用端口 | 本地服务用 `listenLocal` 监听，分到 WHATWG Fetch 的 bad port（如 6000、10080）就换一个，否则渲染层会以 ERR_UNSAFE_PORT 拒绝所有请求（S8 §0.2） |
+| 强杀后系统密钥丢失 | Windows 上保存 API Key 后等 `Local State` 里有主密钥才回复已保存；解不开时四处入口统一提示并在来源列表标出（S8 §0.1） |
 | 并发修改冲突 | 节点 `updated_at` 乐观锁，冲突返回 409 并提示「该节点已被修改」 |
 
 ---
