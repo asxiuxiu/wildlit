@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="zh-CN" class="no-js">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>墨构 INKFRAME · 把一本好书拆开，再亲手写一遍</title>
+  <meta name="description" content="墨构是本地优先的网文拆书与练习工作台：AI 先拆、每条判断都带原文依据；你来判断、讨论，再把学到的写法练成自己的。" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="sr-only" href="#main">跳到正文</a>
+  <header class="nav" data-scrolled="false">
+    <div class="wrap nav-inner">
+      <a class="logo" href="#top" aria-label="墨构首页"><span class="logo-mark">墨</span>墨构 <small>INKFRAME</small></a>
+      <nav class="nav-links" aria-label="页面导航">
+        <a href="#features">亮点</a>
+        <a href="#flow">怎么用</a>
+        <a href="#lenses">三种拆法</a>
+        <a href="#practice">练习</a>
+        <a href="#faq">常见问题</a>
+        <a href="#respect">尊重正版</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href="#start">开始使用</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="wrap hero-grid">
+        <div>
+          <span class="eyebrow"><b>写给网文作者</b>本地优先 · AI 协作</span>
+          <h1><span class="h1-line">把一本好书<em>拆开</em>，</span><span class="h1-line">再亲手写一遍。</span></h1>
+          <p class="lead">你知道一本书好看，却说不清它好在哪。墨构让 AI 先把几章拆成一张张带原文依据的卡片，你来判断、追问、改正，再把学到的写法放进自己的练习里。</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#start">开始使用</a>
+            <a class="btn" href="#flow">看看怎么用</a>
+          </div>
+          <p class="hero-note">不用先学叙事学术语，也不用先手写标注。书只保存在你的电脑上。</p>
+        </div>
+
+        <div class="app" aria-label="墨构界面示意：左边原文，右边 AI 写出的卡片">
+          <div class="app-bar"><span class="app-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="app-path">雾港守灯人 / <b>拆书分析</b> · 黄金三章 · 第 1 章</span></div>
+          <div class="app-body">
+            <article class="reader" aria-label="原文示例">
+              <h4>第一章 灯油只剩三夜</h4>
+              <p data-p="1">雾是从第七声钟响之后漫上来的。沈砚把最后半壶灯油倒进灯槽，听见油面碰到铜壁，声音比昨夜又浅了一指。</p>
+              <p data-p="2">“还能撑几夜？”楼下的周婶仰着脖子喊。</p>
+              <p data-p="3">“三夜。”他说。说完才想起，这句话他已经瞒了港务司整整一个月。</p>
+              <p data-p="4">雾港的规矩只有一条：灯不能灭。灯灭的那一夜，雾里的东西会顺着潮水爬上岸，挨家挨户地数人。上一次灯灭，港口少了三十七个名字，其中一个是他父亲。</p>
+              <p data-p="5">灯芯噼啪一声，火苗矮了下去。雾里，有什么东西在敲礁石，一下，两下，像有人在数着什么。</p>
+            </article>
+            <div class="cards">
+              <div class="cards-head"><span>AI 写出的卡片</span><span>点卡片看原文</span></div>
+              <button type="button" class="card" data-lit="1" aria-pressed="false"><span class="card-type">开篇方式</span><span class="card-title">用见底的灯油，把危机压进第一段</span><span class="card-meta"><span class="tag">AI 草稿</span><span>原文依据 1 条</span></span></button>
+              <button type="button" class="card" data-lit="3" aria-pressed="false"><span class="card-type">主角建立</span><span class="card-title">先让他撒谎，再告诉读者为什么不敢说</span><span class="card-meta"><span class="tag tag-ok">已确认</span><span class="tag tag-me">我</span></span></button>
+              <button type="button" class="card" data-lit="4" aria-pressed="false"><span class="card-type">信息投放</span><span class="card-title">世界规则只给一条，代价用父亲的名字讲</span><span class="card-meta"><span class="tag">讨论中</span><span>原文依据 1 条</span></span></button>
+              <button type="button" class="card" data-lit="5" aria-pressed="false"><span class="card-type">章末钩子</span><span class="card-title">敲礁石的声音，在数人</span><span class="card-meta"><span class="tag">AI 草稿</span><span>原文依据 1 条</span></span></button>
+            </div>
+            <div class="dock" aria-label="AI 工作记录示意">
+              <div class="dock-head"><span>AI 工作记录</span><span class="mono">12 / 40 步 · 读取 4,120 字</span></div>
+              <div class="dock-line"><span class="mono">00:03</span>读取原文 <b>第 1 章 §1–§42</b></div>
+              <div class="dock-line"><span class="mono">00:41</span>写卡片「用见底的灯油，把危机压进第一段」<span class="chip-ok">✓ 原文依据已定位</span></div>
+              <div class="dock-line"><span class="mono">00:58</span>写卡片「先让他撒谎……」<span class="chip-ok">✓ 原文依据已定位</span></div>
+              <div class="dock-line"><span class="mono">01:20</span>连接关系 开篇方式 → <b>因果</b> → 欲望与困境</div>
+            </div>
+          </div>
+          <span class="hint" aria-hidden="true">点一张卡片试试 →</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="features">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="kicker">亮点</span>
+          <h2>AI 负责快，你负责准</h2>
+          <p>拆书不该是交给 AI 一章、换回一篇看完就忘的长文。墨构把每个判断拆成能核对、能改、能练的小块。</p>
+        </div>
+        <div class="features reveal">
+          <div class="feature"><span class="feature-icon">拆</span><h3>不会拆，也能开始拆</h3><p>选几章、选一种拆法，AI 先拆一遍。你面对的是一份能挑错的初稿，而不是一张空白的标注表。</p></div>
+          <div class="feature"><span class="feature-icon">证</span><h3>每条判断都能回原文</h3><p>AI 必须逐字引用原文，系统在书里找到这句话才允许写卡片。点一下就跳到那一段，看完一键回到原来的位置。</p></div>
+          <div class="feature"><span class="feature-icon">看</span><h3>看得见 AI 在做什么</h3><p>读了哪几段、写了哪张卡片、哪条依据没找到，都实时列出来。想多读几章，它会先停下来问你。</p></div>
+          <div class="feature"><span class="feature-icon">议</span><h3>不同意就当面问</h3><p>在任何一张卡片上追问依据、给出你的读法。你的结论单独保存，AI 重新分析也不会覆盖它。</p></div>
+          <div class="feature"><span class="feature-icon">练</span><h3>拆到什么，就练什么</h3><p>从一张卡片出发，换人物、换处境写一遍。反馈分硬性条件、结构观察、主观感受三段，不打总分。</p></div>
+          <div class="feature"><span class="feature-icon">守</span><h3>不代写，只陪练</h3><p>作答区永远从空白开始，反馈不给能直接粘贴的句子。写出来的每个字都是你自己的。</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="flow">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="kicker">怎么用</span>
+          <h2>从一本书到一次练习，六步</h2>
+          <p>不必先拆完整本书。从开篇三章、某一场戏，或者一个你说不清的问题开始都可以。</p>
+        </div>
+        <div class="flow">
+          <div class="steps" role="tablist" aria-label="使用步骤" aria-orientation="vertical">
+            <button type="button" class="step" role="tab" id="tab-1" aria-controls="panel-1" aria-selected="true"><span class="step-no">1</span><span><b>导入一本书</b><span>TXT 自动识别章节，可拆分、合并、改名</span></span></button>
+            <button type="button" class="step" role="tab" id="tab-2" aria-controls="panel-2" aria-selected="false" tabindex="-1"><span class="step-no">2</span><span><b>选章节和拆法</b><span>发送前写明几章、多少字、用哪个模型</span></span></button>
+            <button type="button" class="step" role="tab" id="tab-3" aria-controls="panel-3" aria-selected="false" tabindex="-1"><span class="step-no">3</span><span><b>看 AI 一张张写卡片</b><span>随时暂停、取消，结果边写边出现</span></span></button>
+            <button type="button" class="step" role="tab" id="tab-4" aria-controls="panel-4" aria-selected="false" tabindex="-1"><span class="step-no">4</span><span><b>回原文核对、讨论</b><span>不同意就追问，写下自己的结论</span></span></button>
+            <button type="button" class="step" role="tab" id="tab-5" aria-controls="panel-5" aria-selected="false" tabindex="-1"><span class="step-no">5</span><span><b>针对这张卡片练习</b><span>换人物换处境，自己写，拿反馈</span></span></button>
+            <button type="button" class="step" role="tab" id="tab-6" aria-controls="panel-6" aria-selected="false" tabindex="-1"><span class="step-no">6</span><span><b>重写，存成方法</b><span>版本并排比较，有用的写法留下来</span></span></button>
+          </div>
+
+          <div class="stage">
+            <div class="panel" role="tabpanel" id="panel-1" aria-labelledby="tab-1" data-active="true">
+              <div class="app">
+                <div class="app-bar"><span class="app-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="app-path">书库 / <b>导入参考书</b></span></div>
+                <div class="mock">
+                  <div class="mock-row"><span><b>雾港守灯人.txt</b><br /><span class="mock-label">编码 UTF-8 · 42.6 万字</span></span><span class="tag tag-ok">识别到 118 章</span></div>
+                  <div class="mock-row"><span>第一章 灯油只剩三夜</span><span class="mock-label mono">3,962 字</span></div>
+                  <div class="mock-row"><span>第二章 没拆的信</span><span class="mock-label mono">4,105 字</span></div>
+                  <div class="mock-row"><span>第三章 港务司的新司丞</span><span class="mock-label mono">3,877 字</span></div>
+                  <div class="mock-row"><span class="mock-label">拆分、合并、改名只改变章节划分，正文一个字都不会被改动。</span><span class="mini-btn mini-btn-primary">确认章节</span></div>
+                </div>
+              </div>
+              <p class="panel-caption"><b>导入你想学的那本书。</b>章节标题识别出来后先预览一遍，切错了可以拆分、合并或改名。阅读器的字号、行距、栏宽和纸张颜色都能调，关掉再打开会回到上次读到的地方。</p>
+            </div>
+
+            <div class="panel" role="tabpanel" id="panel-2" aria-labelledby="tab-2" data-active="false">
+              <div class="app">
+                <div class="app-bar"><span class="app-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="app-path">雾港守灯人 / <b>开始拆书分析</b></span></div>
+                <div class="mock">
+                  <span class="mock-label">选一种拆法</span>
+                  <div class="choice" style="margin-top:6px">
+                    <div data-on="true"><b>黄金三章</b><span>开篇为什么让人想追下去：切入、主角、欲望与困境、首个冲突、期待和章末钩子。</span></div>
+                    <div><b>章纲与场景</b><span>每章推进了什么、分成哪几场戏，场景怎么衔接。</span></div>
+                    <div><b>自由提问</b><span>用你自己的话问一个问题，比如「这段日常为什么不水」。</span></div>
+                  </div>
+                  <dl class="facts">
+                    <dt>将发送</dt><dd>第 1–3 章 · 11,944 字原文，AI 按需读取，不会超出这个范围</dd>
+                    <dt>模型</dt><dd class="mono">你自己配置的模型</dd>
+                    <dt>额度</dt><dd>40 步 · 读取 6 万字 · 输出 6 万 token，任一用完即停</dd>
+                  </dl>
+                  <div class="mock-actions"><span class="mini-btn">取消</span><span class="mini-btn mini-btn-primary">开始分析</span></div>
+                </div>
+              </div>
+              <p class="panel-caption"><b>什么都看得清楚再发送。</b>也可以在阅读时直接点「分析本章」，或者选中一段原文点「就这段提问」。不确定从哪拆，就先用快速档拆前三章。</p>
+            </div>
+            <div class="panel" role="tabpanel" id="panel-3" aria-labelledby="tab-3" data-active="false">
+              <div class="app">
+                <div class="app-bar"><span class="app-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="app-path">雾港守灯人 / 拆书分析 · <b>运行中</b></span></div>
+                <div class="mock">
+                  <div class="mock-row"><span class="mono mock-label">00:03</span><span style="flex:1">读取原文 <b>第 1 章 §1–§42</b></span><span class="tag">已读</span></div>
+                  <div class="mock-row"><span class="mono mock-label">00:41</span><span style="flex:1">写卡片「用见底的灯油，把危机压进第一段」</span><span class="tag tag-ok">依据已定位</span></div>
+                  <div class="mock-row"><span class="mono mock-label">01:02</span><span style="flex:1">写卡片「周婶替读者问出了第一个问题」</span><span class="tag" style="color:var(--warn);border-color:var(--warn);background:var(--warn-soft)">引文在书里找不到，未写入</span></div>
+                  <div class="mock-row"><span class="mono mock-label">01:35</span><span style="flex:1">申请多读 <b>第 4 章</b>：想确认「信里写了什么」有没有兑现</span><span class="mini-btn mini-btn-primary">同意 / 不同意</span></div>
+                  <div class="mock-row"><span class="mock-label">已用 18 / 40 步 · 读取 1.2 / 6 万字 · 输出 0.9 / 6 万 token</span><span class="mini-btn">暂停</span></div>
+                </div>
+              </div>
+              <p class="panel-caption"><b>像看一个人拆书一样看它工作。</b>卡片在写出来的那一刻就出现在结构图上，不必等它结束。原文依据找不到就不写卡片；想读你没选的章节，必须先经过你同意。</p>
+            </div>
+
+            <div class="panel" role="tabpanel" id="panel-4" aria-labelledby="tab-4" data-active="false">
+              <div class="app">
+                <div class="app-bar"><span class="app-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="app-path">卡片详情 / <b>讨论</b> · 主角建立</span></div>
+                <div class="mock thread">
+                  <div class="msg msg-me">我觉得他瞒报不是怕担责，而是怕港务司借机收走灯楼。这样读站得住吗？</div>
+                  <div class="msg msg-ai">原文能撑住一半：<q>这句话他已经瞒了港务司整整一个月</q>只说明他在隐瞒，没说原因。你说的「怕灯楼被收走」在第 1 章找不到依据，可能要看第 2 章那封信才能确认。两种读法目前都成立。</div>
+                  <div class="conclusion"><small>我的结论 · 待重读</small>沈砚瞒报的动机先不交代，是作者故意留下的第二个问题；到第 2 章看信的内容再核对。</div>
+                </div>
+              </div>
+              <p class="panel-caption"><b>AI 的话、你的话、你的结论分开保存。</b>可以保留几种不同的读法，不必非选一个。讨论不会悄悄改动卡片；要改，你自己动手改，所有修改都留有记录。</p>
+            </div>
+
+            <div class="panel" role="tabpanel" id="panel-5" aria-labelledby="tab-5" data-active="false">
+              <div class="app">
+                <div class="app-bar"><span class="app-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="app-path">练习 / <b>新建练习</b></span></div>
+                <div class="mock">
+                  <div class="mock-row"><span class="mock-label">来自</span><span style="flex:1">卡片「用见底的灯油，把危机压进第一段」</span></div>
+                  <div class="mock-row"><span class="mock-label">练什么</span><span style="flex:1">换一个新主角和新处境，第一段就让读者知道「时间不多了」，不先交代背景</span></div>
+                  <div class="mock-row"><span class="mock-label">写成</span><span style="flex:1"><span class="tag tag-me">开篇结构</span> <span class="tag">场景清单</span> <span class="tag">正文</span></span></div>
+                  <div class="mock-row"><span class="mock-label">限制</span><span style="flex:1">≤ 1500 字 · 不使用「金手指」</span></div>
+                  <div class="mock-row"><span class="mock-label">反馈关注</span><span style="flex:1">开篇方式 · 信息投放 · 期待链</span></div>
+                  <div class="mock-actions"><span class="mini-btn mini-btn-primary">确认并开始（作答区为空）</span></div>
+                </div>
+              </div>
+              <p class="panel-caption"><b>练习写明从哪来、练什么、写成什么。</b>默认值从卡片推导出来，每一项你都能改。作答区永远是空的，AI 不会替你起头。</p>
+            </div>
+
+            <div class="panel" role="tabpanel" id="panel-6" aria-labelledby="tab-6" data-active="false">
+              <div class="app">
+                <div class="app-bar"><span class="app-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="app-path">练习 / 沙漠驿站 / <b>比较版本</b></span></div>
+                <div class="mock">
+                  <div class="mock-row"><span class="mock-label">第 1 轮 · 提交 1</span><span class="mock-label">⇄</span><span class="mock-label">第 2 轮 · 定稿</span></div>
+                  <div class="mock-row"><span style="flex:1">开篇第一段</span><span class="tag">改</span></div>
+                  <div class="mock-row"><span style="flex:1">章末钩子</span><span class="tag">改</span></div>
+                  <div class="mock-row"><span style="flex:1">信息投放</span><span class="tag">未变</span></div>
+                  <div class="mock-row"><span class="mock-label">存为方法</span><span style="flex:1">倒计时开场：第一段给出剩余量，不给原因；<b>不适用</b>于主角本来就不在乎结果的开篇</span></div>
+                </div>
+              </div>
+              <p class="panel-caption"><b>改不改、往哪改，由你决定。</b>每次提交都留一个完整版本，可以基于任一版本重写、并排比较每一处改动。真正有用的写法存成方法，写清适用和不适用的条件，以后拿去拆别的书或者再练一次。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="lenses">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="kicker">三种拆法</span>
+          <h2>同一段原文，换个问题就是换个拆法</h2>
+          <p>拆法决定 AI 读这几章时要回答哪几个问题。同一章可以各拆一次，结果互不覆盖。下面是《雾港守灯人》第一章的示例输出。</p>
+        </div>
+        <div class="lenses">
+          <article class="lens reveal">
+            <div class="lens-top">
+              <h3>黄金三章</h3>
+              <p>开篇为什么让人想追下去。适合第 1–3 章。</p>
+              <ul class="lens-q"><li>开篇方式</li><li>主角建立</li><li>欲望与困境</li><li>首个冲突</li><li>信息投放</li><li>期待</li><li>章末钩子</li></ul>
+            </div>
+            <div class="lens-sample">
+              <div class="card"><span class="card-type">信息投放 · 回答：世界观是嵌在行动里，还是停下来讲解？</span><span class="card-title">世界规则只给一条，代价用父亲的名字讲</span></div>
+              <div class="quote">上一次灯灭，港口少了三十七个名字，其中一个是他父亲。</div>
+            </div>
+          </article>
+          <article class="lens reveal">
+            <div class="lens-top">
+              <h3>章纲与场景</h3>
+              <p>每章推进了什么、分成哪几场戏，每场戏的目标、阻碍、转折、结果，以及场景怎么衔接。</p>
+              <ul class="lens-q"><li>章纲</li><li>场景</li><li>承接</li><li>切换</li><li>因果</li></ul>
+            </div>
+            <div class="lens-sample">
+              <div class="card"><span class="card-type">场景 · 第 1 章第 1 场</span><span class="card-title">添灯油时被追问，他又撒了一次谎</span></div>
+              <div class="quote">目标：撑过今夜 · 阻碍：灯油见底 · 转折：周婶追问 · 结果：瞒报又多了一个知情人</div>
+            </div>
+          </article>
+          <article class="lens reveal">
+            <div class="lens-top">
+              <h3>自由提问</h3>
+              <p>用你自己的话问，不用术语。AI 读完原文，用几张带依据的「发现」卡片回答。</p>
+              <ul class="lens-q"><li>「这段设定为什么不像在讲课？」</li></ul>
+            </div>
+            <div class="lens-sample">
+              <div class="card"><span class="card-type">发现 · 把握中等</span><span class="card-title">规则出现在他正要隐瞒的时候，读者是带着担心听的</span></div>
+              <div class="quote">“三夜。”他说。说完才想起，这句话他已经瞒了港务司整整一个月。</div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="practice">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="kicker">练习与反馈</span>
+          <h2>反馈落到你写的那一格，不打总分</h2>
+          <p>拆到了场景结构，就用场景清单练；拆到了开篇，就写开篇结构；想直接写，就写正文。反馈只说问题在哪、为什么，往哪个方向想由你决定。</p>
+        </div>
+        <div class="app reveal">
+          <div class="app-bar"><span class="app-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="app-path">练习 / 沙漠驿站的最后一桶水 / <b>场景清单 · 第 1 轮</b></span></div>
+          <div class="practice">
+            <div class="mock">
+              <div class="scene">
+                <div class="scene-title"><i>1</i>驿站点水，少了半桶</div>
+                <div class="scene-grid">
+                  <div><em>目标</em>阿岚要在商队到来前凑够三十人份的水</div>
+                  <div><em>阻碍</em>水窖的锁被人动过</div>
+                  <div><em>转折</em>账本上多了一笔她没签过的支取</div>
+                  <div><em>结果</em>她知道驿站里有内鬼，但不能声张</div>
+                </div>
+              </div>
+              <div class="scene">
+                <div class="scene-title"><i>2</i>商队提前一天到了</div>
+                <div class="scene-grid">
+                  <div><em>目标</em>拖住商队头领，不让他查水窖</div>
+                  <div><em>阻碍</em>头领点名要先看存水</div>
+                  <div data-lit="true"><em>转折</em>她主动带他去看，然后……</div>
+                  <div><em>结果</em>（还没写）</div>
+                </div>
+              </div>
+            </div>
+            <aside class="feedback" aria-label="反馈示意">
+              <h5>硬性条件 <span class="noscore">不打总分</span></h5>
+              <ul>
+                <li>✓ 场景数 ≤ 6 · 2 场</li>
+                <li>△ 每场写清目标、阻碍、结果：场景 2 缺结果 <span class="locate">定位 场景 2 · 结果</span></li>
+              </ul>
+              <h5>结构观察</h5>
+              <ul>
+                <li>场景 1 的转折把「水不够」换成了「有人偷水」，压力从天灾变成人祸，这一步立住了。<span class="locate">定位 场景 1 · 转折</span></li>
+                <li>场景 2 的转折停在「然后……」，读者知道她要冒险，但还不知道她押上了什么。<span class="locate">定位 场景 2 · 转折</span></li>
+              </ul>
+              <h5>主观感受</h5>
+              <ul>
+                <li>两场之间节奏偏急，商队提前到达的消息可以多留一拍。<span class="subjective">主观</span><br /><span class="noscore">取决于你想让读者先松一口气，还是一直绷着</span></li>
+              </ul>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="trust">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="kicker">你的数据</span>
+          <h2>书和笔记都留在你的电脑上</h2>
+        </div>
+        <div class="trust reveal">
+          <div><b>本地保存</b><p>书、卡片、讨论、练习、方法都存在本机，不需要账号，没有云同步。</p></div>
+          <div><b>只发你选的</b><p>只有你点「开始分析」，才会把选定的章节发给模型。读书、看图、写练习都不联网。</p></div>
+          <div><b>密钥不落地</b><p>API Key 存在系统的安全存储里，界面只显示掩码，备份和导出都不包含它。</p></div>
+          <div><b>可备份可恢复</b><p>一键备份，恢复先放到新文件夹校验，确认无误再切换，原工作区不动。</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="kicker">常见问题</span>
+          <h2>写之前，你可能想问</h2>
+        </div>
+        <div class="faq reveal">
+          <details open><summary>我不会拆书，也不懂叙事学术语，能用吗？</summary><p>能。墨构就是为「知道好看、说不清为什么」的人做的。你不用先手写标注，AI 先拆一遍，你从挑错开始。界面里不好懂的词旁边都有小问号，按 F1 能打开完整的名词说明。</p></details>
+          <details><summary>AI 会不会替我写？</summary><p>不会。AI 只拆参考书、回答你的问题、给练习反馈。作答区永远从空白开始，反馈不给能直接粘贴的示范句，也不会替你决定往哪改。墨构帮你看懂别人怎么写，写还是你自己写。</p></details>
+          <details><summary>AI 拆得不对怎么办？</summary><p>这是常态，也是用法。每张卡片都带原文依据，点一下就能回到原文核对。不同意就在卡片上讨论、标「有争议」或「待重读」，写下你自己的结论。你的结论和 AI 草稿分开保存，重新分析也不会覆盖它。</p></details>
+          <details><summary>用什么模型？要花钱吗？</summary><p>墨构本身不内置也不分发任何密钥。你在设置里选一个供应商预设，填上自己的 API Key 就能用，也可以接自建网关或本地模型。费用按你的供应商计；每次分析开始前都会写明章节、字数和额度上限，用完即停。</p></details>
+          <details><summary>能拆哪些书？</summary><p>任何你导入的 TXT 都能拆。墨构是工具，不提供书源，也不过问你拆什么；但请只导入你有权使用的文本，并在正版渠道阅读、购买你喜欢的作品。</p></details>
+          <details><summary>拆一章要多久？</summary><p>快速档拆三章通常几分钟，取决于模型速度。卡片边写边出现，不用等它结束就能开始看。需要更细的拆解时用深入档，会多读多写，用的额度也更多。</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="respect" id="respect">
+      <div class="wrap">
+        <div class="respect-box reveal">
+          <div class="respect-seal" aria-hidden="true">正版</div>
+          <div>
+            <h2>我们只做工具，也尊重每一位作者</h2>
+            <p>墨构不提供在线书源，不下载小说，也不过问你拆的是哪本书。拆书是为了学会写，而好书背后是作者一个字一个字的劳动。</p>
+            <p>请只导入你有权使用的文本，在正版渠道阅读、订阅和购买你喜欢的作品。你从一本书里学到的东西，最好的回报是去支持它的作者。</p>
+            <p class="respect-note">本站所有示例（《雾港守灯人》《沙漠驿站的最后一桶水》）均为虚构，仅用于演示功能。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="start">
+      <div class="wrap start">
+        <div class="reveal">
+          <span class="kicker">开始使用</span>
+          <h2>在本机跑起来</h2>
+          <ol>
+            <li><b>准备环境</b>：Node.js 22 与 pnpm。</li>
+            <li><b>安装并构建</b>：在项目目录执行右边的命令。</li>
+            <li><b>配置模型</b>：打开「数据与设置 · AI 与模型」，选一个供应商预设，填上你自己的 API Key，点「测试连接」。</li>
+            <li><b>导入一本书</b>：书库里点「导入 TXT」，确认章节后就可以开始分析。</li>
+          </ol>
+        </div>
+        <pre class="code reveal" aria-label="安装命令"><span># 安装依赖</span>
+pnpm install
+
+<span># 构建并启动桌面应用</span>
+pnpm build
+pnpm start</pre>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot">
+      <span>墨构 INKFRAME · 本地优先的网文拆书与练习工作台</span>
+      <span>示例作品均为虚构 · 请支持正版</span>
+    </div>
+  </footer>
+  <script src="main.js"></script>
+</body>
+</html>
