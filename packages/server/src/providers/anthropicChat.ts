@@ -1,6 +1,7 @@
 import type { ModelInfo } from '@inkframe/shared';
 import { mapNetworkError, mapHttpStatus, providerError } from './errors';
 import { toModelInfos, type ModelsListOptions } from './modelList';
+import { chatUrl } from './chat';
 
 interface AnthropicModelsResponse {
   data?: unknown[];
@@ -27,7 +28,7 @@ export async function listModels(options: ModelsListOptions): Promise<ModelInfo[
       const query = afterId ? `?limit=1000&after_id=${encodeURIComponent(afterId)}` : '?limit=1000';
       let response: Response;
       try {
-        response = await fetchImpl(`${root}/v1/models${query}`, {
+        response = await fetchImpl(chatUrl(root, '/v1/models') + query, {
           method: 'GET',
           headers: {
             'x-api-key': apiKey,

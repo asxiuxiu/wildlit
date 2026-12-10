@@ -12,6 +12,8 @@ import { configureDiagnostics, diag } from './diagnostics';
 import { Router } from './router';
 import { registerRecoveryRoutes } from './routes/workspace';
 import { listenLocal } from './listen';
+import { devKeyForSource, ensureDevSources } from './devSources';
+import { setDevKeyResolver } from './secrets';
 
 const VERSION = '0.1.0';
 
@@ -86,6 +88,15 @@ export function bootstrap(dataDir = defaultDataDir()): {
     token,
     version: VERSION,
   };
+
+  // 本机模型配置：有密钥的预设自动变成来源，密钥在请求时按来源回查配置文件
+  setDevKeyResolver((sourceId) => {
+    const source = repos.sources.get(sourceId);
+    return source ? devKeyForSource(dataDir, source) : undefined;
+  });
+  const imported = ensureDevSources(repos, dataDir);
+  if (imported.imported.length > 0) diag('model.import', { count: imported.imported.length });
+
   const server = createApp(ctx);
 
   return {

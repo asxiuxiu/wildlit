@@ -64,7 +64,7 @@ export function SourcesPage() {
         ) : (sources.data?.length ?? 0) === 0 ? (
           <div className="empty sources-empty">
             <h2>还没有模型来源</h2>
-            <p>从下方预设开始，或者添加自定义 OpenAI 兼容端点。</p>
+            <p>从下方预设开始，或者添加自定义 OpenAI 兼容端点。也可以在应用数据目录的 <span className="mono">models.json</span> 里写好预设和密钥，重启后自动导入。</p>
           </div>
         ) : (
           <ul className="source-list">

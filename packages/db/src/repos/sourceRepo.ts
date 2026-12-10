@@ -80,6 +80,7 @@ export class SourceRepo {
     id: string,
     patch: {
       name?: string;
+      protocol?: ProviderProtocol;
       baseUrl?: string;
       models?: ModelInfo[];
       lastTest?: SourceTestResult | null;
@@ -90,6 +91,7 @@ export class SourceRepo {
     const next: SourceRow = {
       ...current,
       name: patch.name ?? current.name,
+      protocol: patch.protocol ?? current.protocol,
       baseUrl: patch.baseUrl ?? current.baseUrl,
       models: patch.models ?? current.models,
       lastTest: patch.lastTest === undefined ? current.lastTest : patch.lastTest,
@@ -98,11 +100,12 @@ export class SourceRepo {
     this.db
       .prepare(
         `UPDATE source
-         SET name = ?, base_url = ?, models = ?, last_test = ?, updated_at = ?
+         SET name = ?, protocol = ?, base_url = ?, models = ?, last_test = ?, updated_at = ?
          WHERE id = ?`,
       )
       .run(
         next.name,
+        next.protocol,
         next.baseUrl,
         JSON.stringify(next.models),
         next.lastTest ? JSON.stringify(next.lastTest) : null,

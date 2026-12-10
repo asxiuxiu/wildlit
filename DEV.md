@@ -42,10 +42,40 @@ pnpm start
 
 ### 1. 本机配置（不进仓库）
 
-放在数据目录 `%APPDATA%\inkframe\`（macOS / Linux 为 `~/.local/share/inkframe/`）：
+放在配置目录，默认是 `%APPDATA%\inkframe\`（打包后的应用是 `%APPDATA%\墨构 INKFRAME\`；macOS / Linux 用 skill 的 `detect` 看实际目录）。数据目录是 `.../data` 时，配置就放在它的上一级，`data` 里的旧文件也能读到。
 
-- `presets.json`：供应商预设，格式同 `docs/development/fixtures/presets.example.json`；
-- `dev-keys.json`：`{ "<预设 key>": "<API key>" }`，例如 `{ "samplegw": "..." }`。
+开发模式用 `electron apps/desktop/dist/main.js` 启动时，Electron 的 userData 是 `%APPDATA%\Electron`；应用会自动读同级的 `%APPDATA%\inkframe` 与 `%APPDATA%\墨构 INKFRAME`，所以按文档放 `%APPDATA%\inkframe` 仍然有效。
+
+推荐用 skill 一次写好（自动探测目录、校验 `/models`、回填真实模型清单）：
+
+```bash
+pnpm models detect
+pnpm models apply --preset deepseek --key sk-...
+```
+
+（等价于 `node skills/inkframe-model-config/scripts/inkframe-models.mjs …`；skill 装到 agent 的 skills 目录后直接用脚本即可。）
+
+也可以手写 `models.json`：
+
+```json
+{
+  "presets": [
+    {
+      "key": "samplegw",
+      "label": "SampleGW (本地测试)",
+      "protocol": "openai-chat",
+      "baseUrl": "https://gateway.example.com/v1",
+      "models": [{ "id": "deepseek-v4.1-flash", "displayName": "DeepSeek v4.1 Flash", "contextWindow": 1048576 }]
+    }
+  ],
+  "keys": { "samplegw": "sk-..." },
+  "default": "samplegw/deepseek-v4.1-flash"
+}
+```
+
+仍兼容旧的 `presets.json` 与 `dev-keys.json`（`{ "samplegw": "..." }`）；同名预设以 `models.json` 为准。格式示例见 `docs/development/fixtures/models.example.json`。应用启动时会把有密钥的预设自动导入「设置 · 模型来源」，没有可用默认模型时自动选第一个，所以打开应用就能直接分析。密钥不写进数据库或系统安全存储，请求时按来源回查配置；改完密钥下一次请求即生效；改预设后打开一次设置页或重启应用同步。
+
+skill 的完整说明在 `skills/inkframe-model-config/SKILL.md`。打包时把整个 skill 目录作为 `extraResources` 带进应用资源（例如 `{ "from": "skills/inkframe-model-config", "to": "skills/inkframe-model-config" }`），终端用户就能用同一个 skill 配模型。
 
 另需把真实书放在 `corpus/《极道天魔》作者：滚开.txt`（已被 `.gitignore` 忽略）。
 

@@ -135,6 +135,13 @@ export function createInMemoryBackend(): SecretsBackend {
 
 let backend: SecretsBackend | null = isSecretIpcAvailable() ? ipcBackend : null;
 
+/** 本机模型配置里的密钥：没有保存过安全存储密钥时兜底，改了配置文件下一次请求就生效 */
+let devKeyResolver: ((sourceId: string) => string | undefined) | null = null;
+
+export function setDevKeyResolver(resolver: ((sourceId: string) => string | undefined) | null): void {
+  devKeyResolver = resolver;
+}
+
 export function setSecretsBackend(next: SecretsBackend | null): void {
   backend = next;
 }
@@ -154,11 +161,26 @@ export const encryptApiKey: SecretsBackend['encryptApiKey'] = async (sourceId, a
     throw error;
   }
 };
-export const decryptApiKey: SecretsBackend['decryptApiKey'] = (sourceId) =>
-  requireBackend().decryptApiKey(sourceId);
+export const decryptApiKey: SecretsBackend['decryptApiKey'] = async (sourceId) => {
+  let failure: unknown = null;
+  if (backend) {
+    try {
+      const value = await backend.decryptApiKey(sourceId);
+      if (value) return value;
+    } catch (error) {
+      failure = error;
+    }
+  }
+  const fallback = devKeyResolver?.(sourceId);
+  if (fallback) return fallback;
+  if (failure) throw failure;
+  return requireBackend().decryptApiKey(sourceId);
+};
 export const hasApiKey: SecretsBackend['hasApiKey'] = async (sourceId) => {
-  if (!backend) return { maskedKey: null };
-  return backend.hasApiKey(sourceId);
+  const fallback = devKeyResolver?.(sourceId);
+  const result = backend ? await backend.hasApiKey(sourceId) : { maskedKey: null };
+  if (result.maskedKey || !fallback) return result;
+  return { maskedKey: maskKey(fallback), unreadable: false };
 };
 export const deleteApiKey: SecretsBackend['deleteApiKey'] = async (sourceId) => {
   if (!backend) return;

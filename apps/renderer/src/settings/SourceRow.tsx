@@ -36,8 +36,8 @@ export function SourceRow({ source, onEdit, onRemove, removing }: Props) {
           {source.hasDevKey ? (
             <>
               <span aria-hidden="true">·</span>
-              <span className="badge" data-tone="ok" title="开发环境密钥已配置（dev-keys.json）">
-                开发密钥
+              <span className="badge" data-tone="ok" title="密钥来自本机 models.json 或 dev-keys.json，不会写进安全存储">
+                本机配置密钥
               </span>
             </>
           ) : null}

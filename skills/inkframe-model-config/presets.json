@@ -1,0 +1,494 @@
+[
+  {
+    "key": "openai",
+    "label": "OpenAI",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.openai.com/v1",
+    "models": [
+      {
+        "id": "gpt-6.2-astra",
+        "displayName": "GPT-6.2 Astra",
+        "contextWindow": 1050000
+      },
+      {
+        "id": "gpt-6.2-sol",
+        "displayName": "GPT-6.2 Sol",
+        "contextWindow": 1050000
+      },
+      {
+        "id": "gpt-6-luna",
+        "displayName": "GPT-6 Luna",
+        "contextWindow": 1050000
+      }
+    ]
+  },
+  {
+    "key": "anthropic",
+    "label": "Anthropic",
+    "protocol": "anthropic-chat",
+    "baseUrl": "https://api.anthropic.com",
+    "models": [
+      {
+        "id": "claude-opus-5-5",
+        "displayName": "Claude Opus 5.5",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "claude-sonnet-5-5",
+        "displayName": "Claude Sonnet 5.5",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "claude-haiku-5-5",
+        "displayName": "Claude Haiku 5.5",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "claude-fable-5-2",
+        "displayName": "Claude Fable 5.2",
+        "contextWindow": 1000000
+      }
+    ]
+  },
+  {
+    "key": "deepseek",
+    "label": "DeepSeek",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.deepseek.com",
+    "models": [
+      {
+        "id": "deepseek-flash",
+        "displayName": "DeepSeek V4.1 Flash",
+        "contextWindow": 1048576
+      },
+      {
+        "id": "deepseek-v4-pro",
+        "displayName": "DeepSeek V4 Pro",
+        "contextWindow": 1048576
+      }
+    ]
+  },
+  {
+    "key": "moonshot",
+    "label": "Kimi (月之暗面)",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.moonshot.cn/v1",
+    "models": [
+      {
+        "id": "kimi-k3.1-pro",
+        "displayName": "Kimi K3.1 Pro",
+        "contextWindow": 1048576
+      },
+      {
+        "id": "kimi-k3.1-pro-highspeed",
+        "displayName": "Kimi K3.1 Pro 高速版",
+        "contextWindow": 1048576
+      },
+      {
+        "id": "kimi-k3",
+        "displayName": "Kimi K3",
+        "contextWindow": 1048576
+      },
+      {
+        "id": "kimi-k2.7-code",
+        "displayName": "Kimi K2.7 Code",
+        "contextWindow": 262144
+      },
+      {
+        "id": "kimi-k2.6",
+        "displayName": "Kimi K2.6",
+        "contextWindow": 262144
+      }
+    ]
+  },
+  {
+    "key": "zhipu",
+    "label": "智谱 AI (GLM)",
+    "protocol": "openai-chat",
+    "baseUrl": "https://open.bigmodel.cn/api/paas/v4",
+    "models": [
+      {
+        "id": "glm-5.4",
+        "displayName": "GLM-5.4",
+        "contextWindow": 1048576
+      },
+      {
+        "id": "glm-5.3",
+        "displayName": "GLM-5.3",
+        "contextWindow": 1048576
+      },
+      {
+        "id": "glm-5.3-flash",
+        "displayName": "GLM-5.3 Flash",
+        "contextWindow": 1048576
+      },
+      {
+        "id": "glm-4.7",
+        "displayName": "GLM-4.7",
+        "contextWindow": 202752
+      }
+    ]
+  },
+  {
+    "key": "qwen",
+    "label": "通义千问 (Qwen)",
+    "protocol": "openai-chat",
+    "baseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "models": [
+      {
+        "id": "qwen4-max",
+        "displayName": "Qwen4 Max",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "qwen3.8-max-prime",
+        "displayName": "Qwen3.8 Max Prime",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "qwen3.7-plus",
+        "displayName": "Qwen3.7 Plus",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "qwen3.7-flash",
+        "displayName": "Qwen3.7 Flash",
+        "contextWindow": 1000000
+      }
+    ]
+  },
+  {
+    "key": "baidu",
+    "label": "百度文心 (ERNIE)",
+    "protocol": "openai-chat",
+    "baseUrl": "https://qianfan.baidubce.com/v2",
+    "models": [
+      {
+        "id": "ernie-5.1",
+        "displayName": "ERNIE 5.1",
+        "contextWindow": 131072
+      },
+      {
+        "id": "ernie-5.5-flash-preview",
+        "displayName": "ERNIE 5.5 Flash Preview",
+        "contextWindow": 131072
+      },
+      {
+        "id": "ernie-4.5-turbo-128k",
+        "displayName": "ERNIE 4.5 Turbo 128K",
+        "contextWindow": 131072
+      }
+    ]
+  },
+  {
+    "key": "doubao",
+    "label": "字节豆包 (Doubao)",
+    "protocol": "openai-chat",
+    "baseUrl": "https://ark.cn-beijing.volces.com/api/v3",
+    "models": [
+      {
+        "id": "doubao-seed-2-1-pro-260915",
+        "displayName": "Doubao Seed 2.1 Pro",
+        "contextWindow": 1048576
+      },
+      {
+        "id": "doubao-seed-2-1-lite-260915",
+        "displayName": "Doubao Seed 2.1 Lite",
+        "contextWindow": 1048576
+      },
+      {
+        "id": "doubao-seed-2-1-turbo-260628",
+        "displayName": "Doubao Seed 2.1 Turbo",
+        "contextWindow": 262144
+      },
+      {
+        "id": "doubao-seed-evolving",
+        "displayName": "Doubao Seed Evolving",
+        "contextWindow": 1048576
+      }
+    ]
+  },
+  {
+    "key": "minimax",
+    "label": "MiniMax",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.minimax.chat/v1",
+    "models": [
+      {
+        "id": "MiniMax-M4",
+        "displayName": "MiniMax M4",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "MiniMax-M3.1-Flash",
+        "displayName": "MiniMax M3.1 Flash",
+        "contextWindow": 1048576
+      },
+      {
+        "id": "MiniMax-M3",
+        "displayName": "MiniMax M3",
+        "contextWindow": 1048576
+      }
+    ]
+  },
+  {
+    "key": "siliconflow",
+    "label": "硅基流动 (SiliconFlow)",
+    "protocol": "openai-chat",
+    "baseUrl": "https://api.siliconflow.cn/v1",
+    "models": [
+      {
+        "id": "deepseek-ai/DeepSeek-V4.1-Flash",
+        "displayName": "DeepSeek V4.1 Flash",
+        "contextWindow": 1048576
+      },
+      {
+        "id": "deepseek-ai/DeepSeek-V4-Pro",
+        "displayName": "DeepSeek V4 Pro",
+        "contextWindow": 1048576
+      },
+      {
+        "id": "moonshotai/Kimi-K2.7-Code",
+        "displayName": "Kimi K2.7 Code",
+        "contextWindow": 262144
+      },
+      {
+        "id": "zai-org/GLM-5.3",
+        "displayName": "GLM-5.3",
+        "contextWindow": 1048576
+      }
+    ]
+  },
+  {
+    "key": "openrouter",
+    "label": "OpenRouter",
+    "protocol": "openai-chat",
+    "baseUrl": "https://openrouter.ai/api/v1",
+    "models": [
+      {
+        "id": "anthropic/claude-opus-5.5",
+        "displayName": "Claude Opus 5.5",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "openai/gpt-6.2-astra",
+        "displayName": "GPT-6.2 Astra",
+        "contextWindow": 1050000
+      },
+      {
+        "id": "deepseek/deepseek-v4.1-flash",
+        "displayName": "DeepSeek V4.1 Flash",
+        "contextWindow": 1048576
+      },
+      {
+        "id": "qwen/qwen4-max",
+        "displayName": "Qwen4 Max",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "moonshotai/kimi-k3.1-pro",
+        "displayName": "Kimi K3.1 Pro",
+        "contextWindow": 1048576
+      },
+      {
+        "id": "z-ai/glm-5.4",
+        "displayName": "GLM-5.4",
+        "contextWindow": 1048576
+      }
+    ]
+  },
+  {
+    "key": "opencode",
+    "label": "OpenCode (Console)",
+    "protocol": "openai-chat",
+    "baseUrl": "https://opencode.ai/inference/openai/v1",
+    "models": [
+      {
+        "id": "gpt-6.2-astra",
+        "displayName": "GPT-6.2 Astra",
+        "contextWindow": 1050000
+      },
+      {
+        "id": "gpt-6.2-sol",
+        "displayName": "GPT-6.2 Sol",
+        "contextWindow": 1050000
+      },
+      {
+        "id": "claude-opus-5-5",
+        "displayName": "Claude Opus 5.5",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "claude-sonnet-5-5",
+        "displayName": "Claude Sonnet 5.5",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "claude-haiku-5-5",
+        "displayName": "Claude Haiku 5.5",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "gemini-4-argon",
+        "displayName": "Gemini 4 Argon",
+        "contextWindow": 1048576
+      },
+      {
+        "id": "grok-4.7",
+        "displayName": "Grok 4.7",
+        "contextWindow": 500000
+      },
+      {
+        "id": "kimi-k3.1-pro",
+        "displayName": "Kimi K3.1 Pro",
+        "contextWindow": 1048576
+      },
+      {
+        "id": "deepseek-v4.1-flash",
+        "displayName": "DeepSeek V4.1 Flash",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "glm-5.3",
+        "displayName": "GLM-5.3",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "qwen3.8-max",
+        "displayName": "Qwen3.8 Max",
+        "contextWindow": 262144
+      },
+      {
+        "id": "minimax-m3",
+        "displayName": "MiniMax M3",
+        "contextWindow": 512000
+      }
+    ]
+  },
+  {
+    "key": "opencode-go",
+    "label": "OpenCode Go",
+    "protocol": "openai-chat",
+    "baseUrl": "https://opencode.ai/inference/go/openai/v1",
+    "models": [
+      {
+        "id": "kimi-k3.1-pro",
+        "displayName": "Kimi K3.1 Pro",
+        "contextWindow": 1048576
+      },
+      {
+        "id": "kimi-k3",
+        "displayName": "Kimi K3",
+        "contextWindow": 1048576
+      },
+      {
+        "id": "glm-5.4",
+        "displayName": "GLM-5.4",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "glm-5.3",
+        "displayName": "GLM-5.3",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "glm-5.3-flash",
+        "displayName": "GLM-5.3 Flash",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "deepseek-v4.1-flash",
+        "displayName": "DeepSeek V4.1 Flash",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "deepseek-v4-pro",
+        "displayName": "DeepSeek V4 Pro",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "qwen4-max",
+        "displayName": "Qwen4 Max",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "qwen3.8-max",
+        "displayName": "Qwen3.8 Max",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "qwen3.8-flash",
+        "displayName": "Qwen3.8 Flash",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "minimax-m4",
+        "displayName": "MiniMax M4",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "minimax-m3.1-flash",
+        "displayName": "MiniMax M3.1 Flash",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "mimo-v2.6-pro",
+        "displayName": "MiMo V2.6 Pro",
+        "contextWindow": 1048576
+      },
+      {
+        "id": "longcat-2.5",
+        "displayName": "LongCat 2.5",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "grok-4.7",
+        "displayName": "Grok 4.7",
+        "contextWindow": 500000
+      },
+      {
+        "id": "gpt-6-luna",
+        "displayName": "GPT-6 Luna",
+        "contextWindow": 1050000
+      },
+      {
+        "id": "claude-haiku-5-5",
+        "displayName": "Claude Haiku 5.5",
+        "contextWindow": 1000000
+      },
+      {
+        "id": "gemini-4-argon",
+        "displayName": "Gemini 4 Argon",
+        "contextWindow": 1048576
+      }
+    ]
+  },
+  {
+    "key": "ollama",
+    "label": "Ollama (本地)",
+    "protocol": "openai-chat",
+    "baseUrl": "http://localhost:11434/v1",
+    "models": [
+      {
+        "id": "qwen3.8:latest",
+        "displayName": "Qwen3.8 (本地)",
+        "contextWindow": null
+      },
+      {
+        "id": "deepseek-v4:latest",
+        "displayName": "DeepSeek V4 (本地)",
+        "contextWindow": null
+      },
+      {
+        "id": "glm-5.3:latest",
+        "displayName": "GLM-5.3 (本地)",
+        "contextWindow": null
+      },
+      {
+        "id": "kimi-k3:latest",
+        "displayName": "Kimi K3 (本地)",
+        "contextWindow": null
+      }
+    ]
+  }
+]

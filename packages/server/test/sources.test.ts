@@ -348,7 +348,7 @@ describe('模型来源', () => {
           'kimi-k3.1-pro',
           'gpt-6.2-sol',
         ]);
-        expect(result.data.models.find((m) => m.id === 'claude-opus-5-5')?.contextWindow).toBe(100000);
+        expect(result.data.models.find((m) => m.id === 'claude-opus-5-5')?.contextWindow).toBe(1000000);
       }
 
       expect(requests).toHaveLength(2);

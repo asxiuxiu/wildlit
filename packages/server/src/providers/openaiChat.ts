@@ -1,6 +1,6 @@
 import type { ModelInfo } from '@inkframe/shared';
 import { mapNetworkError, mapHttpStatus, providerError } from './errors';
-import { toModelInfos, type ModelsListOptions } from './modelList';
+import { toModelInfos, modelsUrlFor, type ModelsListOptions } from './modelList';
 
 interface OpenAiModelsResponse {
   data?: unknown[];
@@ -9,7 +9,7 @@ interface OpenAiModelsResponse {
 function callModels(options: ModelsListOptions): Promise<ModelInfo[]> {
   const { baseUrl, apiKey, timeoutMs = 15_000 } = options;
   const fetchImpl = options.fetchImpl ?? fetch;
-  const url = `${baseUrl.replace(/\/+$/, '')}/models`;
+  const url = modelsUrlFor(baseUrl);
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -38,7 +38,9 @@ function callModels(options: ModelsListOptions): Promise<ModelInfo[]> {
       throw providerError('BAD_RESPONSE');
     }
     if (!parsed || !Array.isArray(parsed.data)) throw providerError('BAD_RESPONSE');
-    return toModelInfos(parsed.data);
+    const models = toModelInfos(parsed.data);
+    // Console 的免费模型要求使用 OpenCode 客户端；墨构作为外部客户端只保留付费模型
+    return url === 'https://opencode.ai/inference/v1/models' ? models.filter((model) => !model.id.endsWith('-free')) : models;
   })().finally(() => clearTimeout(timer));
 }
 

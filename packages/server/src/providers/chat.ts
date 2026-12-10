@@ -50,9 +50,16 @@ export function completeChat(request: ChatRequest): Promise<ChatResponse> {
     : completeOpenAi(request);
 }
 
+/**
+ * 拼接对话地址：base URL 自带版本段（`/v1`、`/v2`、`/v4`…）时不再重复插 `/v1`。
+ * 智谱（`/api/paas/v4`）、豆包（`/api/v3`）、千帆（`/v2`）的地址都以版本段结尾。
+ */
 export function chatUrl(baseUrl: string, path: string): string {
   const root = baseUrl.replace(/\/+$/, '');
-  return `${root}${root.endsWith('/v1') && path.startsWith('/v1/') ? path.slice(3) : path}`;
+  if (/\/v\d+[a-z0-9]*$/i.test(root)) {
+    return `${root}${path.replace(/^\/v\d+[a-z0-9]*/i, '')}`;
+  }
+  return `${root}${path}`;
 }
 
 async function postJson(

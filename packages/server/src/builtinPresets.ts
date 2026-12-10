@@ -2,7 +2,8 @@ import type { ProviderPreset } from '@inkframe/core';
 
 /**
  * 内置供应商预设：常见国内外 AI 供应商，用户只需填 API Key。
- * 这些预设随代码分发，个人预设（presets.json）可覆盖或追加。
+ * 模型清单是 2026-12 的快照；供应商上架新模型后，在「设置 · 模型来源」里点「保存并测试」会按 `/models` 刷新。
+ * 个人预设（models.json / presets.json）可覆盖或追加。
  */
 export const BUILTIN_PRESETS: ProviderPreset[] = [
   {
@@ -11,10 +12,9 @@ export const BUILTIN_PRESETS: ProviderPreset[] = [
     protocol: 'openai-chat',
     baseUrl: 'https://api.openai.com/v1',
     models: [
-      { id: 'gpt-4o', displayName: 'GPT-4o', contextWindow: 128000 },
-      { id: 'gpt-4o-mini', displayName: 'GPT-4o Mini', contextWindow: 128000 },
-      { id: 'gpt-4-turbo', displayName: 'GPT-4 Turbo', contextWindow: 128000 },
-      { id: 'gpt-3.5-turbo', displayName: 'GPT-3.5 Turbo', contextWindow: 16385 },
+      { id: 'gpt-6.2-astra', displayName: 'GPT-6.2 Astra', contextWindow: 1050000 },
+      { id: 'gpt-6.2-sol', displayName: 'GPT-6.2 Sol', contextWindow: 1050000 },
+      { id: 'gpt-6-luna', displayName: 'GPT-6 Luna', contextWindow: 1050000 },
     ],
   },
   {
@@ -23,32 +23,33 @@ export const BUILTIN_PRESETS: ProviderPreset[] = [
     protocol: 'anthropic-chat',
     baseUrl: 'https://api.anthropic.com',
     models: [
-      { id: 'claude-sonnet-4-20250514', displayName: 'Claude Sonnet 4', contextWindow: 200000 },
-      { id: 'claude-opus-4-20250514', displayName: 'Claude Opus 4', contextWindow: 200000 },
-      { id: 'claude-3-5-sonnet-20241022', displayName: 'Claude 3.5 Sonnet', contextWindow: 200000 },
-      { id: 'claude-3-5-haiku-20241022', displayName: 'Claude 3.5 Haiku', contextWindow: 200000 },
+      { id: 'claude-opus-5-5', displayName: 'Claude Opus 5.5', contextWindow: 1000000 },
+      { id: 'claude-sonnet-5-5', displayName: 'Claude Sonnet 5.5', contextWindow: 1000000 },
+      { id: 'claude-haiku-5-5', displayName: 'Claude Haiku 5.5', contextWindow: 1000000 },
+      { id: 'claude-fable-5-2', displayName: 'Claude Fable 5.2', contextWindow: 1000000 },
     ],
   },
   {
     key: 'deepseek',
     label: 'DeepSeek',
     protocol: 'openai-chat',
-    baseUrl: 'https://api.deepseek.com/v1',
+    baseUrl: 'https://api.deepseek.com',
     models: [
-      { id: 'deepseek-chat', displayName: 'DeepSeek Chat', contextWindow: 64000 },
-      { id: 'deepseek-reasoner', displayName: 'DeepSeek Reasoner', contextWindow: 64000 },
+      { id: 'deepseek-flash', displayName: 'DeepSeek V4.1 Flash', contextWindow: 1048576 },
+      { id: 'deepseek-v4-pro', displayName: 'DeepSeek V4 Pro', contextWindow: 1048576 },
     ],
   },
   {
     key: 'moonshot',
-    label: '月之暗面 (Moonshot)',
+    label: 'Kimi (月之暗面)',
     protocol: 'openai-chat',
     baseUrl: 'https://api.moonshot.cn/v1',
     models: [
-      { id: 'moonshot-v1-8k', displayName: 'Moonshot v1 8K', contextWindow: 8192 },
-      { id: 'moonshot-v1-32k', displayName: 'Moonshot v1 32K', contextWindow: 32768 },
-      { id: 'moonshot-v1-128k', displayName: 'Moonshot v1 128K', contextWindow: 131072 },
-      { id: 'kimi-k2-0905-preview', displayName: 'Kimi K2', contextWindow: 131072 },
+      { id: 'kimi-k3.1-pro', displayName: 'Kimi K3.1 Pro', contextWindow: 1048576 },
+      { id: 'kimi-k3.1-pro-highspeed', displayName: 'Kimi K3.1 Pro 高速版', contextWindow: 1048576 },
+      { id: 'kimi-k3', displayName: 'Kimi K3', contextWindow: 1048576 },
+      { id: 'kimi-k2.7-code', displayName: 'Kimi K2.7 Code', contextWindow: 262144 },
+      { id: 'kimi-k2.6', displayName: 'Kimi K2.6', contextWindow: 262144 },
     ],
   },
   {
@@ -57,10 +58,10 @@ export const BUILTIN_PRESETS: ProviderPreset[] = [
     protocol: 'openai-chat',
     baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
     models: [
-      { id: 'glm-4-plus', displayName: 'GLM-4 Plus', contextWindow: 128000 },
-      { id: 'glm-4-air', displayName: 'GLM-4 Air', contextWindow: 128000 },
-      { id: 'glm-4-flash', displayName: 'GLM-4 Flash', contextWindow: 128000 },
-      { id: 'glm-4-long', displayName: 'GLM-4 Long', contextWindow: 1048576 },
+      { id: 'glm-5.4', displayName: 'GLM-5.4', contextWindow: 1048576 },
+      { id: 'glm-5.3', displayName: 'GLM-5.3', contextWindow: 1048576 },
+      { id: 'glm-5.3-flash', displayName: 'GLM-5.3 Flash', contextWindow: 1048576 },
+      { id: 'glm-4.7', displayName: 'GLM-4.7', contextWindow: 202752 },
     ],
   },
   {
@@ -69,10 +70,10 @@ export const BUILTIN_PRESETS: ProviderPreset[] = [
     protocol: 'openai-chat',
     baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
     models: [
-      { id: 'qwen-max', displayName: 'Qwen Max', contextWindow: 32768 },
-      { id: 'qwen-plus', displayName: 'Qwen Plus', contextWindow: 131072 },
-      { id: 'qwen-turbo', displayName: 'Qwen Turbo', contextWindow: 131072 },
-      { id: 'qwen-long', displayName: 'Qwen Long', contextWindow: 1048576 },
+      { id: 'qwen4-max', displayName: 'Qwen4 Max', contextWindow: 1000000 },
+      { id: 'qwen3.8-max-prime', displayName: 'Qwen3.8 Max Prime', contextWindow: 1000000 },
+      { id: 'qwen3.7-plus', displayName: 'Qwen3.7 Plus', contextWindow: 1000000 },
+      { id: 'qwen3.7-flash', displayName: 'Qwen3.7 Flash', contextWindow: 1000000 },
     ],
   },
   {
@@ -81,9 +82,9 @@ export const BUILTIN_PRESETS: ProviderPreset[] = [
     protocol: 'openai-chat',
     baseUrl: 'https://qianfan.baidubce.com/v2',
     models: [
-      { id: 'ernie-4.5-turbo-128k', displayName: 'ERNIE 4.5 Turbo', contextWindow: 131072 },
-      { id: 'ernie-4.5-turbo-32k', displayName: 'ERNIE 4.5 Turbo 32K', contextWindow: 32768 },
-      { id: 'ernie-speed-128k', displayName: 'ERNIE Speed', contextWindow: 131072 },
+      { id: 'ernie-5.1', displayName: 'ERNIE 5.1', contextWindow: 131072 },
+      { id: 'ernie-5.5-flash-preview', displayName: 'ERNIE 5.5 Flash Preview', contextWindow: 131072 },
+      { id: 'ernie-4.5-turbo-128k', displayName: 'ERNIE 4.5 Turbo 128K', contextWindow: 131072 },
     ],
   },
   {
@@ -92,9 +93,10 @@ export const BUILTIN_PRESETS: ProviderPreset[] = [
     protocol: 'openai-chat',
     baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
     models: [
-      { id: 'doubao-pro-32k', displayName: '豆包 Pro 32K', contextWindow: 32768 },
-      { id: 'doubao-pro-128k', displayName: '豆包 Pro 128K', contextWindow: 131072 },
-      { id: 'doubao-lite-32k', displayName: '豆包 Lite 32K', contextWindow: 32768 },
+      { id: 'doubao-seed-2-1-pro-260915', displayName: 'Doubao Seed 2.1 Pro', contextWindow: 1048576 },
+      { id: 'doubao-seed-2-1-lite-260915', displayName: 'Doubao Seed 2.1 Lite', contextWindow: 1048576 },
+      { id: 'doubao-seed-2-1-turbo-260628', displayName: 'Doubao Seed 2.1 Turbo', contextWindow: 262144 },
+      { id: 'doubao-seed-evolving', displayName: 'Doubao Seed Evolving', contextWindow: 1048576 },
     ],
   },
   {
@@ -103,9 +105,9 @@ export const BUILTIN_PRESETS: ProviderPreset[] = [
     protocol: 'openai-chat',
     baseUrl: 'https://api.minimax.chat/v1',
     models: [
-      { id: 'abab6.5s-chat', displayName: 'ABAB 6.5S', contextWindow: 245760 },
-      { id: 'abab6.5g-chat', displayName: 'ABAB 6.5G', contextWindow: 8192 },
-      { id: 'abab5.5-chat', displayName: 'ABAB 5.5', contextWindow: 16384 },
+      { id: 'MiniMax-M4', displayName: 'MiniMax M4', contextWindow: 1000000 },
+      { id: 'MiniMax-M3.1-Flash', displayName: 'MiniMax M3.1 Flash', contextWindow: 1048576 },
+      { id: 'MiniMax-M3', displayName: 'MiniMax M3', contextWindow: 1048576 },
     ],
   },
   {
@@ -114,10 +116,10 @@ export const BUILTIN_PRESETS: ProviderPreset[] = [
     protocol: 'openai-chat',
     baseUrl: 'https://api.siliconflow.cn/v1',
     models: [
-      { id: 'deepseek-ai/DeepSeek-V3', displayName: 'DeepSeek V3', contextWindow: 64000 },
-      { id: 'deepseek-ai/DeepSeek-R1', displayName: 'DeepSeek R1', contextWindow: 64000 },
-      { id: 'Qwen/Qwen2.5-72B-Instruct', displayName: 'Qwen 2.5 72B', contextWindow: 131072 },
-      { id: 'Qwen/Qwen2.5-32B-Instruct', displayName: 'Qwen 2.5 32B', contextWindow: 131072 },
+      { id: 'deepseek-ai/DeepSeek-V4.1-Flash', displayName: 'DeepSeek V4.1 Flash', contextWindow: 1048576 },
+      { id: 'deepseek-ai/DeepSeek-V4-Pro', displayName: 'DeepSeek V4 Pro', contextWindow: 1048576 },
+      { id: 'moonshotai/Kimi-K2.7-Code', displayName: 'Kimi K2.7 Code', contextWindow: 262144 },
+      { id: 'zai-org/GLM-5.3', displayName: 'GLM-5.3', contextWindow: 1048576 },
     ],
   },
   {
@@ -126,10 +128,58 @@ export const BUILTIN_PRESETS: ProviderPreset[] = [
     protocol: 'openai-chat',
     baseUrl: 'https://openrouter.ai/api/v1',
     models: [
-      { id: 'anthropic/claude-sonnet-4', displayName: 'Claude Sonnet 4', contextWindow: 200000 },
-      { id: 'openai/gpt-4o', displayName: 'GPT-4o', contextWindow: 128000 },
-      { id: 'deepseek/deepseek-chat', displayName: 'DeepSeek Chat', contextWindow: 64000 },
-      { id: 'google/gemini-2.0-flash-001', displayName: 'Gemini 2.0 Flash', contextWindow: 1048576 },
+      { id: 'anthropic/claude-opus-5.5', displayName: 'Claude Opus 5.5', contextWindow: 1000000 },
+      { id: 'openai/gpt-6.2-astra', displayName: 'GPT-6.2 Astra', contextWindow: 1050000 },
+      { id: 'deepseek/deepseek-v4.1-flash', displayName: 'DeepSeek V4.1 Flash', contextWindow: 1048576 },
+      { id: 'qwen/qwen4-max', displayName: 'Qwen4 Max', contextWindow: 1000000 },
+      { id: 'moonshotai/kimi-k3.1-pro', displayName: 'Kimi K3.1 Pro', contextWindow: 1048576 },
+      { id: 'z-ai/glm-5.4', displayName: 'GLM-5.4', contextWindow: 1048576 },
+    ],
+  },
+  {
+    key: 'opencode',
+    label: 'OpenCode (Console)',
+    protocol: 'openai-chat',
+    baseUrl: 'https://opencode.ai/inference/openai/v1',
+    models: [
+      { id: 'gpt-6.2-astra', displayName: 'GPT-6.2 Astra', contextWindow: 1050000 },
+      { id: 'gpt-6.2-sol', displayName: 'GPT-6.2 Sol', contextWindow: 1050000 },
+      { id: 'claude-opus-5-5', displayName: 'Claude Opus 5.5', contextWindow: 1000000 },
+      { id: 'claude-sonnet-5-5', displayName: 'Claude Sonnet 5.5', contextWindow: 1000000 },
+      { id: 'claude-haiku-5-5', displayName: 'Claude Haiku 5.5', contextWindow: 1000000 },
+      { id: 'gemini-4-argon', displayName: 'Gemini 4 Argon', contextWindow: 1048576 },
+      { id: 'grok-4.7', displayName: 'Grok 4.7', contextWindow: 500000 },
+      { id: 'kimi-k3.1-pro', displayName: 'Kimi K3.1 Pro', contextWindow: 1048576 },
+      { id: 'deepseek-v4.1-flash', displayName: 'DeepSeek V4.1 Flash', contextWindow: 1000000 },
+      { id: 'glm-5.3', displayName: 'GLM-5.3', contextWindow: 1000000 },
+      { id: 'qwen3.8-max', displayName: 'Qwen3.8 Max', contextWindow: 262144 },
+      { id: 'minimax-m3', displayName: 'MiniMax M3', contextWindow: 512000 },
+    ],
+  },
+  {
+    key: 'opencode-go',
+    label: 'OpenCode Go',
+    protocol: 'openai-chat',
+    baseUrl: 'https://opencode.ai/inference/go/openai/v1',
+    models: [
+      { id: 'kimi-k3.1-pro', displayName: 'Kimi K3.1 Pro', contextWindow: 1048576 },
+      { id: 'kimi-k3', displayName: 'Kimi K3', contextWindow: 1048576 },
+      { id: 'glm-5.4', displayName: 'GLM-5.4', contextWindow: 1000000 },
+      { id: 'glm-5.3', displayName: 'GLM-5.3', contextWindow: 1000000 },
+      { id: 'glm-5.3-flash', displayName: 'GLM-5.3 Flash', contextWindow: 1000000 },
+      { id: 'deepseek-v4.1-flash', displayName: 'DeepSeek V4.1 Flash', contextWindow: 1000000 },
+      { id: 'deepseek-v4-pro', displayName: 'DeepSeek V4 Pro', contextWindow: 1000000 },
+      { id: 'qwen4-max', displayName: 'Qwen4 Max', contextWindow: 1000000 },
+      { id: 'qwen3.8-max', displayName: 'Qwen3.8 Max', contextWindow: 1000000 },
+      { id: 'qwen3.8-flash', displayName: 'Qwen3.8 Flash', contextWindow: 1000000 },
+      { id: 'minimax-m4', displayName: 'MiniMax M4', contextWindow: 1000000 },
+      { id: 'minimax-m3.1-flash', displayName: 'MiniMax M3.1 Flash', contextWindow: 1000000 },
+      { id: 'mimo-v2.6-pro', displayName: 'MiMo V2.6 Pro', contextWindow: 1048576 },
+      { id: 'longcat-2.5', displayName: 'LongCat 2.5', contextWindow: 1000000 },
+      { id: 'grok-4.7', displayName: 'Grok 4.7', contextWindow: 500000 },
+      { id: 'gpt-6-luna', displayName: 'GPT-6 Luna', contextWindow: 1050000 },
+      { id: 'claude-haiku-5-5', displayName: 'Claude Haiku 5.5', contextWindow: 1000000 },
+      { id: 'gemini-4-argon', displayName: 'Gemini 4 Argon', contextWindow: 1048576 },
     ],
   },
   {
@@ -138,10 +188,10 @@ export const BUILTIN_PRESETS: ProviderPreset[] = [
     protocol: 'openai-chat',
     baseUrl: 'http://localhost:11434/v1',
     models: [
-      { id: 'qwen2.5:32b', displayName: 'Qwen 2.5 32B', contextWindow: 32768 },
-      { id: 'qwen2.5:14b', displayName: 'Qwen 2.5 14B', contextWindow: 32768 },
-      { id: 'deepseek-r1:32b', displayName: 'DeepSeek R1 32B', contextWindow: 64000 },
-      { id: 'llama3.3:70b', displayName: 'Llama 3.3 70B', contextWindow: 131072 },
+      { id: 'qwen3.8:latest', displayName: 'Qwen3.8 (本地)', contextWindow: null },
+      { id: 'deepseek-v4:latest', displayName: 'DeepSeek V4 (本地)', contextWindow: null },
+      { id: 'glm-5.3:latest', displayName: 'GLM-5.3 (本地)', contextWindow: null },
+      { id: 'kimi-k3:latest', displayName: 'Kimi K3 (本地)', contextWindow: null },
     ],
   },
 ];
