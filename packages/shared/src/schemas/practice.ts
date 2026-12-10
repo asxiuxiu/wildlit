@@ -91,7 +91,11 @@ export type ExerciseSourceSnapshot = z.infer<typeof ExerciseSourceSnapshotSchema
 export const ExerciseStatusSchema = z.enum(['draft', 'active', 'closed']);
 export type ExerciseStatus = z.infer<typeof ExerciseStatusSchema>;
 
-export const AttemptStatusSchema = z.enum(['editing', 'submitted', 'frozen']);
+/**
+ * editing / submitted / frozen 存在 attempt.status；closed 由 attempt.closed_at 推出（S6：重写或结束练习后旧轮只读）。
+ * 表上的 CHECK 约束不改（迁移只增），所以 closed 不写进 status 列。
+ */
+export const AttemptStatusSchema = z.enum(['editing', 'submitted', 'frozen', 'closed']);
 export type AttemptStatus = z.infer<typeof AttemptStatusSchema>;
 
 export const FeedbackStatusSchema = z.enum(['pending', 'ready', 'failed']);
@@ -192,6 +196,8 @@ export type FeedbackReport = z.infer<typeof FeedbackReportSchema>;
 export const FeedbackSchema = z.object({
   id: z.string(),
   attemptId: z.string(),
+  /** 反馈针对的提交版本；S6 起每次提交都有版本，之后继续修改不影响它 */
+  versionId: z.string().nullable(),
   /** pending：硬性条件已出，模型部分还在生成；failed：模型部分失败，硬性条件仍有效 */
   status: FeedbackStatusSchema,
   report: FeedbackReportSchema,
@@ -216,6 +222,16 @@ export const AttemptSchema = z.object({
   submittedAt: z.string().nullable(),
   createdAt: z.string(),
   feedbackStatus: FeedbackStatusSchema.nullable(),
+  /** 这一轮有冻结快照：之后只读（S6 §1） */
+  frozen: z.boolean(),
+  closedAt: z.string().nullable(),
+  /** 重写时作为初值的版本；空白开始的一轮为 null */
+  baseVersionId: z.string().nullable(),
+  /** 这一轮已提交或冻结过的版本数 */
+  versionCount: z.number().int().nonnegative(),
+  /** 可选复盘：不阻断提交与重写（PRAC-074） */
+  review: z.string().nullable(),
+  reviewedAt: z.string().nullable(),
 });
 export type Attempt = z.infer<typeof AttemptSchema>;
 
@@ -232,6 +248,7 @@ export const ExerciseSchema = z.object({
   source: ExerciseSourceSnapshotSchema,
   status: ExerciseStatusSchema,
   createdAt: z.string(),
+  closedAt: z.string().nullable(),
   attempts: z.array(AttemptSummarySchema),
 });
 export type Exercise = z.infer<typeof ExerciseSchema>;
@@ -243,3 +260,86 @@ export const AutosaveResponseSchema = z.object({ savedAt: z.string() });
 export type AutosaveResponse = z.infer<typeof AutosaveResponseSchema>;
 export const SubmitAttemptResponseSchema = z.object({ feedbackId: z.string() });
 export type SubmitAttemptResponse = z.infer<typeof SubmitAttemptResponseSchema>;
+
+/* ---------- S6：版本、比较、重写、恢复 ---------- */
+
+/** 每次提交自动生成一条（frozen = false）；冻结生成 frozen = true 的快照。snapshot 是完整内容，不是 diff（PRAC-053） */
+export const ArtifactVersionSchema = z.object({
+  id: z.string(),
+  attemptId: z.string(),
+  round: z.number().int().positive(),
+  seq: z.number().int().positive(),
+  kind: ArtifactKindSchema,
+  frozen: z.boolean(),
+  label: z.string(),
+  createdAt: z.string(),
+  /** 针对这个版本的最新反馈状态；冻结快照没有反馈 */
+  feedbackStatus: FeedbackStatusSchema.nullable(),
+});
+export type ArtifactVersion = z.infer<typeof ArtifactVersionSchema>;
+
+export const ArtifactVersionDetailSchema = ArtifactVersionSchema.extend({ content: ArtifactContentSchema });
+export type ArtifactVersionDetail = z.infer<typeof ArtifactVersionDetailSchema>;
+
+/** 冻结：编辑中的一轮带上界面里的最新内容；已提交的一轮冻结最近一次提交的内容 */
+export const FreezeAttemptRequestSchema = z.object({ content: z.unknown().optional() });
+export type FreezeAttemptRequest = z.infer<typeof FreezeAttemptRequestSchema>;
+
+/** 重写 = 新建一轮，内容从用户自己的某个版本复制（不经过客户端，服务端复制）；省略时取最新一轮的当前内容 */
+export const RewriteRequestSchema = z.object({ fromVersionId: z.string().min(1).optional() });
+export type RewriteRequest = z.infer<typeof RewriteRequestSchema>;
+
+export const REVIEW_MAX = 4000;
+export const ReviewRequestSchema = z.object({ body: z.string().max(REVIEW_MAX) });
+export type ReviewRequest = z.infer<typeof ReviewRequestSchema>;
+
+/**
+ * 比较的一侧：版本 id，或 `attempt:<id>`（这一轮当前的内容，编辑中即自动保存）。
+ */
+export const CompareRefSchema = z.string().min(1).max(80);
+
+export const ChangeStatusSchema = z.enum(['same', 'modified', 'removed', 'added']);
+export type ChangeStatus = z.infer<typeof ChangeStatusSchema>;
+
+/** 结构产物按字段路径逐项；正文按段落（先对齐不变的段，其余按位置配对），PRAC-054 */
+export const ComparisonItemSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  status: ChangeStatusSchema,
+  left: z.string().nullable(),
+  right: z.string().nullable(),
+  /** 正文段落：两侧各自的段号（0 起），没有对应段为 null */
+  leftIndex: z.number().int().nonnegative().nullable(),
+  rightIndex: z.number().int().nonnegative().nullable(),
+});
+export type ComparisonItem = z.infer<typeof ComparisonItemSchema>;
+
+export const ComparisonSideSchema = z.object({
+  ref: z.string(),
+  label: z.string(),
+  round: z.number().int().positive(),
+  frozen: z.boolean(),
+  /** 当前作答内容（还不是版本）时为 true */
+  live: z.boolean(),
+});
+export type ComparisonSide = z.infer<typeof ComparisonSideSchema>;
+
+export const ComparisonSchema = z.object({
+  kind: ArtifactKindSchema,
+  left: ComparisonSideSchema,
+  right: ComparisonSideSchema,
+  items: z.array(ComparisonItemSchema),
+  counts: z.object({ same: z.number().int(), modified: z.number().int(), removed: z.number().int(), added: z.number().int() }),
+});
+export type Comparison = z.infer<typeof ComparisonSchema>;
+
+/** 启动时扫描：编辑中、有自动保存、未关闭的作答（S6 §3） */
+export const RecoveryItemSchema = z.object({
+  attemptId: z.string(),
+  exerciseId: z.string(),
+  exerciseTitle: z.string(),
+  round: z.number().int().positive(),
+  kind: ArtifactKindSchema,
+  autosavedAt: z.string(),
+});
+export type RecoveryItem = z.infer<typeof RecoveryItemSchema>;
