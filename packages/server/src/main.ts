@@ -29,6 +29,7 @@ export function bootstrap(dataDir = defaultDataDir()): {
   }
 
   failInterruptedRuns(repos);
+  repos.practice.failPendingFeedback(JSON.stringify({ code: 'INTERRUPTED', message: '上次生成反馈时应用退出了，可以重试' }));
 
   const token = process.env.INKFRAME_TOKEN ?? randomBytes(24).toString('hex');
   const inspect = new InspectStore();

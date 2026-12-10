@@ -1,0 +1,33 @@
+import { AutosaveRequestSchema, CreateArtifactRequestSchema, SubmitAttemptRequestSchema } from '@inkframe/shared';
+import type { AppContext } from '../context';
+import { badRequest } from '../http';
+import type { Router } from '../router';
+import { autosaveAttempt, createArtifact, getAttempt, getFeedback, retryFeedback, submitAttempt } from '../services/practice';
+
+export function registerAttemptRoutes(router: Router, ctx: AppContext): void {
+  router.get('/v1/attempts/:id', (request) => getAttempt(ctx.repos, request.params.id!));
+
+  // 防预填：只接受空白产物（S5 §2.3）
+  router.post('/v1/attempts/:id/artifacts', (request) => {
+    const parsed = CreateArtifactRequestSchema.safeParse(request.body);
+    if (!parsed.success) throw badRequest('产物不合法', parsed.error.issues);
+    return createArtifact(ctx.repos, request.params.id!, parsed.data.kind, parsed.data.content);
+  });
+
+  router.post('/v1/attempts/:id/autosave', (request) => {
+    const parsed = AutosaveRequestSchema.safeParse(request.body);
+    if (!parsed.success) throw badRequest('自动保存内容不合法', parsed.error.issues);
+    return autosaveAttempt(ctx.repos, request.params.id!, parsed.data.content);
+  });
+
+  // 提交是 AI 的显式入口之一：机器校验同步完成，模型反馈后台生成
+  router.post('/v1/attempts/:id/submit', (request) => {
+    const parsed = SubmitAttemptRequestSchema.safeParse(request.body ?? {});
+    if (!parsed.success) throw badRequest('提交内容不合法', parsed.error.issues);
+    return submitAttempt(ctx.repos, request.params.id!, parsed.data.content);
+  });
+
+  router.get('/v1/attempts/:id/feedback', (request) => getFeedback(ctx.repos, request.params.id!));
+
+  router.post('/v1/attempts/:id/feedback/retry', (request) => retryFeedback(ctx.repos, request.params.id!));
+}

@@ -20,6 +20,8 @@ import { registerNodeEditRoutes } from './routes/nodeEdit';
 import { registerThreadRoutes } from './routes/threads';
 import { registerConclusionRoutes } from './routes/conclusions';
 import { registerRecheckRoutes } from './routes/recheck';
+import { registerExerciseRoutes } from './routes/exercises';
+import { registerAttemptRoutes } from './routes/attempts';
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
@@ -92,6 +94,8 @@ export function createApp(ctx: AppContext): Server {
   registerThreadRoutes(router, ctx);
   registerConclusionRoutes(router, ctx);
   registerRecheckRoutes(router, ctx);
+  registerExerciseRoutes(router, ctx);
+  registerAttemptRoutes(router, ctx);
 
   return createServer(async (req, res) => {
     let url: URL;
