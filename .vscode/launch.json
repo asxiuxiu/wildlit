@@ -12,7 +12,21 @@
       },
       "args": ["apps/desktop/dist/main.js"],
       "outputCapture": "std",
-      "preLaunchTask": "build: 仅构建 Node 端"
+      "preLaunchTask": "构建：完整构建"
+    },
+    {
+      "name": "调试桌面应用（连接 Vite）",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron",
+      "windows": {
+        "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron.cmd"
+      },
+      "args": ["apps/desktop/dist/main.js"],
+      "env": { "INKFRAME_RENDERER_URL": "http://localhost:5273" },
+      "outputCapture": "std",
+      "preLaunchTask": "构建：仅 Node 端"
     },
     {
       "name": "调试渲染进程",
@@ -20,13 +34,13 @@
       "request": "launch",
       "url": "http://localhost:5273",
       "webRoot": "${workspaceFolder}/apps/renderer/src",
-      "preLaunchTask": "dev: 启动渲染进程"
+      "preLaunchTask": "开发：渲染进程（Vite）"
     }
   ],
   "compounds": [
     {
-      "name": "完整调试环境",
-      "configurations": ["调试桌面应用", "调试渲染进程"],
+      "name": "完整调试环境（主进程 + 渲染进程）",
+      "configurations": ["调试渲染进程", "调试桌面应用（连接 Vite）"],
       "stopAll": true
     }
   ]

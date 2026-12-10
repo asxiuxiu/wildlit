@@ -9,32 +9,23 @@ pnpm install
 
 ### 2. 开发模式
 
-#### 方式一：使用 VSCode Tasks（推荐）
+#### 方式一：VSCode 任务（推荐）
 
-按 `Ctrl+Shift+P` 打开命令面板，输入 `Tasks: Run Task`，选择：
+`Ctrl+Shift+P` → `Tasks: Run Task`，选 **`开发：热更新开发环境（渲染进程 + 桌面应用）`**：先构建 Node 端，再并行启动 Vite 与连到它的桌面应用，改界面代码即时生效。全部任务见下文「VSCode 任务」。
 
-- **`dev: 完整开发环境（两个终端）`** - 一键启动渲染进程和桌面应用（推荐）
-- `dev: 启动开发环境` - 构建并启动渲染进程
-- `dev: 启动渲染进程` - 仅启动 Vite 开发服务器
-- `dev: 启动桌面应用` - 仅启动 Electron 应用
+`Ctrl+Shift+B` 运行默认构建任务（完整构建）。
 
-**快捷键**：按 `Ctrl+Shift+B` 运行默认构建任务
+#### 方式二：命令行
 
-#### 方式二：命令行手动启动
-
-终端 1 - 启动渲染进程（Vite 开发服务器）：
+终端 1 启动渲染进程（Vite，`http://localhost:5273`）：
 ```bash
+pnpm build:node
 pnpm dev:renderer
 ```
 
-终端 2 - 启动桌面应用：
+终端 2 启动连到 Vite 的桌面应用（不设 `INKFRAME_RENDERER_URL` 时加载的是 `apps/renderer/dist` 的构建产物，不会热更新）：
 ```bash
-pnpm dev:desktop
-```
-
-#### 方式三：一键启动（先构建再启动渲染进程）
-```bash
-pnpm dev
+INKFRAME_RENDERER_URL=http://localhost:5273 pnpm dev:desktop
 ```
 
 ### 3. 生产模式
@@ -87,37 +78,42 @@ Windows 上首次保存 API Key 要等系统主密钥写进 `userData/Local Stat
 
 ## VSCode 调试
 
-按 `F5` 或选择调试配置：
+按 `F5` 选择调试配置：
 
-- **调试桌面应用** - 调试 Electron 主进程
-- **调试渲染进程** - 在 Chrome 中调试渲染进程
-- **完整调试环境** - 同时启动两个调试器
+- **调试桌面应用**：完整构建后调试 Electron 主进程，加载构建产物
+- **调试桌面应用（连接 Vite）**：只构建 Node 端，界面来自 Vite 开发服务器
+- **调试渲染进程**：启动 Vite 并在 Chrome 里调试界面
+- **完整调试环境（主进程 + 渲染进程）**：同时启动后两个
 
-## 常用命令
+## VSCode 任务
 
-| 命令 | 说明 | VSCode Task |
-|------|------|-------------|
-| `pnpm dev` | 构建 Node 端并启动渲染进程 | `dev: 启动开发环境` |
-| `pnpm dev:renderer` | 仅启动渲染进程（Vite） | `dev: 启动渲染进程` |
-| `pnpm dev:desktop` | 仅启动桌面应用 | `dev: 启动桌面应用` |
-| `pnpm build` | 完整构建（Node + Renderer） | `build: 完整构建` |
-| `pnpm build:node` | 仅构建 Node 端 | `build: 仅构建 Node 端` |
-| `pnpm start` | 启动已构建的桌面应用 | - |
-| `pnpm test` | 运行单元测试 | `test: 运行单元测试` |
-| `pnpm test:watch` | 监听模式运行测试 | `test: 监听模式` |
-| `pnpm test:e2e` | 运行 E2E 测试 | `test: E2E 测试` |
-| `pnpm test:e2e:ui` | UI 模式运行 E2E 测试 | `test: E2E UI 模式` |
-| `pnpm test:real` | 真实模型跑测（本机有 dev key 时） | - |
-| `pnpm typecheck` | TypeScript 类型检查 | `typecheck: 类型检查` |
-| `pnpm lint` | ESLint 检查 | `lint: 代码检查` |
+`Ctrl+Shift+P` → `Tasks: Run Task`。标签前缀就是分组；测试类任务在独立面板静默运行，e2e 默认把窗口放在屏幕外。
+
+| 任务 | 对应命令 | 说明 |
+|---|---|---|
+| 开发：热更新开发环境（渲染进程 + 桌面应用） | `pnpm build:node` 后并行两项 | 日常开发用这个 |
+| 开发：渲染进程（Vite） | `pnpm dev:renderer` | 只启动 Vite |
+| 开发：桌面应用（连接 Vite） | `INKFRAME_RENDERER_URL=… pnpm dev:desktop` | 主进程或本地服务改动后重跑 |
+| 开发：启动已构建的桌面应用 | `pnpm build && pnpm start` | 与发布时一致 |
+| 构建：完整构建 | `pnpm build` | 默认构建任务 |
+| 构建：仅 Node 端 | `pnpm build:node` | |
+| 构建：清理构建产物 | `tsc -b --clean` 并删 `apps/renderer/dist` | |
+| 检查：类型检查 / 代码规范 / 代码规范并自动修复 | `pnpm typecheck` / `pnpm lint` / `pnpm lint --fix` | |
+| 检查：提交前全套（规范 + 类型 + 单测） | 三项依次运行 | 任一失败即停 |
+| 测试：单元测试 / 单元测试（监听） | `pnpm test` / `pnpm test:watch` | 默认测试任务 |
+| 测试：当前文件的单元测试 | `vitest run <当前文件>` | |
+| 测试：e2e（后台） / e2e（前台可见） | `pnpm test:e2e`（前台版设 `INKFRAME_BACKGROUND_WINDOW=0`） | 先完整构建 |
+| 测试：当前文件的 e2e（后台） | `playwright test <当前文件>` | |
+| 测试：e2e 交互界面 | `pnpm test:e2e:ui` | |
+| 测试：真实模型跑测 / 当前文件的真实模型跑测 | `pnpm test:real` / `vitest run --config vitest.real.config.ts <当前文件>` | 需要 dev key，会产生费用 |
+| 工具：性能基准 | `pnpm bench` | |
+| 工具：预览官网 | `python -m http.server 5917 --directory site` | |
 
 ## 开发提示
 
-1. **修改样式后**：Vite 会自动热更新，无需重启
-2. **修改主进程代码后**：需要重新运行 `build: 仅构建 Node 端` 任务并重启桌面应用
-3. **端口**：渲染进程默认运行在 `http://localhost:5273`
-4. **调试**：桌面应用启动后，按 `Ctrl+Shift+I` 打开开发者工具
-5. **任务面板**：VSCode 底部会显示所有运行中的任务，可以方便地查看日志和停止任务
+1. **改界面**：Vite 热更新，无需重启。
+2. **改主进程或本地服务**：重新运行「开发：桌面应用（连接 Vite）」，它会用最新的 Node 端构建。
+3. **调试界面**：桌面应用里按 `Ctrl+Shift+I` 打开开发者工具。
 
 ## 项目结构
 
@@ -132,7 +128,10 @@ inkframe/
 │   ├── db/           # 数据库层
 │   ├── server/       # 本地服务器
 │   └── shared/       # 共享类型和工具
-└── docs/             # 文档和设计资源
+├── e2e/              # Playwright e2e 与假模型
+├── bench/            # 性能基准
+├── site/             # 产品官网（静态页面）
+└── docs/             # 需求、路线图、架构与设计
 ```
 
 ## 官网

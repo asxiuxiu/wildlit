@@ -19,7 +19,7 @@ export default defineConfig({
     testTimeout: 120000,
     hookTimeout: 120000,
     pool: 'forks',
-    // listen(0) 分到 fetch 禁用的端口时自动换一个（S8 §0.2 的偶发失败）
+    // listen(0) 分到 fetch 禁用的端口时自动换一个
     setupFiles: ['packages/server/test/setup.ts'],
   },
 });

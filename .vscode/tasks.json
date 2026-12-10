@@ -1,146 +1,208 @@
 {
+  // 命令面板 → 「运行任务」。标签前缀即分组：开发 / 构建 / 检查 / 测试 / 工具。
+  // 测试类任务都在后台面板运行，e2e 默认把应用窗口放在屏幕外，不抢焦点。
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "dev: 启动开发环境",
-      "type": "shell",
-      "command": "pnpm dev",
-      "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "new",
-        "group": "dev"
-      },
-      "isBackground": true
+      "label": "开发：热更新开发环境（渲染进程 + 桌面应用）",
+      "detail": "先构建 Node 端，再并行启动 Vite 与连到它的桌面应用；改界面代码即时生效",
+      "dependsOrder": "sequence",
+      "dependsOn": ["构建：仅 Node 端", "开发：热更新并行启动"],
+      "problemMatcher": []
     },
     {
-      "label": "dev: 启动渲染进程",
+      "label": "开发：热更新并行启动",
+      "hide": true,
+      "dependsOrder": "parallel",
+      "dependsOn": ["开发：渲染进程（Vite）", "开发：桌面应用（连接 Vite）"],
+      "problemMatcher": []
+    },
+    {
+      "label": "开发：渲染进程（Vite）",
+      "detail": "http://localhost:5273",
       "type": "shell",
       "command": "pnpm dev:renderer",
-      "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated",
-        "group": "dev"
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "vite",
+        "pattern": { "regexp": "^x{0}$" },
+        "background": { "activeBegin": "VITE", "activeEnd": "Local:" }
       },
-      "isBackground": true
+      "presentation": { "reveal": "always", "panel": "dedicated", "group": "dev" }
     },
     {
-      "label": "dev: 启动桌面应用",
+      "label": "开发：桌面应用（连接 Vite）",
+      "detail": "桌面应用加载 Vite 开发服务器，主进程或本地服务改动后需重新运行",
       "type": "shell",
       "command": "pnpm dev:desktop",
+      "options": { "env": { "INKFRAME_RENDERER_URL": "http://localhost:5273" } },
       "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated",
-        "group": "dev"
-      }
+      "presentation": { "reveal": "always", "panel": "dedicated", "group": "dev" }
     },
     {
-      "label": "dev: 完整开发环境（两个终端）",
-      "dependsOrder": "parallel",
-      "dependsOn": [
-        "dev: 启动渲染进程",
-        "dev: 启动桌面应用"
-      ],
+      "label": "开发：启动已构建的桌面应用",
+      "detail": "使用 apps/renderer/dist，与发布时一致",
+      "type": "shell",
+      "command": "pnpm start",
+      "dependsOn": ["构建：完整构建"],
       "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "new"
-      }
+      "presentation": { "reveal": "always", "panel": "dedicated" }
     },
     {
-      "label": "build: 完整构建",
+      "label": "构建：完整构建",
+      "detail": "Node 端 tsc -b + 渲染进程 vite build",
       "type": "shell",
       "command": "pnpm build",
-      "group": {
-        "kind": "build",
-        "isDefault": true
-      },
+      "group": { "kind": "build", "isDefault": true },
       "problemMatcher": ["$tsc"],
-      "presentation": {
-        "reveal": "always",
-        "panel": "shared"
-      }
+      "presentation": { "reveal": "silent", "panel": "shared" }
     },
     {
-      "label": "build: 仅构建 Node 端",
+      "label": "构建：仅 Node 端",
+      "detail": "shared / core / db / server / cli / desktop",
       "type": "shell",
       "command": "pnpm build:node",
       "group": "build",
       "problemMatcher": ["$tsc"],
-      "presentation": {
-        "reveal": "always",
-        "panel": "shared"
-      }
+      "presentation": { "reveal": "silent", "panel": "shared" }
     },
     {
-      "label": "test: 运行单元测试",
+      "label": "构建：清理构建产物",
+      "detail": "删除各包 dist 与 tsbuildinfo，下次构建从零开始",
       "type": "shell",
-      "command": "pnpm test",
-      "group": {
-        "kind": "test",
-        "isDefault": true
-      },
+      "command": "pnpm exec tsc -b --clean && node -e \"require('fs').rmSync('apps/renderer/dist',{recursive:true,force:true})\"",
       "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "shared"
-      }
+      "presentation": { "reveal": "silent", "panel": "shared" }
     },
     {
-      "label": "test: 监听模式",
-      "type": "shell",
-      "command": "pnpm test:watch",
-      "group": "test",
-      "problemMatcher": [],
-      "isBackground": true,
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated"
-      }
-    },
-    {
-      "label": "test: E2E 测试",
-      "type": "shell",
-      "command": "pnpm test:e2e",
-      "group": "test",
-      "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "shared"
-      }
-    },
-    {
-      "label": "test: E2E UI 模式",
-      "type": "shell",
-      "command": "pnpm test:e2e:ui",
-      "group": "test",
-      "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "new"
-      }
-    },
-    {
-      "label": "lint: 代码检查",
-      "type": "shell",
-      "command": "pnpm lint",
-      "problemMatcher": ["$eslint-stylish"],
-      "presentation": {
-        "reveal": "always",
-        "panel": "shared"
-      }
-    },
-    {
-      "label": "typecheck: 类型检查",
+      "label": "检查：类型检查",
       "type": "shell",
       "command": "pnpm typecheck",
       "problemMatcher": ["$tsc"],
-      "presentation": {
-        "reveal": "always",
-        "panel": "shared"
-      }
+      "presentation": { "reveal": "silent", "panel": "shared" }
+    },
+    {
+      "label": "检查：代码规范",
+      "type": "shell",
+      "command": "pnpm lint",
+      "problemMatcher": ["$eslint-stylish"],
+      "presentation": { "reveal": "silent", "panel": "shared" }
+    },
+    {
+      "label": "检查：代码规范并自动修复",
+      "type": "shell",
+      "command": "pnpm lint --fix",
+      "problemMatcher": ["$eslint-stylish"],
+      "presentation": { "reveal": "silent", "panel": "shared" }
+    },
+    {
+      "label": "检查：提交前全套（规范 + 类型 + 单测）",
+      "detail": "依次运行，任一失败即停",
+      "dependsOrder": "sequence",
+      "dependsOn": ["检查：代码规范", "检查：类型检查", "测试：单元测试"],
+      "problemMatcher": []
+    },
+    {
+      "label": "测试：单元测试",
+      "type": "shell",
+      "command": "pnpm test",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent", "panel": "dedicated", "group": "test" }
+    },
+    {
+      "label": "测试：单元测试（监听）",
+      "type": "shell",
+      "command": "pnpm test:watch",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "group": "test" }
+    },
+    {
+      "label": "测试：当前文件的单元测试",
+      "detail": "在编辑器里打开一个 *.test.ts 后运行",
+      "type": "shell",
+      "command": "pnpm exec vitest run \"${relativeFile}\"",
+      "group": "test",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "group": "test" }
+    },
+    {
+      "label": "测试：e2e（后台）",
+      "detail": "先完整构建；窗口在屏幕外，不抢焦点，整轮约 2 分钟",
+      "type": "shell",
+      "command": "pnpm test:e2e",
+      "dependsOn": ["构建：完整构建"],
+      "group": "test",
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent", "panel": "dedicated", "group": "test" }
+    },
+    {
+      "label": "测试：e2e（前台可见）",
+      "detail": "窗口显示在屏幕上，适合看着排查",
+      "type": "shell",
+      "command": "pnpm test:e2e",
+      "options": { "env": { "INKFRAME_BACKGROUND_WINDOW": "0" } },
+      "dependsOn": ["构建：完整构建"],
+      "group": "test",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "group": "test" }
+    },
+    {
+      "label": "测试：当前文件的 e2e（后台）",
+      "detail": "在编辑器里打开一个 e2e/*.spec.ts 后运行",
+      "type": "shell",
+      "command": "pnpm exec playwright test \"${relativeFile}\"",
+      "dependsOn": ["构建：完整构建"],
+      "group": "test",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "group": "test" }
+    },
+    {
+      "label": "测试：e2e 交互界面",
+      "type": "shell",
+      "command": "pnpm test:e2e:ui",
+      "dependsOn": ["构建：完整构建"],
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "group": "test" }
+    },
+    {
+      "label": "测试：真实模型跑测",
+      "detail": "需要本机 dev-keys.json 与真实书（见 DEV.md），没有时自动跳过；会产生模型费用",
+      "type": "shell",
+      "command": "pnpm test:real",
+      "dependsOn": ["构建：完整构建"],
+      "group": "test",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "group": "test" }
+    },
+    {
+      "label": "测试：当前文件的真实模型跑测",
+      "detail": "在编辑器里打开一个 *.real.test.ts 后运行",
+      "type": "shell",
+      "command": "pnpm exec vitest run --config vitest.real.config.ts \"${relativeFile}\"",
+      "group": "test",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "group": "test" }
+    },
+    {
+      "label": "工具：性能基准",
+      "detail": "导入、开书、换章、搜索四项耗时；有真实书时用真实书",
+      "type": "shell",
+      "command": "pnpm bench",
+      "dependsOn": ["构建：仅 Node 端"],
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "工具：预览官网",
+      "detail": "http://127.0.0.1:5917（需要 Python）",
+      "type": "shell",
+      "command": "python -m http.server 5917 --bind 127.0.0.1 --directory site",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
     }
   ]
 }

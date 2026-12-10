@@ -273,7 +273,7 @@ CREATE TABLE artifact (
   content TEXT NOT NULL
 );
 
--- 每次冻结存完整快照，不存 diff（PRAC-053）
+-- 每次定稿存完整快照，不存 diff（PRAC-053）
 CREATE TABLE artifact_version (
   id TEXT PRIMARY KEY, artifact_id TEXT NOT NULL,
   seq INTEGER NOT NULL, snapshot TEXT NOT NULL,
@@ -287,9 +287,9 @@ CREATE TABLE feedback (
 );
 ```
 
-S5 落地（`007_practice.sql`）：`exercise` 多一列 `source_snapshot`（来源标签、证据、所属运行，来源被删后练习仍说得清从哪来）、不对 `book_id` / `source_id` 设外键；`attempt` 多 `autosaved_at`、`submitted_at`；`artifact` 多创建与更新时间；`feedback` 多 `status`（pending / ready / failed）、`error`、`ready_at`——提交时先落硬性条件，模型部分后台生成再合并；另有 `feedback_violation` 记防代写扫描丢弃的条目，只用于调提示词。
+实现补充（`007_practice.sql`）：`exercise` 多一列 `source_snapshot`（来源标签、证据、所属运行，来源被删后练习仍说得清从哪来）、不对 `book_id` / `source_id` 设外键；`attempt` 多 `autosaved_at`、`submitted_at`；`artifact` 多创建与更新时间；`feedback` 多 `status`（pending / ready / failed）、`error`、`ready_at`——提交时先落硬性条件，模型部分后台生成再合并；另有 `feedback_violation` 记防代写扫描丢弃的条目，只用于调提示词。
 
-S6 落地（`008_versions.sql`）：`artifact_version` 按上表建，另加两个触发器——版本行不可 UPDATE、产物有冻结版本后不可改 `content`；每次提交一版（`frozen = 0`），冻结一版（`frozen = 1`）。`attempt.status` 的 CHECK 不改，关闭记在新列 `closed_at`（接口上 `status = 'closed'`），另有 `base_version_id`（重写的初值来源）、`review` / `reviewed_at`（可选复盘）；`feedback.version_id` 指向它针对的提交版本；`exercise.closed_at` 记结束练习。
+实现补充（`008_versions.sql`）：`artifact_version` 按上表建，另加两个触发器——版本行不可 UPDATE、产物有定稿版本后不可改 `content`；每次提交一版（`frozen = 0`），定稿一版（`frozen = 1`）。`attempt.status` 的 CHECK 不改，关闭记在新列 `closed_at`（接口上 `status = 'closed'`），另有 `base_version_id`（重写的初值来源）、`review` / `reviewed_at`（可选复盘）；`feedback.version_id` 指向它针对的提交版本；`exercise.closed_at` 记结束练习。
 
 ### 3.7 方法、视图状态、设置
 
@@ -303,7 +303,7 @@ CREATE TABLE method (
 CREATE TABLE method_link (method_id TEXT, kind TEXT, ref_id TEXT,
   PRIMARY KEY (method_id, kind, ref_id));
 
--- S7 落地（009_methods.sql）：method 另有 source_kind/source_id/source_label、draft_id、updated_at、deleted_at，
+-- 实现补充（009_methods.sql）：method 另有 source_kind/source_id/source_label、draft_id、updated_at、deleted_at，
 -- origin 用 CHECK 限定为 'user'；method_link 另有 label、book_id、created_at；
 -- method_draft 是 AI 建议唯一的写入处（status pending|ready|failed），与 method 物理分开
 
@@ -365,7 +365,7 @@ children_hash(node) = sha1(sorted([ (edge.type, content_hash(child), children_ha
 validity(node)      = children_hash(node) == 写入时记录值 ? fresh : potentially_stale
 ```
 
-其中 `children_hash(child)` 取下层**自己记录的值**（不是当前重算值），所以失效只向上传播一层：孙节点变了只让子节点可能过期，用户确认子节点后父节点才出现提示（S4 §5.3）。依赖只沿结构关系「包含」，叙事关系不算。
+其中 `children_hash(child)` 取下层**自己记录的值**（不是当前重算值），所以失效只向上传播一层：孙节点变了只让子节点可能过期，用户确认子节点后父节点才出现提示。依赖只沿结构关系「包含」，叙事关系不算。
 
 读取时算，不入库。上层被标「可能过期」后，用户可以选择「重新检查」（发起一次局部 run）或「确认仍有效」（把 `children_hash` 更新为当前值）。**任何自动重写都是被禁止的**——`DEC-024` 的「不静默改写」在代码里就是：没有一条路径会在读取时写 `node.summary_md`。
 
@@ -514,7 +514,7 @@ POST /v1/attempts/:id/autosave  {content}
 POST /v1/attempts/:id/submit                       → { feedbackId }（硬性条件同步，模型反馈后台）
 GET  /v1/attempts/:id/feedback  POST /v1/attempts/:id/feedback/retry
 POST /v1/attempts/:id/reopen                       // 已提交的一轮继续修改
-POST /v1/attempts/:id/freeze   {content?}          // 冻结后只读
+POST /v1/attempts/:id/freeze   {content?}          // 定稿后只读
 DELETE /v1/attempts/:id/autosave                   // 丢弃自动保存
 PUT  /v1/attempts/:id/review   {body}              // 可选复盘
 GET  /v1/attempts/:id/versions GET /v1/exercises/:id/versions GET /v1/versions/:id
@@ -618,9 +618,9 @@ interface GraphCanvas {
 | 流中断 | run 标 `failed`，已提交节点保留并标 `incomplete`；可「继续」发起续跑 run |
 | 引文定位失败 | 节点不建，工具返回失败原因，模型重试；最终未定位的证据在界面显示「待定位」 |
 | core 进程崩溃 | Electron 检测到退出，主窗口进入「离线」态，提供重启；DB 事务保证不半写 |
-| 数据库损坏 | 打不开或 `PRAGMA integrity_check` 失败时本地服务进入维护模式（只有工作区状态、备份列表、恢复到新目录），界面显示损坏说明与恢复入口，不动原文件（S8） |
-| 随机端口撞上 fetch 禁用端口 | 本地服务用 `listenLocal` 监听，分到 WHATWG Fetch 的 bad port（如 6000、10080）就换一个，否则渲染层会以 ERR_UNSAFE_PORT 拒绝所有请求（S8 §0.2） |
-| 强杀后系统密钥丢失 | Windows 上保存 API Key 后等 `Local State` 里有主密钥才回复已保存；解不开时四处入口统一提示并在来源列表标出（S8 §0.1） |
+| 数据库损坏 | 打不开或 `PRAGMA integrity_check` 失败时本地服务进入维护模式（只有工作区状态、备份列表、恢复到新目录），界面显示损坏说明与恢复入口，不动原文件 |
+| 随机端口撞上 fetch 禁用端口 | 本地服务用 `listenLocal` 监听，分到 WHATWG Fetch 的 bad port（如 6000、10080）就换一个，否则渲染层会以 ERR_UNSAFE_PORT 拒绝所有请求 |
+| 强杀后系统密钥丢失 | Windows 上保存 API Key 后等 `Local State` 里有主密钥才回复已保存；解不开时四处入口统一提示并在来源列表标出 |
 | 并发修改冲突 | 节点 `updated_at` 乐观锁，冲突返回 409 并提示「该节点已被修改」 |
 
 ---
