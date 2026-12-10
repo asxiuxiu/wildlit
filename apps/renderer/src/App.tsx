@@ -18,6 +18,8 @@ import { ComparePage } from './practice/ComparePage';
 import { PracticeFeedbackSlot, PracticeSidebar } from './practice/PracticePanels';
 import { RecoveryBanner } from './practice/RecoveryBanner';
 import { VersionView } from './practice/VersionView';
+import { MethodEditor, SuggestionPanel } from './methods/MethodEditor';
+import { DraftsPanel, MethodFilters, MethodsPage } from './methods/MethodsPage';
 import { CreateExercise } from './practice/CreateExercise';
 import { PracticeList } from './practice/PracticeList';
 import { FuturePage } from './workbench/FuturePage';
@@ -59,10 +61,12 @@ export function App() {
   const reading = view.kind === 'reader' || view.kind === 'reslice';
   const analysis = view.kind === 'analysis';
   const attempt = view.kind === 'practice' && view.exerciseId ? { exerciseId: view.exerciseId, ...(view.attemptId ? { attemptId: view.attemptId } : {}), ...(view.versionId ? { versionId: view.versionId } : {}), ...(view.compare ? { compare: view.compare } : {}) } : null;
-  const sidebar = reading ? (close: () => void) => <Sidebar onSelect={close} /> : analysis ? (close: () => void) => <AnalysisIndex onSelect={close} /> : attempt ? () => <PracticeSidebar {...attempt} /> : undefined;
-  const inspector = view.kind === 'reader' && evidenceFocus ? <EvidencePanel /> : reading ? <Inspector /> : analysis ? <AnalysisInspector /> : attempt ? <PracticeFeedbackSlot {...attempt} /> : undefined;
+  const methods = view.kind === 'method';
+  const methodEdit = view.kind === 'method-edit' ? view : null;
+  const sidebar = reading ? (close: () => void) => <Sidebar onSelect={close} /> : analysis ? (close: () => void) => <AnalysisIndex onSelect={close} /> : attempt ? () => <PracticeSidebar {...attempt} /> : methods ? () => <MethodFilters /> : undefined;
+  const inspector = view.kind === 'reader' && evidenceFocus ? <EvidencePanel /> : reading ? <Inspector /> : analysis ? <AnalysisInspector /> : attempt ? <PracticeFeedbackSlot {...attempt} /> : methods ? <DraftsPanel /> : methodEdit ? <SuggestionPanel {...(methodEdit.source ? { source: methodEdit.source } : {})} {...(methodEdit.draftId ? { draftId: methodEdit.draftId } : {})} /> : undefined;
   return (
-    <Shell sidebar={sidebar} inspector={inspector} dock={analysis ? <AnalysisDock /> : undefined} layout={analysis ? 'analysis' : attempt ? 'practice' : 'reader'}>
+    <Shell sidebar={sidebar} inspector={inspector} dock={analysis ? <AnalysisDock /> : undefined} layout={analysis ? 'analysis' : attempt ? 'practice' : methods || methodEdit ? 'method' : 'reader'}>
       <RecoveryBanner />
       {view.kind === 'library' ? <LibraryPage /> : null}
       {view.kind === 'import' ? <ImportWizard onDone={(bookId) => { setCurrentChapter(1); setView({ kind: 'reader', bookId }); }} onCancel={() => setView({ kind: 'library' })} /> : null}
@@ -75,6 +79,8 @@ export function App() {
       {attempt && !attempt.compare && attempt.versionId ? <VersionView key={attempt.versionId} exerciseId={attempt.exerciseId} versionId={attempt.versionId} /> : null}
       {attempt && !attempt.compare && !attempt.versionId ? <AttemptPage key={attempt.exerciseId} exerciseId={attempt.exerciseId} {...(attempt.attemptId ? { attemptId: attempt.attemptId } : {})} /> : null}
       {view.kind === 'practice-new' ? <CreateExercise key={JSON.stringify(view.source)} source={view.source} {...(view.back ? { back: view.back } : {})} /> : null}
+      {view.kind === 'method' ? <MethodsPage {...(view.methodId ? { methodId: view.methodId } : {})} /> : null}
+      {methodEdit ? <MethodEditor key={JSON.stringify([methodEdit.source, methodEdit.methodId, methodEdit.draftId])} {...(methodEdit.source ? { source: methodEdit.source } : {})} {...(methodEdit.methodId ? { methodId: methodEdit.methodId } : {})} {...(methodEdit.draftId ? { draftId: methodEdit.draftId } : {})} {...(methodEdit.back ? { back: methodEdit.back } : {})} /> : null}
       {view.kind === 'future' ? <FuturePage section={view.section} /> : null}
     </Shell>
   );

@@ -10,6 +10,7 @@ import { STATUS_LABELS, useCurrentAttemptId } from './AttemptPage';
 import { errorText, newRoundBlocker, usePracticeActions } from './actions';
 import { attemptKey, invalidatePractice, useAttempt, useExercise, useFeedback, useVersion, useVersions } from './data';
 import { constraintLines } from './labels';
+import { openMethodEditor } from '../methods/data';
 
 const clock = (iso: string): string => new Date(iso).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
@@ -145,6 +146,10 @@ function ReviewBox({ attemptId, initial }: { attemptId: string; initial: string 
         onBlur={() => void save(body)}
         data-testid="review-input"
       />
+      <div className="review-actions">
+        <span className="meta">觉得找到了能复用的写法？</span>
+        <button type="button" className="btn btn-sm" disabled={!body.trim()} onClick={async () => { await save(body); openMethodEditor({ source: { kind: 'review', id: attemptId } }); }} data-testid="review-save-method">存为方法</button>
+      </div>
     </details>
   );
 }

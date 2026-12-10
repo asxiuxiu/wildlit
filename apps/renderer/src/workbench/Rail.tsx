@@ -22,7 +22,9 @@ export function Rail() {
               ? ['library', 'import', 'reader', 'reslice', 'analysis'].includes(view.kind)
               : item.key === 'practice'
                 ? view.kind === 'practice' || view.kind === 'practice-new'
-                : view.kind === 'future' && view.section === item.key;
+                : item.key === 'method'
+                  ? view.kind === 'method' || view.kind === 'method-edit'
+                  : view.kind === 'future' && view.section === item.key;
           return (
             <button
               key={item.key}
@@ -35,6 +37,7 @@ export function Rail() {
               onClick={() => {
                 if (item.key === 'library') setView({ kind: 'library' });
                 else if (item.key === 'practice') setView({ kind: 'practice' });
+                else if (item.key === 'method') setView({ kind: 'method' });
                 else setView({ kind: 'future', section: item.key });
               }}
             >

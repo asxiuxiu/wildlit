@@ -1,4 +1,11 @@
 import type {
+  CreateMethodRequest,
+  Method,
+  MethodDetail,
+  MethodDraft,
+  MethodFields,
+  MethodSourcePreview,
+  MethodSourceRef,
   ArtifactContent,
   ArtifactVersion,
   ArtifactVersionDetail,
@@ -376,7 +383,7 @@ export const api = {
 
   deleteConclusion: (id: string) => request<{ ok: boolean; promoted: string | null }>(`/v1/conclusions/${encodeURIComponent(id)}`, json('DELETE')),
 
-  exerciseDraft: (source: { sourceKind: 'node' | 'conclusion'; sourceId: string; nodeIds?: string[] }) => {
+  exerciseDraft: (source: { sourceKind: 'node' | 'conclusion' | 'method'; sourceId: string; nodeIds?: string[] }) => {
     const params = new URLSearchParams({ sourceKind: source.sourceKind, sourceId: source.sourceId });
     if (source.nodeIds && source.nodeIds.length > 1) params.set('nodeIds', source.nodeIds.join(','));
     return request<ExerciseDraft>(`/v1/exercises/draft?${params.toString()}`);
@@ -425,6 +432,38 @@ export const api = {
   compareVersions: (left: string, right: string) => request<Comparison>(`/v1/versions/${encodeURIComponent(left)}/diff?against=${encodeURIComponent(right)}`),
 
   listRecovery: () => request<RecoveryItem[]>('/v1/practice/recovery'),
+
+  listMethods: (filter: { q?: string; sourceKind?: string; bookId?: string } = {}) => {
+    const params = new URLSearchParams(Object.entries(filter).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1] !== ''));
+    const query = params.toString();
+    return request<Method[]>(`/v1/methods${query ? `?${query}` : ''}`);
+  },
+
+  getMethod: (id: string) => request<MethodDetail>(`/v1/methods/${encodeURIComponent(id)}`),
+
+  methodSourcePreview: (source: MethodSourceRef) => request<MethodSourcePreview>(`/v1/methods/source-preview?kind=${source.kind}${source.id ? `&id=${encodeURIComponent(source.id)}` : ''}`),
+
+  linkedMethods: (kind: string, refId: string) => request<Method[]>(`/v1/methods/linked?kind=${kind}&refId=${encodeURIComponent(refId)}`),
+
+  createMethod: (input: CreateMethodRequest) => request<MethodDetail>('/v1/methods', json('POST', input)),
+
+  updateMethod: (id: string, input: MethodFields) => request<MethodDetail>(`/v1/methods/${encodeURIComponent(id)}`, json('PUT', input)),
+
+  deleteMethod: (id: string) => request<{ ok: true }>(`/v1/methods/${encodeURIComponent(id)}`, json('DELETE')),
+
+  addMethodLink: (id: string, kind: 'conclusion' | 'exercise' | 'node', refId: string) => request<MethodDetail>(`/v1/methods/${encodeURIComponent(id)}/links`, json('POST', { kind, refId })),
+
+  removeMethodLink: (id: string, kind: string, refId: string) => request<MethodDetail>(`/v1/methods/${encodeURIComponent(id)}/links/${kind}/${encodeURIComponent(refId)}`, json('DELETE')),
+
+  suggestMethod: (source: MethodSourceRef) => request<{ draftId: string }>('/v1/methods/suggest', json('POST', { source })),
+
+  listMethodDrafts: (filter: { sourceKind?: string; sourceId?: string } = {}) => {
+    const params = new URLSearchParams(Object.entries(filter).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+    const query = params.toString();
+    return request<MethodDraft[]>(`/v1/method-drafts${query ? `?${query}` : ''}`);
+  },
+
+  dismissMethodDraft: (id: string) => request<{ ok: true }>(`/v1/method-drafts/${encodeURIComponent(id)}`, json('DELETE')),
 };
 
 /**

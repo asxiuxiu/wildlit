@@ -19,11 +19,15 @@ interface StartRunDialogProps {
   bookId: string;
   defaultFrom?: number;
   defaultTo?: number;
+  /** 预选的镜头 `key:version`（从方法发起时） */
+  defaultLens?: string;
+  /** 这次分析从哪来，显示在对话框顶部 */
+  reason?: string;
   onStarted: (runId: string) => void;
   onCancel: () => void;
 }
 
-export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, onStarted, onCancel }: StartRunDialogProps) {
+export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, defaultLens, reason, onStarted, onCancel }: StartRunDialogProps) {
   const chapters = useChapters(bookId);
   const lenses = useQuery({ queryKey: ['lens'], queryFn: async () => { await api.seedBuiltinLens(); return api.listLens(); }, staleTime: 60_000 });
   const model = useQuery<ModelRef | null>({ queryKey: ['default-model'], queryFn: api.getDefaultModel });
@@ -34,7 +38,11 @@ export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, onStart
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => { if (!lensKey && lenses.data?.[0]) setLensKey(`${lenses.data[0].key}:${lenses.data[0].version}`); }, [lenses.data, lensKey]);
+  useEffect(() => {
+    if (lensKey || !lenses.data?.[0]) return;
+    const preferred = defaultLens && lenses.data.some((lens) => `${lens.key}:${lens.version}` === defaultLens) ? defaultLens : null;
+    setLensKey(preferred ?? `${lenses.data[0].key}:${lenses.data[0].version}`);
+  }, [lenses.data, lensKey, defaultLens]);
 
   const total = chapters.data?.length ?? 0;
   const range = useMemo(() => (chapters.data ?? []).filter((chapter) => chapter.ordinal >= from && chapter.ordinal <= to), [chapters.data, from, to]);
@@ -58,6 +66,7 @@ export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, onStart
   return (
     <Modal title="开始拆书分析" onClose={onCancel} width={520} testId="start-run-dialog">
       <div className="modal-body">
+        {reason ? <p className="hint-bar hint-info" data-testid="start-run-reason">{reason}：已预选镜头与章节，确认后才开始。</p> : null}
         <label className="form-field">
           <span>镜头</span>
           <select className="select" value={lensKey ?? ''} onChange={(event) => setLensKey(event.target.value)} disabled={!lenses.data}>

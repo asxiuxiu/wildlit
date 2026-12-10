@@ -100,7 +100,7 @@ export function CreateExercise({ source, back }: { source: PracticeSource; back?
     setStarting(true);
     setError(null);
     try {
-      const { exerciseId } = await api.createExercise({ sourceKind: data.sourceKind as 'node' | 'conclusion', sourceId: data.sourceId, title: data.title, spec });
+      const { exerciseId } = await api.createExercise({ sourceKind: data.sourceKind as 'node' | 'conclusion' | 'method', sourceId: data.sourceId, title: data.title, spec });
       const { attemptId } = await api.createAttempt(exerciseId);
       invalidatePractice();
       setView({ kind: 'practice', exerciseId, attemptId });

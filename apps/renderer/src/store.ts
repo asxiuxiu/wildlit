@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { MethodSourceRef } from '@inkframe/shared';
 
 export type View =
   | { kind: 'library' }
@@ -11,10 +12,24 @@ export type View =
   | { kind: 'practice'; exerciseId?: string; attemptId?: string; versionId?: string; compare?: { left: string; right: string } }
   /** 新建练习：用户确认目标与限制后才创建（PRAC-031）；back 是取消时回到的地方 */
   | { kind: 'practice-new'; source: PracticeSource; back?: View }
+  /** 方法库：无 methodId 时是列表 */
+  | { kind: 'method'; methodId?: string }
+  /** 方法编辑器：新建（带来源，可带采纳的 AI 草稿）或编辑已有方法；back 是取消时回到的地方 */
+  | { kind: 'method-edit'; source?: MethodSourceRef; methodId?: string; draftId?: string; back?: View }
   | { kind: 'future'; section: 'method' | 'records' | 'settings' };
 
+export interface PendingRun {
+  bookId: string;
+  lensKey?: string;
+  lensVersion?: number;
+  chapterFrom?: number;
+  chapterTo?: number;
+  /** 说明这次分析从哪来，例如「方法 · 失控开场」 */
+  reason: string;
+}
+
 export interface PracticeSource {
-  sourceKind: 'node' | 'conclusion';
+  sourceKind: 'node' | 'conclusion' | 'method';
   sourceId: string;
   /** 图谱多选：全部所选节点（含 sourceId） */
   nodeIds?: string[];
@@ -59,6 +74,9 @@ interface UiState {
   setNotice: (notice: string | null) => void;
   status: { left: string; right?: string };
   setStatus: (status: { left: string; right?: string }) => void;
+  /** 从方法发起分析：分析页打开开始分析对话框并预选，仍需用户确认（S7 §3） */
+  pendingRun: PendingRun | null;
+  setPendingRun: (pending: PendingRun | null) => void;
 }
 
 let toastSeq = 0;
@@ -86,4 +104,6 @@ export const useUi = create<UiState>((set) => ({
   setNotice: (notice) => set({ notice }),
   status: { left: '' },
   setStatus: (status) => set({ status }),
+  pendingRun: null,
+  setPendingRun: (pendingRun) => set({ pendingRun }),
 }));

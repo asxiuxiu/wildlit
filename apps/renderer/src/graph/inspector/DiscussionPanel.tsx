@@ -7,6 +7,7 @@ import { errorText, saveNode } from '../edit';
 import { useGraphUi } from '../state';
 import { MessageRow } from './MessageRow';
 import { QuickChips } from './QuickAskBar';
+import { openMethodEditor } from '../../methods/data';
 
 interface DiscussionPanelProps {
   node: GraphNode;
@@ -166,6 +167,7 @@ export function DiscussionPanel({ node, bookId, onBack, onConclude }: Discussion
         />
         <div className="composer-actions">
           <button type="button" className="btn btn-sm" onClick={onConclude} data-testid="open-conclusion">整理为我的结论</button>
+          {thread.data?.threadId && messages.length > 0 ? <button type="button" className="btn btn-sm btn-ghost" onClick={() => openMethodEditor({ source: { kind: 'thread', id: thread.data!.threadId! } })} data-testid="discussion-save-method">存为方法</button> : null}
           <span className="spacer" />
           <span className="meta composer-hint" data-over={tooLong}>{tooLong ? `超出 ${text.length - DISCUSS_MESSAGE_MAX} 字` : 'Ctrl+Enter 发送'}</span>
           {streaming

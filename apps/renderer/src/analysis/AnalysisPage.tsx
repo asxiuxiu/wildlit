@@ -43,6 +43,10 @@ export function AnalysisPage() {
   const inflight = useLive((state) => state.inflight);
   const handoff = useLive((state) => state.handoff);
   const [starting, setStarting] = useState(false);
+  const pendingRun = useUi((state) => state.pendingRun);
+  const setPendingRun = useUi((state) => state.setPendingRun);
+  const fromMethod = pendingRun && pendingRun.bookId === bookId ? pendingRun : null;
+  useEffect(() => { if (fromMethod) setStarting(true); }, [fromMethod]);
   const [mismatch, setMismatch] = useState<GraphEvidence | null>(null);
   const [restoreToken] = useState(() => restore);
 
@@ -203,7 +207,17 @@ export function AnalysisPage() {
       {header}
       <div className="graph-body">{body}<PickBar runId={runId} /></div>
       {run.data?.status === 'awaiting_scope' && run.data.scopeRequest ? <ScopeRequestDialog runId={run.data.id} request={run.data.scopeRequest} chapters={chapters.data ?? []} /> : null}
-      {starting ? <StartRunDialog bookId={bookId} defaultFrom={run.data?.scope.chapterFrom ?? 1} defaultTo={run.data?.scope.chapterTo ?? 3} onCancel={() => setStarting(false)} onStarted={(id) => { setStarting(false); setView({ kind: 'analysis', bookId, runId: id }); useGraphUi.setState({ selection: null }); }} /> : null}
+      {starting ? (
+        <StartRunDialog
+          bookId={bookId}
+          defaultFrom={fromMethod?.chapterFrom ?? run.data?.scope.chapterFrom ?? 1}
+          defaultTo={fromMethod?.chapterTo ?? run.data?.scope.chapterTo ?? 3}
+          {...(fromMethod?.lensKey ? { defaultLens: `${fromMethod.lensKey}:${fromMethod.lensVersion ?? 1}` } : {})}
+          {...(fromMethod ? { reason: fromMethod.reason } : {})}
+          onCancel={() => { setStarting(false); setPendingRun(null); }}
+          onStarted={(id) => { setStarting(false); setPendingRun(null); setView({ kind: 'analysis', bookId, runId: id }); useGraphUi.setState({ selection: null }); }}
+        />
+      ) : null}
       {mismatch ? <MismatchDialog evidence={mismatch} runId={runId} onClose={() => setMismatch(null)} /> : null}
     </div>
   );
