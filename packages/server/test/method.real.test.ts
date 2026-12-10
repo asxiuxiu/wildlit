@@ -13,7 +13,7 @@ import { locateInBook } from '../src/services/nodeEdit';
 import { draftInFlight, getDraft, suggestMethod } from '../src/services/methods';
 
 /**
- * 真实模型跑测（@real-model）· S7 AI 方法建议：本机配了 dev key 与真实书时运行。
+ * 真实模型跑测（@real-model）· AI 方法建议：本机配了 dev key 与真实书时运行。
  * 来源分两种：用户结论（带适用 / 不适用）与一段讨论。只断言可判定的事实：
  * 草稿生成、方法表不变、字段齐全且不带模板语法；建议好不好由人读报告。
  */

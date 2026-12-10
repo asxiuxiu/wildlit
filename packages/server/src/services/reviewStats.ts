@@ -2,7 +2,7 @@ import type { Repos } from '@inkframe/db';
 import type { ReviewStatsResponse, ReviewStatsRow, RunDepth } from '@inkframe/shared';
 
 /**
- * 按角度汇总 AI 节点的审阅状态（S4 §4.4）。读取时由 node、run、node_revision 聚合，
+ * 按角度汇总 AI 节点的审阅状态。读取时由 node、run、node_revision 聚合，
  * 不建统计表、不写库（G6）；只给数量，不打分、不排名。
  */
 export function reviewStats(repos: Repos, lensId: string, filter: { depth?: RunDepth; modelId?: string }): ReviewStatsResponse {

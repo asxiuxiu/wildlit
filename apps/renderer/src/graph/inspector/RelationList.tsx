@@ -9,7 +9,7 @@ interface RelationListProps {
   edges: GraphEdge[];
   nodes: Map<string, GraphNode>;
   onSelect: (id: string) => void;
-  /** 给出时可以增删关系（S4 起开放） */
+  /** 给出时可以增删关系 */
   editable?: { node: GraphNode; types: LensTypesResponse | null };
 }
 

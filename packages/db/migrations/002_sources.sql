@@ -1,4 +1,4 @@
--- S1: 模型来源（元数据，API Key 在 Electron safeStorage 管理的 secrets/ 目录）
+-- 模型来源（元数据，API Key 在 Electron safeStorage 管理的 secrets/ 目录）
 CREATE TABLE source (
   id           TEXT PRIMARY KEY,
   name         TEXT NOT NULL,

@@ -50,7 +50,7 @@ function FieldDiff({ revision, typeLabel }: { revision: NodeRevision; typeLabel:
   );
 }
 
-/** 修订时间线（S4 §4.2）：每次用户编辑一条，可看差异、可回滚；回滚本身也是一条修订 */
+/** 修订时间线：每次用户编辑一条，可看差异、可回滚；回滚本身也是一条修订 */
 export function RevisionList({ node, typeLabel, relationLabel }: { node: GraphNode; typeLabel: (type: string) => string; relationLabel: (type: string) => string }) {
   const query = useQuery({ queryKey: ['revisions', node.id], queryFn: () => api.listRevisions(node.id) });
   const [open, setOpen] = useState<string | null>(null);

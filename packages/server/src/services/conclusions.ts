@@ -3,7 +3,7 @@ import type { Conclusion, CreateConclusionRequest, PatchConclusionRequest } from
 import { notFound } from '../http';
 
 /**
- * 用户结论：只由用户的显式操作写入（S4 §三），与 AI 草稿、讨论消息分表。
+ * 用户结论：只由用户的显式操作写入，与 AI 草稿、讨论消息分表。
  * 一个对象可挂多条，主结论只是一个 primary 位，切换不删任何一条（DEC-047）。
  */
 

@@ -71,7 +71,7 @@ async function setup() {
 
 const fields = { name: '失控开场', claim: '开篇把主角放进连自己都控制不了的处境', appliesWhen: '主角初始弱于环境', notWhen: '主角开局即强势且目标明确', explanation: '读者先关心他能不能动，才会关心他想干什么' };
 
-describe('S7 方法库', () => {
+describe('方法库', () => {
   it('验收 1：从练习复盘保存方法，进方法库并带来源链（练习、节点、书）', async () => {
     const context = await setup();
     const first = context.book('utf8-5ch.txt');

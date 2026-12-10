@@ -42,7 +42,7 @@ export class RunJournal {
     return fullEvent;
   }
 
-  /** 先落库再转发（S2 §四），断线重连靠 run_event 续传。 */
+  /** 先落库再转发，断线重连靠 run_event 续传。 */
   private persist(event: RunEvent): void {
     const { seq, t, ...rest } = event;
     this.repos.runEvents.insert({ runId: this.runId, seq, t, payload: JSON.stringify({ seq, t, ...rest }) });

@@ -21,7 +21,7 @@ function launch(dataDir: string): Promise<ElectronApplication> {
   });
 }
 
-test('S1：模型来源配置 UI 与 samplegw 预设', async () => {
+test('模型来源：配置 UI 与 samplegw 预设', async () => {
   mkdirSync(shots, { recursive: true });
   const dataDir = mkdtempSync(join(tmpdir(), 'inkframe-e2e-'));
 

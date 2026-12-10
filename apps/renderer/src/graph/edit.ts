@@ -13,7 +13,7 @@ export function refreshNode(runId: string, node?: GraphNode): void {
 
 export type SaveResult = { ok: true; node: GraphNode } | { ok: false; conflict: GraphNode };
 
-/** PATCH 带乐观锁；409 时返回服务端当前版本，由界面让用户选择，不自动合并（S4 §4.3） */
+/** PATCH 带乐观锁；409 时返回服务端当前版本，由界面让用户选择，不自动合并 */
 export async function saveNode(node: GraphNode, patch: PatchNodeRequest, baseUpdatedAt = node.updatedAt): Promise<SaveResult> {
   try {
     const result = await api.patchNode(node.id, patch, baseUpdatedAt);

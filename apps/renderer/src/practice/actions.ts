@@ -22,7 +22,7 @@ export function newRoundBlocker(exercise: Exercise | undefined): string | null {
 }
 
 /**
- * S6 的版本操作：重写、冻结、继续修改、结束练习、空白再练。
+ * 版本操作：重写、定稿、继续修改、结束练习、空白再练。
  * 成功后直接写入查询缓存再后台刷新，界面不等重新读取；失败只在对应区域提示，不改界面状态。
  */
 export function usePracticeActions(exerciseId: string) {

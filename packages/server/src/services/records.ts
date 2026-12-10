@@ -2,7 +2,7 @@ import type { Repos } from '@inkframe/db';
 import type { RecentWork, RecordsResponse, RecoveryPoint } from '@inkframe/shared';
 
 /**
- * 记录（S8-22）：最近工作、恢复点、可手动复测的练习。只读真实数据，不推送、不打卡（SET-002、SET-003）。
+ * 记录：最近工作、恢复点、可手动复测的练习。只读真实数据，不推送、不打卡（SET-002、SET-003）。
  */
 
 const STATUS: Record<string, string> = { done: '已完成', cancelled: '已取消', failed: '失败', running: '运行中', queued: '排队中', awaiting_scope: '等待确认范围' };

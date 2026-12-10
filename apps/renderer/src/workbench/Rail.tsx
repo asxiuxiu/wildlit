@@ -2,11 +2,10 @@ import { useUi } from '../store';
 import { Icon } from './Icon';
 
 const ITEMS = [
-  { key: 'library', name: '书库', icon: 'library', enabled: true },
-  { key: 'practice', name: '练习', icon: 'practice', enabled: true },
-  { key: 'method', name: '方法', icon: 'method', enabled: true },
-  { key: 'records', name: '记录', icon: 'analysis', enabled: true },
-  { key: 'settings', name: '设置', icon: 'settings', enabled: true },
+  { key: 'library', name: '书库', icon: 'library' },
+  { key: 'practice', name: '练习', icon: 'practice' },
+  { key: 'method', name: '方法', icon: 'method' },
+  { key: 'records', name: '记录', icon: 'analysis' },
 ] as const;
 
 export function Rail() {
@@ -16,7 +15,7 @@ export function Rail() {
   return (
     <nav className="rail" aria-label="主导航" tabIndex={-1} data-region="navigation">
       <div className="rail-main">
-        {ITEMS.slice(0, 4).map((item) => {
+        {ITEMS.map((item) => {
           const active =
             item.key === 'library'
               ? ['library', 'import', 'reader', 'reslice', 'analysis'].includes(view.kind)
@@ -24,9 +23,7 @@ export function Rail() {
                 ? view.kind === 'practice' || view.kind === 'practice-new'
                 : item.key === 'method'
                   ? view.kind === 'method' || view.kind === 'method-edit'
-                  : item.key === 'records'
-                    ? view.kind === 'records'
-                    : view.kind === 'future' && view.section === item.key;
+                  : view.kind === 'records';
           return (
             <button
               key={item.key}
@@ -40,8 +37,7 @@ export function Rail() {
                 if (item.key === 'library') setView({ kind: 'library' });
                 else if (item.key === 'practice') setView({ kind: 'practice' });
                 else if (item.key === 'method') setView({ kind: 'method' });
-                else if (item.key === 'records') setView({ kind: 'records' });
-                else setView({ kind: 'future', section: item.key });
+                else setView({ kind: 'records' });
               }}
             >
               <Icon name={item.icon} />

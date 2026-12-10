@@ -42,7 +42,7 @@ function Cell({ item, side }: { item: ComparisonItem; side: 'left' | 'right' }) 
   return <div className="compare-cell">{parts.map((part, index) => (part.kind === 'same' ? <span key={index}>{part.text}</span> : <mark key={index} className={`compare-${part.kind}`}>{part.text}</mark>))}</div>;
 }
 
-/** 中央：两版并排（原型 S6-18）。结构产物逐字段、正文逐段，改动处标出字级差异；可只看变化 */
+/** 中央：两版并排。结构产物逐字段、正文逐段，改动处标出字级差异；可只看变化 */
 export function ComparePage({ exerciseId, compare }: { exerciseId: string; compare: { left: string; right: string } }) {
   const setView = useUi((state) => state.setView);
   const { exercise, options, left, right, loading } = useCompareRefs(exerciseId, compare);

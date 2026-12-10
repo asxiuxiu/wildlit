@@ -3,7 +3,7 @@ import { EvidenceAnchorSchema, GraphNodeSchema, NodeReviewSchema } from './graph
 import { RunDepthSchema } from './run';
 
 /**
- * S4：讨论、用户结论、节点编辑与修订。
+ * 讨论、用户结论、节点编辑与修订。
  * AI 消息、用户消息、用户结论在不同表、不同写入路径（DEC-044）；讨论从不改节点与结论（DEC-045）。
  */
 

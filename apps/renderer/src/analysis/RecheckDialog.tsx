@@ -18,7 +18,7 @@ interface RecheckDialogProps {
 }
 
 /**
- * 重新检查（S4 §5.2）：发起前先确认范围与将读章节（沿用 S2 的确认方式）。
+ * 重新检查：发起前先确认范围与将读章节（与开始分析的确认方式一致）。
  * 结果是一次新的分析；旧节点与你的结论保持原样，由你比较后自己决定。
  */
 export function RecheckDialog({ bookId, node, evidence, fallback, maxChapters = 5, onCancel, onStarted }: RecheckDialogProps) {

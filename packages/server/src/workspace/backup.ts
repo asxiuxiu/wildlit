@@ -9,7 +9,7 @@ import { diag } from '../diagnostics';
 import { readZip, writeZip, ZipError } from './zip';
 
 /**
- * 备份与隔离恢复（S8 §1、§2）。
+ * 备份与隔离恢复（§2）。
  * 备份 = 单文件 zip：manifest.json + workspace.db（在线备份的副本）+ settings.json（白名单）。
  * 副本里显式清掉：源文件路径、视图状态、设置表（另存白名单）、搜索索引；密钥本来就不在库里（userData/secrets）。
  * 恢复只放进用户指定的新目录，不碰当前工作区；三项校验全过才写 restore.json 标记已恢复。
@@ -118,7 +118,7 @@ function resolveBackupFile(paths: WorkspacePaths, backup: string): string {
   return backup;
 }
 
-/** 恢复目标：必须是新目录或空目录，且不能是当前工作区或在它里面（S8 §7「不得在恢复时覆盖现有工作区」） */
+/** 恢复目标：必须是新目录或空目录，且不能是当前工作区或在它里面（恢复不得覆盖现有工作区） */
 function resolveTarget(paths: WorkspacePaths, targetDir: string | undefined): string {
   const target = resolve(targetDir ?? join(paths.restoreDir, `inkframe-restore-${stamp()}`));
   if (inside(target, paths.dataDir) || inside(paths.dataDir, target)) throw new HttpError(400, 'RESTORE_TARGET', '不能恢复到当前工作区或它所在的目录：请选一个新的空目录');
@@ -136,7 +136,7 @@ export function restoreBackup(paths: WorkspacePaths, input: { backup: string; ta
   const finish = (): RestoreReport => {
     const ok = checks.length === 4 && checks.every((check) => check.ok);
     const ms = Math.round(performance.now() - started);
-    // 只有全部通过才标记已恢复；失败时解压出的内容留着供排查（S8 §2）
+    // 只有全部通过才标记已恢复；失败时解压出的内容留着供排查
     writeFileSync(join(targetDir, 'restore.json'), JSON.stringify({ status: ok ? 'restored' : 'failed', from: basename(file), at: new Date().toISOString(), checks }, null, 2));
     diag(ok ? 'restore.ok' : `restore.failed:${checks.find((check) => !check.ok)?.id ?? 'unknown'}`, { ms });
     return { ok, targetDir, checks, manifest, ms };

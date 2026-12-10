@@ -3,7 +3,7 @@ import { MORE_QUICK, PRIMARY_QUICK, QUICK_PROMPTS, type QuickAsk } from '@inkfra
 import { openCreateExercise } from '../../practice/start';
 import { useGraphUi } from '../state';
 
-/** 快捷提问只预填输入框并聚焦，不直接发送（S4 §2.1） */
+/** 快捷提问只预填输入框并聚焦，不直接发送 */
 export function useQuickAsk(nodeId: string) {
   return (key: QuickAsk): void => {
     const state = useGraphUi.getState();

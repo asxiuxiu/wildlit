@@ -9,7 +9,7 @@ import { LensStatsPage } from './LensStatsPage';
 import { SourcesPage } from './SourcesPage';
 import { BackupPage, DataPage, ExportPage, PrivacyPage } from './WorkspacePages';
 
-/** 设置七页（S8 §5、SET-004）：AI、外观、阅读、数据、备份、导出、隐私 */
+/** 设置七页（SET-004）：AI、外观、阅读、数据、备份、导出、隐私 */
 const PAGES = [
   { key: 'ai', label: 'AI 与模型' },
   { key: 'appearance', label: '外观' },

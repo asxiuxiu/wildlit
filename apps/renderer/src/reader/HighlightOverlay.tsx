@@ -16,7 +16,7 @@ interface Box {
 }
 
 /**
- * 证据高亮：绝对定位的矩形层，不修改段落 DOM，避免重排（S3 §三）。
+ * 证据高亮：绝对定位的矩形层，不修改段落 DOM，避免重排。
  * 引文可以跨段：偏移相对首段，超出部分顺延到后续段落。
  */
 function measure(page: HTMLElement, highlight: Highlight): { boxes: Box[]; bar: Box | null } {

@@ -4,7 +4,7 @@ import { Modal } from '../components/Modal';
 import { api } from '../lib/api';
 import { queryClient } from '../lib/queryClient';
 
-/** 范围扩大确认：阻塞、默认焦点在「拒绝」、Esc = 拒绝（S2 §2.4）。 */
+/** 范围扩大确认：阻塞、默认焦点在「拒绝」、Esc = 拒绝。 */
 export function ScopeRequestDialog({ runId, request, chapters }: { runId: string; request: { reason: string; chapters: number[]; addedChars: number }; chapters: ChapterRow[] }) {
   const [busy, setBusy] = useState(false);
   const decide = async (approved: boolean): Promise<void> => {

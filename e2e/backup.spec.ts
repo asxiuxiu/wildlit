@@ -3,11 +3,11 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { api, exerciseFromNode, kill, launch, noHorizontalOverflow, open, prepareAnalyzed, shots, size } from './helpers';
 
-test('S8：强杀后 Key 仍可解、备份、隔离恢复并切换、删工作区后数据回来、导出无敏感信息、诊断、外观、记录、损坏库提示', async () => {
+test('数据兜底：强杀后 Key 仍可解、备份、隔离恢复并切换、删工作区后数据回来、导出无敏感信息、诊断、外观、记录、损坏库提示', async () => {
   test.setTimeout(150_000);
-  // 不复制预热好的系统主密钥：走真实的首次保存 Key（S8 §0.1）
+  // 不复制预热好的系统主密钥：走真实的首次保存 Key
   const fresh = { INKFRAME_E2E_LOCAL_STATE: '' };
-  const prepared = await prepareAnalyzed('s8', fresh);
+  const prepared = await prepareAnalyzed('backup', fresh);
   let { app, win } = prepared;
   try {
     const exerciseId = await exerciseFromNode(win, prepared.runId, '被数到的会是谁');

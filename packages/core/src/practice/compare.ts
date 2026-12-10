@@ -39,7 +39,7 @@ const paragraphLabel = (leftIndex: number | null, rightIndex: number | null): st
 };
 
 /**
- * 正文按段落比较（S6 §2）：先用 LCS 对齐内容不变的段落，
+ * 正文按段落比较：先用 LCS 对齐内容不变的段落，
  * 两个对齐点之间未对齐的段落按位置配对为「改」，多出来的为「增」或「删」。空段不参与。
  */
 export function compareParagraphs(left: string[], right: string[]): ComparisonItem[] {

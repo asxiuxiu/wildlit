@@ -4,7 +4,7 @@ import { proseArtifact } from './prose';
 import { sceneListArtifact } from './sceneList';
 import type { ArtifactDef } from './types';
 
-/** 产物注册表：新增一种产物只在这里加一项（S5 §八 #1）。未注册的 kind 抛「未实现」 */
+/** 产物注册表：新增一种产物只在这里加一项。未注册的 kind 抛「未实现」 */
 const REGISTRY: Partial<Record<ArtifactKind, ArtifactDef>> = {
   opening: openingArtifact as unknown as ArtifactDef,
   prose: proseArtifact as unknown as ArtifactDef,

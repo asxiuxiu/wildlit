@@ -25,7 +25,6 @@ import { CorruptPage } from './settings/CorruptPage';
 import { useWorkspaceStatus } from './settings/WorkspacePages';
 import { CreateExercise } from './practice/CreateExercise';
 import { PracticeList } from './practice/PracticeList';
-import { FuturePage } from './workbench/FuturePage';
 import { Inspector } from './workbench/Inspector';
 import { Sidebar } from './workbench/Sidebar';
 import { Shell } from './workbench/Shell';
@@ -62,7 +61,7 @@ export function App() {
   try { getHandshake(); } catch (error) { handshakeError = error as Error; }
   if (handshakeError) return <div className="fatal-empty"><h1>没有拿到本地服务地址</h1><p>请通过桌面应用启动墨构；浏览器直接打开时无法连接本地服务。</p><p className="mono meta">{handshakeError.message}</p></div>;
 
-  // 数据库损坏：不进工作台，只给恢复入口（S8 验收 7）
+  // 数据库损坏：不进工作台，只给恢复入口
   if (workspace.data?.state === 'corrupt') return <CorruptPage status={workspace.data} />;
 
   const reading = view.kind === 'reader' || view.kind === 'reslice';
@@ -89,7 +88,6 @@ export function App() {
       {view.kind === 'method' ? <MethodsPage {...(view.methodId ? { methodId: view.methodId } : {})} /> : null}
       {methodEdit ? <MethodEditor key={JSON.stringify([methodEdit.source, methodEdit.methodId, methodEdit.draftId])} {...(methodEdit.source ? { source: methodEdit.source } : {})} {...(methodEdit.methodId ? { methodId: methodEdit.methodId } : {})} {...(methodEdit.draftId ? { draftId: methodEdit.draftId } : {})} {...(methodEdit.back ? { back: methodEdit.back } : {})} /> : null}
       {view.kind === 'records' ? <RecordsPage /> : null}
-      {view.kind === 'future' ? <FuturePage section={view.section} /> : null}
     </Shell>
   );
 }

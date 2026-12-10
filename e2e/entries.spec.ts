@@ -3,7 +3,7 @@ import { api, prepareAnalyzed } from './helpers';
 
 test('入口与说明：阅读器分析本章与就这段提问、三种拆法、名词说明、场景清单练习', async () => {
   test.setTimeout(90_000);
-  const prepared = await prepareAnalyzed('s9');
+  const prepared = await prepareAnalyzed('entries');
   const { app, win, runId } = prepared;
   try {
     // 阅读器「分析本章」：预选本章，三种拆法都在，自由提问要先写问题

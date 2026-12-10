@@ -17,8 +17,7 @@ export type View =
   /** 方法编辑器：新建（带来源，可带采纳的 AI 草稿）或编辑已有方法；back 是取消时回到的地方 */
   | { kind: 'method-edit'; source?: MethodSourceRef; methodId?: string; draftId?: string; back?: View }
   /** 记录：最近工作、恢复点、延迟复测 */
-  | { kind: 'records' }
-  | { kind: 'future'; section: 'method' | 'records' | 'settings' };
+  | { kind: 'records' };
 
 export interface PendingRun {
   bookId: string;
@@ -78,7 +77,7 @@ interface UiState {
   setNotice: (notice: string | null) => void;
   status: { left: string; right?: string };
   setStatus: (status: { left: string; right?: string }) => void;
-  /** 从方法或阅读器发起分析：分析页打开开始分析对话框并预选，仍需用户确认（S7 §3、DEC-010） */
+  /** 从方法或阅读器发起分析：分析页打开开始分析对话框并预选，仍需用户确认（DEC-010） */
   pendingRun: PendingRun | null;
   setPendingRun: (pending: PendingRun | null) => void;
 }

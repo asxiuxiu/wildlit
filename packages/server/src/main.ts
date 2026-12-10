@@ -34,7 +34,7 @@ export function workspaceDirs(dataDir: string): { backupDir: string; exportDir: 
   };
 }
 
-/** 打不开或完整性检查失败：原文件不动，进入维护模式（S8 验收 7） */
+/** 打不开或完整性检查失败：原文件不动，进入维护模式 */
 export class WorkspaceCorruptError extends Error {}
 
 function readDiagSetting(repos: Repos): boolean {
@@ -64,7 +64,7 @@ export function bootstrap(dataDir = defaultDataDir()): {
     throw new WorkspaceCorruptError('数据库完整性检查（PRAGMA integrity_check）没有通过');
   }
   configureDiagnostics({ file: dirs.diagFile, enabled: readDiagSetting(repos) });
-  // 上次本地服务的退出码由桌面应用在重启时传进来（S8 §0.2：偶发「本地服务已停止」时能看到退出码）
+  // 上次本地服务的退出码由桌面应用在重启时传进来（偶发「本地服务已停止」时能看到退出码）
   const lastExit = process.env.INKFRAME_LAST_CORE_EXIT;
   if (lastExit && /^-?\d{1,6}$/.test(lastExit)) diag(`core.exit:${lastExit.replace('-', 'm')}`);
   diag('server.start', { ms: performance.now() - started, count: repos.books.list().length, v: VERSION });
@@ -113,7 +113,7 @@ export function bootstrapMaintenance(dataDir: string, problem: string): { server
   return { server: serve(ctx, router, () => ({ ok: false, state: 'corrupt', version: VERSION })), token };
 }
 
-/** 握手行：桌面应用读这一行拿端口与令牌。端口避开 fetch 禁用的端口，否则渲染层连不上（S8 §0.2） */
+/** 握手行：桌面应用读这一行拿端口与令牌。端口避开 fetch 禁用的端口，否则渲染层连不上 */
 function listen(server: Server, token: string, extra: Record<string, unknown> = {}): void {
   void listenLocal(server).then((port) => {
     process.stdout.write(`${JSON.stringify({ port, token, pid: process.pid, version: VERSION, ...extra })}\n`);

@@ -5,7 +5,7 @@ import { Mochi } from '../workbench/Mochi';
 import { RestorePanel } from './WorkspacePages';
 
 /**
- * 工作区数据库损坏（S8 验收 7）：不进工作台、不静默清空、不动原文件。
+ * 工作区数据库损坏：不进工作台、不静默清空、不动原文件。
  * 说明发生了什么，给出从备份恢复到新目录的入口；校验通过后切过去。
  */
 export function CorruptPage({ status }: { status: WorkspaceStatus }) {

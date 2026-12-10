@@ -51,9 +51,9 @@ async function noHorizontalOverflow(win: Page): Promise<void> {
   expect(overflow).toBeLessThanOrEqual(1);
 }
 
-test('S3：实时看图、三视图同一套节点、证据跳转与返回、失配、布局持久化', async () => {
+test('拆书结果：实时看图、三视图同一套节点、证据跳转与返回、失配、布局持久化', async () => {
   mkdirSync(shots, { recursive: true });
-  const dataDir = mkdtempSync(join(tmpdir(), 'inkframe-e2e-s3-'));
+  const dataDir = mkdtempSync(join(tmpdir(), 'inkframe-e2e-graph-'));
   const model = await startFakeModel();
   let app = await launch(dataDir);
   try {
@@ -158,7 +158,7 @@ test('S3：实时看图、三视图同一套节点、证据跳转与返回、失
     await expect(win.locator('.node-card[data-selected="true"]')).toContainText('夜色与铁锈味切入');
     expect(await win.locator('.react-flow__viewport').getAttribute('style')).toBe(viewportBefore);
 
-    // 手工改库制造失配：显示「待定位」+ 快照，不跳转（S3-4）
+    // 手工改库制造失配：显示「待定位」+ 快照，不跳转
     const Database = require(join(repoRoot, 'packages', 'db', 'node_modules', 'better-sqlite3')) as new (file: string) => { prepare: (sql: string) => { run: (...args: unknown[]) => unknown }; close: () => void };
     const db = new Database(join(dataDir, 'inkframe.db'));
     db.prepare("UPDATE evidence SET char_start = char_start + 2 WHERE node_id IN (SELECT id FROM node WHERE title = '醒来的他')").run();

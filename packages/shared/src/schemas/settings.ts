@@ -21,7 +21,7 @@ export const DEFAULT_TYPOGRAPHY: Typography = {
   widthChars: 46,
 };
 
-/** 外观（S8 §5）：密度、减少动效；system 跟随系统偏好 */
+/** 外观：密度、减少动效；system 跟随系统偏好 */
 export const AppearanceSchema = z.object({
   density: z.enum(['comfortable', 'compact']),
   reduceMotion: z.enum(['system', 'reduce', 'full']),
@@ -33,7 +33,7 @@ export const SettingsSchema = z.object({
   typography: TypographySchema,
   theme: ThemeSchema,
   appearance: AppearanceSchema.optional(),
-  /** 诊断日志开关（S8 §4）：默认开，只记事件、错误码、耗时与计数 */
+  /** 诊断日志开关：默认开，只记事件、错误码、耗时与计数 */
   diagnostics: z.boolean().optional(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;

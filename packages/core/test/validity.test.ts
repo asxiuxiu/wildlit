@@ -33,7 +33,7 @@ describe('有效性计算', () => {
   });
 });
 
-describe('失效只向上传播一层（S4 §5.3）', () => {
+describe('失效只向上传播一层', () => {
   const record = (node: { id: string; content: ReturnType<typeof content>; storedChildrenHash: string }, edges: Array<{ from: string; to: string; type: string }>, nodes: Array<{ id: string; content: ReturnType<typeof content>; storedChildrenHash: string }>) => {
     const result = computeStaleness(nodes.map((item) => ({ ...item, childrenSeen: {} })), edges).get(node.id)!;
     return { storedChildrenHash: result.currentHash, childrenSeen: result.currentSeen };

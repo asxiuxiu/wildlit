@@ -13,7 +13,7 @@ import { createAttempt, createExercise, exerciseDraft, feedbackInFlight, getFeed
 import { findGhostwriting } from '../src/agent/practice/feedbackGuard';
 
 /**
- * 真实模型跑测（@real-model）· S5 练习反馈：本机配了 dev key 与真实书时运行。
+ * 真实模型跑测（@real-model）· 练习反馈：本机配了 dev key 与真实书时运行。
  * 来源节点直接用真实书第 1 章的一段原文建（练习反馈不依赖分析质量，省掉一次完整运行）。
  * 只断言可判定的事实：反馈生成、三段结构、target 都能定位、留下的条目没有代写；反馈好不好由人读报告。
  */

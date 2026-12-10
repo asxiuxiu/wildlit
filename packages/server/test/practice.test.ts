@@ -109,7 +109,7 @@ async function startExercise(context: Context, nodeId: string) {
 
 const fields = (patch: Partial<OpeningContent['fields']>): OpeningContent => ({ fields: { opening: '', protagonist: '', desire: '', predicament: '', firstConflict: '', infoDelivery: '', expectation: '', hook: '', ...patch } });
 
-describe('S5 练习', () => {
+describe('练习', () => {
   it('从节点推导默认练习：来源、证据、目标、产物、限制可见；读取不写库、不调用模型', async () => {
     const context = await setup();
     const tables = ['exercise', 'attempt', 'artifact', 'feedback', 'node', 'evidence'];

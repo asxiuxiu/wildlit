@@ -38,7 +38,7 @@ function ms(value: number): string {
 }
 
 try {
-  console.log(`墨构 S0 基准 · ${target === REAL_BOOK ? '真实书《极道天魔》' : '合成夹具'}`);
+  console.log(`墨构 阅读与导入基准 · ${target === REAL_BOOK ? '真实书《极道天魔》' : '合成夹具'}`);
 
   const inspectStart = performance.now();
   const parsed = inspectFile(ctx, { path: target });

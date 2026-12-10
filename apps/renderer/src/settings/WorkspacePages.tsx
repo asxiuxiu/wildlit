@@ -18,7 +18,7 @@ function ShowInFolder({ path }: { path: string }) {
   return <button type="button" className="btn-text" onClick={async () => setMissing(!(await showItem(path)))}>{missing ? '只能在桌面应用里打开' : '在文件夹中显示'}</button>;
 }
 
-/** 正在进行的本地长任务：不用全屏转圈，进度条在任务所在区域（G11） */
+/** 正在进行的本地长任务：不用全屏转圈，进度条在任务所在区域（G10） */
 function TaskProgress({ label }: { label: string }) {
   return <div className="task-progress" role="status" aria-live="polite"><span>{label}</span><div className="task-bar"><span style={{ width: '62%' }} /></div></div>;
 }
@@ -72,7 +72,7 @@ function stampDir(base: string): string {
   return `${base}${sep}inkframe-restore-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
 }
 
-/** 恢复到隔离副本：选备份 → 选新目录 → 三项校验 → 通过后才可切换（原型 S8-23） */
+/** 恢复到隔离副本：选备份 → 选新目录 → 三项校验 → 通过后才可切换 */
 export function RestorePanel({ backups, onRestored }: { backups: BackupSummary[]; onRestored?: (report: RestoreReport) => void }) {
   const status = useWorkspaceStatus();
   const [backup, setBackup] = useState<string>('');
@@ -207,7 +207,7 @@ function Lines({ tone, items }: { tone: 'include' | 'exclude'; items: readonly s
   return <ul className="check-list" data-tone={tone}>{items.map((item) => <li key={item}>{item}</li>)}</ul>;
 }
 
-/** 导出：范围、格式、包含项与排除项；以及把导出的 JSON 再导入（原型 S8-24） */
+/** 导出：范围、格式、包含项与排除项；以及把导出的 JSON 再导入 */
 export function ExportPage() {
   const books = useQuery({ queryKey: ['books'], queryFn: api.listBooks, staleTime: 30_000 });
   const queryClient = useQueryClient();
@@ -274,7 +274,7 @@ export function ExportPage() {
   );
 }
 
-/** 隐私：诊断开关、将记录什么、导出诊断（导出前列出字段类别，S8 §4） */
+/** 隐私：诊断开关、将记录什么、导出诊断（导出前列出字段类别） */
 export function PrivacyPage() {
   const queryClient = useQueryClient();
   const summary = useQuery({ queryKey: ['diagnostics'], queryFn: api.diagnostics, staleTime: 5_000 });

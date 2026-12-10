@@ -66,7 +66,7 @@ let core: ChildProcess | null = null;
 let handshake: Handshake | null = null;
 let stopping = false;
 let windowRef: BrowserWindow | null = null;
-/** 上一个本地服务的退出码：重启时传给新服务记进诊断日志（S8 §0.2） */
+/** 上一个本地服务的退出码：重启时传给新服务记进诊断日志 */
 let lastCoreExit: number | null = null;
 
 /** 用户切换过的工作区（例如从备份恢复到新目录后）记在 userData/workspace.json，优先于默认目录 */
@@ -114,7 +114,7 @@ function maskKey(plaintext: string): string {
 
 /**
  * Windows 上 safeStorage 的主密钥存在 userData/Local State 里，由 Chromium 在约 10 秒后才写盘；
- * 这之前进程被强杀，下次启动会生成另一把主密钥，已保存的 API Key 全部解不开（S8 §0.1，已复现确认）。
+ * 这之前进程被强杀，下次启动会生成另一把主密钥，已保存的 API Key 全部解不开（已复现确认）。
  * 所以：启动时先用一次 safeStorage 让主密钥尽早生成并落盘；保存密钥后，等 Local State 里确实有主密钥再回复「已保存」。
  * macOS（钥匙串）与 Linux 不依赖这个文件，直接放行。
  */
@@ -192,7 +192,7 @@ async function handleSecret(request: SecretRequest): Promise<SecretResponse> {
 function startCore(): Promise<Handshake> {
   return new Promise((resolvePromise, reject) => {
     // 用系统 node 跑 core：better-sqlite3 是给系统 Node ABI 编译的。
-    // Electron 自带的 Node ABI 不同，需要 @electron/rebuild，S0 不引入。
+    // Electron 自带的 Node ABI 不同，需要 @electron/rebuild，打包前再引入。
     const nodeBinary = process.env.INKFRAME_NODE ?? 'node';
     const child = spawn(nodeBinary, [serverEntry], {
       cwd: repoRoot,

@@ -68,7 +68,7 @@ async function seeded() {
   return { root, dataDir, server, bookId, nodeId: node.id, exerciseId };
 }
 
-describe('S8 备份与恢复', () => {
+describe('备份与恢复', () => {
   it('验收 1：备份是单文件，manifest 计数与实际一致；不含源文件路径、视图状态、设置表、搜索索引', async () => {
     const context = await seeded();
     const backup = await context.server.call<CreateBackupResponse>('POST', '/v1/backup');
@@ -167,7 +167,7 @@ describe('S8 备份与恢复', () => {
   });
 });
 
-describe('S8 导出、导入与诊断', () => {
+describe('导出、导入与诊断', () => {
   it('验收 3、4：导出 JSON 再导入到新工作区，结构、证据、练习版本全部回来；导出包里没有 Key、本机路径、日志、索引', async () => {
     const context = await seeded();
     const exported = (await context.server.call<ExportResult>('POST', '/v1/export', { format: 'json' })).data;

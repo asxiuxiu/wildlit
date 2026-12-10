@@ -19,7 +19,6 @@ function sectionOf(view: View, names: { book?: string | undefined; exercise?: st
     case 'method': return view.methodId ? `方法 / ${names.method ?? '方法详情'}` : '方法';
     case 'method-edit': return view.methodId ? `方法 / ${names.method ?? '方法'} / 编辑` : '方法 / 保存为我的方法';
     case 'records': return '记录';
-    case 'future': return { method: '方法', records: '记录', settings: '数据与设置' }[view.section];
   }
 }
 

@@ -6,8 +6,8 @@ import { HttpError } from '../http';
 import { diag } from '../diagnostics';
 
 /**
- * 导出（S8 §3）：白名单序列化。每张表的 toExport 显式列出导出的列（SELECT 只取这些列），
- * 不 SELECT *、不 JSON.stringify 整行、不靠循环「排除」敏感字段（S8 §7）。
+ * 导出：白名单序列化。每张表的 toExport 显式列出导出的列（SELECT 只取这些列），
+ * 不 SELECT *、不 JSON.stringify 整行、不靠循环「排除」敏感字段。
  * 不导出：book.source_path、密钥（本来就不在库里）、view_state、settings、tool_call / run_event（含工具原始参数）、
  * message.refs 与模型原始响应（只留正文）、AI 方法草稿、诊断日志、搜索索引。
  */
@@ -42,7 +42,7 @@ const TABLES: readonly TableExport[] = [
   { table: 'exercise', columns: ['id', 'book_id', 'source_kind', 'source_id', 'title', 'spec', 'source_snapshot', 'status', 'created_at', 'closed_at'] },
   { table: 'attempt', columns: ['id', 'exercise_id', 'round', 'status', 'autosave', 'autosaved_at', 'submitted_at', 'created_at', 'closed_at', 'base_version_id', 'review', 'reviewed_at'] },
   { table: 'artifact', columns: ['id', 'attempt_id', 'kind', 'content', 'created_at', 'updated_at'] },
-  { table: 'artifact_version', columns: ['id', 'artifact_id', 'seq', 'snapshot', 'frozen', 'label', 'created_at'] },
+  { table: 'artifact_version', columns: ['id', 'artifact_id', 'seq', 'snapshot', 'frozen', 'label', 'created_at'], transform: (row) => ({ ...row, label: row.frozen ? '定稿' : row.label }) },
   { table: 'feedback', columns: ['id', 'attempt_id', 'version_id', 'report', 'model_ref', 'status', 'error', 'created_at', 'ready_at'], transform: (row) => ({ ...row, model_ref: modelIdOnly(row.model_ref) }) },
   { table: 'method', columns: ['id', 'name', 'claim_md', 'applies_when', 'not_when', 'explanation', 'origin', 'source_kind', 'source_id', 'source_label', 'created_at', 'updated_at'] },
   { table: 'method_link', columns: ['method_id', 'kind', 'ref_id', 'label', 'book_id', 'created_at'] },
@@ -157,7 +157,7 @@ export function renderMarkdown(doc: ExportDoc): string {
         const artifactIds = (t.artifact ?? []).filter((row) => row.attempt_id === attempt.id).map((row) => row.id);
         for (const version of (t.artifact_version ?? []).filter((row) => artifactIds.includes(row.artifact_id))) {
           const content = parse<{ fields?: Record<string, string>; paragraphs?: string[]; scenes?: Array<Record<string, string>> }>(version.snapshot, {});
-          out.push(`**${version.frozen ? '冻结' : version.label as string} · ${version.created_at as string}**`, '');
+          out.push(`**${version.frozen ? '定稿' : version.label as string} · ${version.created_at as string}**`, '');
           if (content.fields) for (const [key, value] of Object.entries(content.fields)) if (value.trim()) out.push(`- ${key}：${value}`);
           if (content.paragraphs) for (const paragraph of content.paragraphs) if (paragraph.trim()) out.push(paragraph, '');
           if (content.scenes) content.scenes.forEach((scene, index) => {

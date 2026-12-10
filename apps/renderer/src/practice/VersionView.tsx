@@ -6,7 +6,7 @@ import { useExercise, useVersion } from './data';
 
 const when = (iso: string): string => new Date(iso).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-/** 回看旧版：完整快照，只读（S6 验收 3）；可与当前比较、基于它新建一轮 */
+/** 回看旧版：完整快照，只读；可与当前比较、基于它新建一轮 */
 export function VersionView({ exerciseId, versionId }: { exerciseId: string; versionId: string }) {
   const exercise = useExercise(exerciseId);
   const version = useVersion(versionId);

@@ -1,4 +1,4 @@
--- S2: 镜头、运行、工具调用、节点、关系、证据
+-- 镜头、运行、工具调用、节点、关系、证据
 
 CREATE TABLE lens (
   id         TEXT PRIMARY KEY,

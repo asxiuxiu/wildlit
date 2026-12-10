@@ -1,5 +1,5 @@
--- S5：练习定义、作答轮次、用户产物、反馈
--- 新增产物类型只改 artifact.kind 的取值，不改这几张表（S5-4）。AI 只写 feedback，不写 artifact（S5-6）。
+-- 练习定义、作答轮次、用户产物、反馈
+-- 新增产物类型只改 artifact.kind 的取值，不改这几张表。AI 只写 feedback，不写 artifact。
 
 -- 删除来源分析不删除练习：book_id、source_id 不设外键，来源快照存在 source_snapshot（PRAC-005）
 CREATE TABLE exercise (
@@ -51,7 +51,7 @@ CREATE TABLE feedback (
 );
 CREATE INDEX idx_feedback_attempt ON feedback(attempt_id, created_at);
 
--- 防代写扫描丢弃的条目：用于调提示词，不上报、不外传（S5 §4.4）
+-- 防代写扫描丢弃的条目：用于调提示词，不上报、不外传
 CREATE TABLE feedback_violation (
   id          TEXT PRIMARY KEY,
   feedback_id TEXT NOT NULL REFERENCES feedback(id) ON DELETE CASCADE,

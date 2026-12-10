@@ -21,8 +21,8 @@ const ORDER: MethodField[] = ['name', 'claim', 'appliesWhen', 'notWhen', 'explan
 const errorText = (error: unknown): string => (error instanceof ApiError ? error.message : '保存失败，请重试');
 
 /**
- * 方法编辑器（S7 §1）：「主张」「不适用条件」「我的解释」与名称必填，缺项不允许保存并标出缺哪项。
- * 初值只取用户自己的文字（结论正文与条件）；采纳 AI 建议时表单是空的，建议只在右侧作参考（S7 §2）。
+ * 方法编辑器：「主张」「不适用条件」「我的解释」与名称必填，缺项不允许保存并标出缺哪项。
+ * 初值只取用户自己的文字（结论正文与条件）；采纳 AI 建议时表单是空的，建议只在右侧作参考。
  */
 export function MethodEditor({ source, methodId, draftId, back }: { source?: MethodSourceRef; methodId?: string; draftId?: string; back?: View }) {
   const setView = useUi((state) => state.setView);

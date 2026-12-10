@@ -2,7 +2,7 @@ import type { ExerciseConstraints, FeedbackTarget, HardCheck } from '@inkframe/s
 import { matchHeading } from '../text/heading';
 
 /**
- * 机器校验（S5 §4.1）：只做能数清楚的事——字数、章节数、视角、字段完整、禁用捷径。
+ * 机器校验：只做能数清楚的事——字数、章节数、视角、字段完整、禁用捷径。
  * 不调用模型，不给分；每条都写明规则、实际值、要求值和位置。
  */
 

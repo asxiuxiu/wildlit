@@ -24,7 +24,7 @@ const fieldText = (key: string, value: unknown, typeLabel: (type: string) => str
 const LABEL: Record<string, string> = { title: '标题', summaryMd: '摘要', type: '类型', attrs: '属性', review: '审阅' };
 
 /**
- * 乐观锁冲突（S4 §4.3）：说明发生了什么，给出「查看差异 / 覆盖 / 取消」。不自动合并（S4-5）。
+ * 乐观锁冲突：说明发生了什么，给出「查看差异 / 覆盖 / 取消」。不自动合并。
  * 取消不丢你的草稿：编辑框保持打开，可以对照当前版本重新改。
  */
 export function ConflictDialog({ mine, current, typeLabel, busy, onOverwrite, onCancel }: ConflictDialogProps) {

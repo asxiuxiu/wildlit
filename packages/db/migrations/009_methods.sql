@@ -1,4 +1,4 @@
--- S7：方法库。用户方法与 AI 建议草稿分两张表（METH-006）：
+-- 方法库。用户方法与 AI 建议草稿分两张表（METH-006）：
 -- method 只由用户的保存接口写入，origin 只能是 user；AI 只写 method_draft。
 
 CREATE TABLE method (

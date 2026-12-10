@@ -35,7 +35,7 @@ function fromDraft(fields: AttrField[], draft: AttrDraft): Record<string, unknow
 }
 
 /**
- * 编辑节点（S4 §4.1）：标题 2–40 字、摘要 0–600 字、类型限本镜头、属性按类型字段。
+ * 编辑节点：标题 2–40 字、摘要 0–600 字、类型限本镜头、属性按类型字段。
  * 保存带乐观锁；冲突时弹出对话框，不自动合并，草稿保留在这里。
  */
 export function NodeEditor({ node, types, onDone }: NodeEditorProps) {

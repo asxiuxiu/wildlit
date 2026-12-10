@@ -5,8 +5,8 @@ import { HttpError, badRequest, notFound } from '../http';
 import { assertWritable, currentContent, exerciseOfAttempt, getAttempt, kindOrThrow, parseContent } from './practice';
 
 /**
- * S6：版本、冻结、重写、比较、结束练习、复盘、自动保存恢复。
- * 版本只增、存完整快照；冻结后这一轮只读；重写新建一轮，内容由服务端从用户自己的版本复制，不经过客户端（防预填仍只对空白轮生效）。
+ * 版本、定稿、重写、比较、结束练习、复盘、自动保存恢复。
+ * 版本只增、存完整快照；定稿后这一轮只读；重写新建一轮，内容由服务端从用户自己的版本复制，不经过客户端（防预填仍只对空白轮生效）。
  * 全部 GET 纯读，不调用模型（G7）。
  */
 
@@ -16,7 +16,7 @@ function parseSnapshot(kind: ArtifactKind, raw: string): ArtifactContent {
   return parsed.content;
 }
 
-/** 同一轮里第几次提交：冻结快照单独叫「冻结」 */
+/** 同一轮里第几次提交：定稿快照单独叫「定稿」 */
 function versionLabel(row: VersionRow, siblings: VersionRow[]): string {
   if (row.frozen) return '定稿';
   const index = siblings.filter((item) => !item.frozen && item.seq <= row.seq).length;
@@ -65,8 +65,8 @@ export function reopenAttempt(repos: Repos, attemptId: string): Attempt {
 }
 
 /**
- * 冻结：存一条 frozen 快照，此后这一轮只读（S6 §1）。
- * 编辑中的一轮带上界面里的最新内容（与提交一样不和自动保存赛跑）；已提交的一轮冻结最近一次提交的内容。
+ * 定稿：存一条 frozen 快照，此后这一轮只读。
+ * 编辑中的一轮带上界面里的最新内容（与提交一样不和自动保存赛跑）；已提交的一轮定稿最近一次提交的内容。
  */
 export function freezeAttempt(repos: Repos, attemptId: string, content?: unknown): { versionId: string } {
   const { attempt, exercise, spec } = exerciseOfAttempt(repos, attemptId);
@@ -85,7 +85,7 @@ export function freezeAttempt(repos: Repos, attemptId: string, content?: unknown
 }
 
 /**
- * 重写 = 新建一轮（round + 1），内容从用户自己的某个版本复制作为初值；旧轮关闭、所有版本只读（S6 §1、§6）。
+ * 重写 = 新建一轮（round + 1），内容从用户自己的某个版本复制作为初值；旧轮关闭、所有版本只读（§6）。
  * 省略 fromVersionId 时取最新一轮的当前内容。已有编辑中的一轮时拒绝，不覆盖它。
  */
 export function rewriteExercise(repos: Repos, exerciseId: string, fromVersionId?: string): { attemptId: string; round: number } {
@@ -136,7 +136,7 @@ export function writeReview(repos: Repos, attemptId: string, body: string): { re
   return { reviewedAt: text ? at : null };
 }
 
-/** 丢弃自动保存：清空 attempt.autosave，内容回到这一轮的初值或上一次提交（S6 §3） */
+/** 丢弃自动保存：清空 attempt.autosave，内容回到这一轮的初值或上一次提交 */
 export function discardAutosave(repos: Repos, attemptId: string): Attempt {
   const { attempt, exercise } = exerciseOfAttempt(repos, attemptId);
   assertWritable(attempt, exercise);
@@ -171,7 +171,7 @@ function resolveSide(repos: Repos, ref: string): ResolvedSide {
   return { side: { ref, label: `第 ${row.round} 轮 · ${version.label}`, round: row.round, frozen: row.frozen, live: false }, content: parseSnapshot(kind, row.snapshot), exerciseId, kind };
 }
 
-/** 两版比较（S6 §2）：结构产物按字段路径，正文按段落；方向是 left → right */
+/** 两版比较：结构产物按字段路径，正文按段落；方向是 left → right */
 export function compareVersions(repos: Repos, leftRef: string, rightRef: string): Comparison {
   const left = resolveSide(repos, leftRef);
   const right = resolveSide(repos, rightRef);

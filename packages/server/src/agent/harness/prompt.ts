@@ -9,7 +9,7 @@ export interface PromptContext {
   chapterTo: number;
   totalChars: number;
   depth?: RunDepth;
-  /** 重新检查：用户对某个已有节点起疑，下层已变化（S4 §5.2） */
+  /** 重新检查：用户对某个已有节点起疑，下层已变化 */
   target?: RecheckTarget;
   /** 自由提问：读者自己的问题（LENS-080） */
   question?: string;

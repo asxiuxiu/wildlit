@@ -8,7 +8,7 @@ export function machineCheck(kind: ArtifactKind, content: ArtifactContent, spec:
   return [...def.check(content, spec), ...checkCommon(def.segments(content), spec.constraints, def.constraints)];
 }
 
-/** 反馈只能指向产物里真实存在的字段或段落（S5-3） */
+/** 反馈只能指向产物里真实存在的字段或段落 */
 export function isValidTarget(kind: ArtifactKind, content: ArtifactContent, target: FeedbackTarget): boolean {
   return getArtifactDef(kind).segments(content).some((segment) => (
     target.kind === 'field' ? segment.target.kind === 'field' && segment.target.path === target.path : segment.target.kind === 'paragraph' && segment.target.index === target.index

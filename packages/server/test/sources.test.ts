@@ -64,7 +64,7 @@ async function call<T>(
   return { status: response.status, data, raw };
 }
 
-describe('S1 · 模型来源', () => {
+describe('模型来源', () => {
   it('GET /v1/providers/presets 读取数据目录里的个人预设，只返回协议已实现的部分', async () => {
     const harness = await startHarness();
     writeFileSync(

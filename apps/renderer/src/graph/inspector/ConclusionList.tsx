@@ -18,7 +18,7 @@ interface ConclusionListProps {
 }
 
 /**
- * 我的结论（S4 §三）：与 AI 草稿视觉分开——实心圆「我」、左侧实线、独立区块。
+ * 我的结论：与 AI 草稿视觉分开——实心圆「我」、左侧实线、独立区块。
  * 可挂多条候选解释（DEC-047），主结论用 ● 标出，切换只改 primary 位。
  */
 export function ConclusionList({ node, onWrite }: ConclusionListProps) {

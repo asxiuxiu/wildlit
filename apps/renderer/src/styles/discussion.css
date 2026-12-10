@@ -1,4 +1,4 @@
-/* S4 讨论、结论、编辑、修订、失效提示。只用语义令牌，1px 分隔，浮层才有阴影。 */
+/* 讨论、结论、编辑、修订、失效提示。只用语义令牌，1px 分隔，浮层才有阴影。 */
 
 .textarea { width: 100%; min-height: 64px; padding: 7px 9px; border: 1px solid var(--if-border-strong); border-radius: var(--radius-control); background: var(--if-raised); color: var(--if-text); font-size: 12.5px; line-height: 20px; resize: vertical; }
 .textarea:focus-visible, .input:focus-visible, .select:focus-visible { outline: 2px solid var(--if-accent); outline-offset: 1px; }

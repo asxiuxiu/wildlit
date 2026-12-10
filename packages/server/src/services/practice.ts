@@ -28,9 +28,9 @@ import { buildRunGraph } from './graph';
 import { modelFailure } from './modelFailure';
 
 /**
- * 练习（S5）。写入路径：
- * - exercise / attempt / artifact 只由用户的显式操作写入，artifact 从空白开始（防预填，S5 §2.3）；
- * - feedback 由反馈生成写入，从不碰 artifact（S5-6）。
+ * 练习。写入路径：
+ * - exercise / attempt / artifact 只由用户的显式操作写入，artifact 从空白开始（防预填）；
+ * - feedback 由反馈生成写入，从不碰 artifact。
  * 读取路径（GET）不调用模型（G7）。
  */
 
@@ -38,8 +38,8 @@ const prefillRejected = (): HttpError => new HttpError(400, 'PREFILL_REJECTED', 
 const locked = (): HttpError => new HttpError(409, 'ATTEMPT_LOCKED', '这一轮已经提交：点「继续修改」后再改');
 
 /**
- * 作答能不能改（S6 §6）：练习已结束、这一轮已关闭或已冻结都拦截，冻结时提示新建一轮。
- * allowSubmitted：冻结与「继续修改」也接受已提交的一轮。
+ * 作答能不能改：练习已结束、这一轮已关闭或已定稿都拦截，定稿时提示新建一轮。
+ * allowSubmitted：定稿与「继续修改」也接受已提交的一轮。
  */
 export function assertWritable(attempt: AttemptRow, exercise: ExerciseRow, allowSubmitted = false): void {
   if (exercise.status === 'closed') throw new HttpError(409, 'EXERCISE_CLOSED', '这个练习已结束，只能查看');
@@ -94,7 +94,7 @@ interface ResolvedSource {
   nodes: Array<{ id: string; type: string; typeLabel: string; title: string; summary: string; attrs: Record<string, unknown> }>;
   conclusion: string | null;
   snapshot: ExerciseSourceSnapshot;
-  /** 从方法出发：预填目标与反馈关注（S7 §3） */
+  /** 从方法出发：预填目标与反馈关注 */
   method?: { name: string; claim: string; notWhen: string; focus: string[] };
 }
 
@@ -365,7 +365,7 @@ function startFeedback(repos: Repos, attemptId: string, versionId: string | null
 }
 
 /**
- * 提交：内容定稿进产物并存一条完整快照版本（S6 §1）→ 机器校验（不调用模型）→ 落一条 pending 反馈并立即返回；
+ * 提交：内容定稿进产物并存一条完整快照版本→ 机器校验（不调用模型）→ 落一条 pending 反馈并立即返回；
  * 模型部分在后台针对这个版本生成，界面轮询 GET /feedback。
  */
 export function submitAttempt(repos: Repos, attemptId: string, content: unknown, deps: FeedbackDeps = {}): { feedbackId: string } {

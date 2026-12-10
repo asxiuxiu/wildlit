@@ -24,7 +24,7 @@ function viewOf(item: RecentWork | RecoveryPoint): View {
 }
 
 /**
- * 记录（原型 S8-22、SET-001、SET-003）：最近工作、恢复点、延迟复测。
+ * 记录（SET-001、SET-003）：最近工作、恢复点、延迟复测。
  * 只列真实发生过的事，不打卡、不排名、不推送；复测只在用户点了才创建。
  */
 export function RecordsPage() {

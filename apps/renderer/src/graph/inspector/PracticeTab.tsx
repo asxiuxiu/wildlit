@@ -3,7 +3,7 @@ import { useExercises } from '../../practice/data';
 import { openCreateExercise } from '../../practice/start';
 import { useUi } from '../../store';
 
-/** 检查器「练习」：从这个节点出发的练习，与新建入口（S5 §2.1） */
+/** 检查器「练习」：从这个节点出发的练习，与新建入口 */
 export function PracticeTab({ node }: { node: GraphNode }) {
   const exercises = useExercises({ sourceKind: 'node', sourceId: node.id });
   const setView = useUi((state) => state.setView);

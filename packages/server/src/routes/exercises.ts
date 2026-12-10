@@ -33,7 +33,7 @@ export function registerExerciseRoutes(router: Router, ctx: AppContext): void {
     return createAttempt(ctx.repos, request.params.id!, parsed.data.content);
   });
 
-  // 重写：新建一轮，内容由服务端从用户自己的版本复制（S6 §1）
+  // 重写：新建一轮，内容由服务端从用户自己的版本复制
   router.post('/v1/exercises/:id/rewrite', (request) => {
     const parsed = RewriteRequestSchema.safeParse(request.body ?? {});
     if (!parsed.success) throw badRequest('重写请求不合法', parsed.error.issues);
@@ -44,6 +44,6 @@ export function registerExerciseRoutes(router: Router, ctx: AppContext): void {
 
   router.get('/v1/exercises/:id/versions', (request) => listExerciseVersions(ctx.repos, request.params.id!));
 
-  // 启动时扫描未提交的自动保存（S6 §3）
+  // 启动时扫描未提交的自动保存
   router.get('/v1/practice/recovery', () => listRecovery(ctx.repos));
 }

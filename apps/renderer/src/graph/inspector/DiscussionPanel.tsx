@@ -17,7 +17,7 @@ interface DiscussionPanelProps {
 }
 
 /**
- * 节点讨论（S4 §2.2）：在检查器内替换内容区，顶部保留节点标题栏。
+ * 节点讨论：在检查器内替换内容区，顶部保留节点标题栏。
  * 讨论只写消息；「证据不足，我保留原判断」只把审阅改为有争议，不碰摘要与结论。
  */
 export function DiscussionPanel({ node, bookId, onBack, onConclude }: DiscussionPanelProps) {

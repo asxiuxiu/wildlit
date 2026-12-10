@@ -1,7 +1,7 @@
 import type { QuickAsk } from '../schemas/discussion';
 
 /**
- * 快捷提问：按钮只把预填文字放进输入框并聚焦，不直接发送，用户可以改（S4 §2.1）。
+ * 快捷提问：按钮只把预填文字放进输入框并聚焦，不直接发送，用户可以改。
  * hint 随请求带给服务端，作为这一轮回复的侧重点，不替代用户原话。
  */
 export interface QuickPrompt {

@@ -27,7 +27,7 @@ function toMessage(row: RawMessageRow): MessageRow {
   return { id: row.id, threadId: row.thread_id, role: row.role, authorModel: row.author_model, content: row.content, refs: row.refs, status: row.status, at: row.at };
 }
 
-/** 消息只增不改（S4 §2.3）：这里没有 update / delete */
+/** 消息只增不改：这里没有 update / delete */
 export class MessageRepo {
   constructor(private readonly db: Db) {}
 

@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname } from 'node:path';
 
 /**
- * 诊断日志（S8 §4）：只允许事件名、错误码、耗时、计数、版本号（SET-007）。
+ * 诊断日志：只允许事件名、错误码、耗时、计数、版本号（SET-007）。
  * 结构上就没有放正文、密钥、请求头、路径的字段：DiagEvent 只有这几项，code 只接受「点分小写英文 + 大写错误码」。
  * 环形缓冲 5000 条，落 JSON Lines；不自动上传，用户手动导出才生成文件。
  */

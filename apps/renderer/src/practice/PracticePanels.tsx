@@ -16,7 +16,7 @@ const clock = (iso: string): string => new Date(iso).toLocaleString('zh-CN', { m
 
 export interface PracticeLocation { exerciseId: string; attemptId?: string; versionId?: string; compare?: { left: string; right: string } }
 
-/** 版本轨：按轮分组，最新一轮在上；每轮下列出冻结快照、各次提交和自动保存恢复点（原型 S6-18、S6-19） */
+/** 版本轨：按轮分组，最新一轮在上；每轮下列出定稿版本、各次提交和自动保存恢复点 */
 function VersionRail({ exercise, location }: { exercise: Exercise; location: PracticeLocation }) {
   const setView = useUi((state) => state.setView);
   const versions = useVersions(exercise.id);

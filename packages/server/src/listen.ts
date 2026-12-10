@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 /**
  * fetch 规范（WHATWG Fetch「bad port」）与 Chromium 都拒绝连接这些端口：渲染层会报 ERR_UNSAFE_PORT，Node 的 fetch 报「bad port」。
  * Windows 的动态端口范围可以从 1024 开始（`netsh int ipv4 show dynamicport tcp`），listen(0) 偶尔就会分到其中之一，
- * 表现为本地服务明明在跑、界面却连不上（S8 §0.2 的偶发问题，已复现）。
+ * 表现为本地服务明明在跑、界面却连不上（已复现）。
  */
 export const FETCH_BAD_PORTS: ReadonlySet<number> = new Set([
   1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102, 103, 104, 109, 110, 111, 113, 115, 117, 119, 123, 135, 137, 139, 143,

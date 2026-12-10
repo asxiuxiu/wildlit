@@ -13,7 +13,7 @@ interface StaleBannerProps {
 }
 
 /**
- * 可能过期提示条（S4 §5.2）：不是弹窗。说明哪几个下层变了；
+ * 可能过期提示条：不是弹窗。说明哪几个下层变了；
  * 「确认仍有效」只更新下层快照，内容一个字不改；「重新检查」发起局部运行，先确认范围。
  */
 export function StaleBanner({ node, nodes, onSelect, onRecheck }: StaleBannerProps) {

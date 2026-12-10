@@ -1,14 +1,14 @@
 import { z } from 'zod';
 
 /**
- * S7：方法库。用户方法与 AI 建议草稿物理分开（method / method_draft 两张表、两条写入路径），
- * AI 只写 method_draft；方法只由用户的保存接口写入（METH-006、S7 §6）。
+ * 方法库。用户方法与 AI 建议草稿物理分开（method / method_draft 两张表、两条写入路径），
+ * AI 只写 method_draft；方法只由用户的保存接口写入（METH-006）。
  */
 
 export const METHOD_NAME_MAX = 40;
 export const METHOD_TEXT_MAX = 1200;
 
-/** 方法里不得携带可执行脚本或模板语法（S7 §6）：标签、模板占位、脚本协议一律拒绝 */
+/** 方法里不得携带可执行脚本或模板语法：标签、模板占位、脚本协议一律拒绝 */
 export const METHOD_FORBIDDEN_SYNTAX = /<\s*\/?\s*[a-z!][^>]*>|\{\{|\}\}|\$\{|<%|%>|\{%|%\}|javascript:/i;
 
 const plain = (max: number) => z.string().max(max).refine((value) => !METHOD_FORBIDDEN_SYNTAX.test(value), { message: '不能包含标签、模板占位或脚本' });
@@ -29,7 +29,7 @@ export const METHOD_FIELD_LABELS = {
 } as const;
 export type MethodField = keyof typeof METHOD_FIELD_LABELS;
 
-/** 「主张」「不适用条件」「我的解释」必填（S7 §1），名称也必填才能在库里找到 */
+/** 「主张」「不适用条件」「我的解释」必填，名称也必填才能在库里找到 */
 export const METHOD_REQUIRED_FIELDS: MethodField[] = ['name', 'claim', 'notWhen', 'explanation'];
 
 /** 保存请求：字段先按最大长度与禁用语法校验；缺项由服务端逐项指出（400 METHOD_INCOMPLETE，detail.missing） */

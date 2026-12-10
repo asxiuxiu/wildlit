@@ -80,7 +80,7 @@ export function NodeInspector({ graph, model, lensId, scope, loading, onCollapse
     try {
       const result = await api.removeEvidence(node.id, target.id, reason || undefined);
       refreshNode(node.runId, result.node);
-      // 5 秒内可撤销（S4 §九 #11）；之后也能在「修订」里撤回
+      // 5 秒内可撤销；之后也能在「修订」里撤回
       showToast({ message: '已移除证据', action: { label: '撤销', run: async () => refreshNode(node.runId, (await api.restoreEvidence(node.id, target.id)).node) } });
     } catch (err) {
       showToast({ message: `移除失败：${errorText(err)}` });

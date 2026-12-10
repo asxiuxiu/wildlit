@@ -45,7 +45,7 @@ function TagInput({ values, onChange, placeholder, label, testId }: { values: st
 }
 
 /**
- * 新建练习（S5 §2.2，原型 S5-15）：来源 | 可编辑定义 | 开始前确认。
+ * 新建练习：来源 | 可编辑定义 | 开始前确认。
  * 默认值由镜头与节点类型推导，全部可改；点「开始练习」才创建练习和第一轮空白作答（PRAC-031）。
  */
 export function CreateExercise({ source, back }: { source: PracticeSource; back?: View }) {

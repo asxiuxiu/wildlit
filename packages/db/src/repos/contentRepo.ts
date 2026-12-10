@@ -1,7 +1,7 @@
 import type { Db } from '../driver';
 
 /**
- * 正文仓储：只有 INSERT，没有 update / delete 方法（S0-2）。
+ * 正文仓储：只有 INSERT，没有 update / delete 方法。
  * 数据库层还有 content_no_update 触发器兜底。
  */
 export class ContentRepo {

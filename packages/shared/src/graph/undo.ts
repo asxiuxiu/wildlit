@@ -1,6 +1,6 @@
 import { UndoTokenSchema, type UndoToken } from '../schemas/graph';
 
-/** 跳转栈最多 20 层（S3 §三.4），超出时丢弃最早的一层。 */
+/** 跳转栈最多 20 层，超出时丢弃最早的一层。 */
 export const JUMP_STACK_LIMIT = 20;
 
 export function pushToken(stack: readonly UndoToken[], token: UndoToken): UndoToken[] {

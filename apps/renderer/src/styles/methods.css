@@ -1,4 +1,4 @@
-/* ── S7 方法库：筛选、列表、详情、编辑器、AI 建议草稿区 ── */
+/* ── 方法库：筛选、列表、详情、编辑器、AI 建议草稿区 ── */
 
 .filter-options { display: flex; flex-direction: column; gap: 1px; }
 .filter-option { width: 100%; min-height: 28px; padding: 0 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-radius: 6px; color: var(--if-text); font-size: 12px; text-align: left; transition: background var(--if-motion-instant), color var(--if-motion-instant); }

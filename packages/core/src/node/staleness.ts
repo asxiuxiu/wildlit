@@ -1,7 +1,7 @@
 import { CHILD_RELATION, childrenHash, contentHash, type HashableNode } from '../graph/validity';
 
 /**
- * 失效计算（S4 §五）。
+ * 失效计算。
  *
  * 上层只看「下层的内容」和「下层自己记录的子快照」，不看下层当前重算的值：
  *   link(child)    = (edge.type, content_hash(child), stored_children_hash(child))

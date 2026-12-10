@@ -85,7 +85,7 @@ test(`真实模型 · 界面边跑边看（${model?.presetKey ?? ''} · ${model?
     await win.keyboard.press('Backspace');
     await expect(win.getByTestId('node-inspector')).toBeVisible();
 
-    // S4：在桌面应用里和真实模型讨论这个节点：快捷提问预填 → 发送 → 流式回复 → 引用可跳或标未定位
+    // 讨论：在桌面应用里和真实模型讨论这个节点：快捷提问预填 → 发送 → 流式回复 → 引用可跳或标未定位
     await win.getByTestId('quick-basis').click();
     await expect(win.getByTestId('composer-input')).toBeFocused();
     await win.getByTestId('composer-send').click();
@@ -105,7 +105,7 @@ test(`真实模型 · 界面边跑边看（${model?.presetKey ?? ''} · ${model?
       await expect(win.getByTestId('discussion-panel')).toBeVisible();
     }
 
-    // S5：从这个节点创建练习，填开篇结构提交，等真实模型的反馈出现，点一条「定位」
+    // 练习：从这个节点创建练习，填开篇结构提交，等真实模型的反馈出现，点一条「定位」
     await win.getByTestId('inspector-tab-practice').click();
     await win.getByTestId('practice-from-node').click();
     await win.getByTestId('create-start').click();

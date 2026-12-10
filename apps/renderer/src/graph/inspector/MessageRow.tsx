@@ -3,7 +3,7 @@ import type { MessageRef, ThreadMessage } from '@inkframe/shared';
 import { StateGlyph } from '../StateBadges';
 import { shortTime } from '../labels';
 
-/** 把 [[原文]] 渲染成引文；refs 给出时按出现顺序编号，未定位的标出来（S4-6） */
+/** 把 [[原文]] 渲染成引文；refs 给出时按出现顺序编号，未定位的标出来 */
 export function renderContent(text: string, refs: MessageRef[] | null, base = 0): ReactNode[] {
   const out: ReactNode[] = [];
   let index = 0;
@@ -38,7 +38,7 @@ interface MessageRowProps {
   footer?: ReactNode;
 }
 
-/** 消息不加气泡、不加头像：行首「你 / AI · 模型」标签 + 留白；用户消息左侧 2px 实线（S4 §2.2） */
+/** 消息不加气泡、不加头像：行首「你 / AI · 模型」标签 + 留白；用户消息左侧 2px 实线 */
 export function MessageRow({ message, streaming = false, pending, onJump, footer }: MessageRowProps) {
   const mine = message.role === 'user';
   const refs = streaming ? null : message.refs;

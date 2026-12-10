@@ -8,7 +8,7 @@ import { compareVersions, discardAutosave, freezeAttempt, getVersionDetail, list
 export function registerAttemptRoutes(router: Router, ctx: AppContext): void {
   router.get('/v1/attempts/:id', (request) => getAttempt(ctx.repos, request.params.id!));
 
-  // 防预填：只接受空白产物（S5 §2.3）
+  // 防预填：只接受空白产物
   router.post('/v1/attempts/:id/artifacts', (request) => {
     const parsed = CreateArtifactRequestSchema.safeParse(request.body);
     if (!parsed.success) throw badRequest('产物不合法', parsed.error.issues);

@@ -2,7 +2,7 @@ import { ARTIFACT_KIND_LABELS, type ArtifactContent, type ArtifactKind, type Exe
 import { artifactPromptText } from '@inkframe/core';
 
 /**
- * 练习反馈的提示词（S5 §4.1）：结构观察 + 主观效果，带产物全文、练习定义、参考证据摘要。
+ * 练习反馈的提示词：结构观察 + 主观效果，带产物全文、练习定义、参考证据摘要。
  * 硬性条件已由程序算好，模型只看结果、不重算。第一层防代写写在规则里，第二层见 feedbackGuard.ts。
  */
 

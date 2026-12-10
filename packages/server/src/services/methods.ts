@@ -24,9 +24,9 @@ import { buildRunGraph } from './graph';
 import { modelFailure } from './modelFailure';
 
 /**
- * 方法库（S7）。两条写入路径物理分开：
+ * 方法库。两条写入路径物理分开：
  * - method / method_link 只由用户的保存、编辑、关联接口写入（origin = user）；
- * - method_draft 只由 AI 建议写入，「采纳并编辑」时表单是空的，用户重写后才走上一条路径（METH-006、S7 §2）。
+ * - method_draft 只由 AI 建议写入，「采纳并编辑」时表单是空的，用户重写后才走上一条路径（METH-006）。
  * GET 纯读，不调用模型（G7）；AI 只在 POST /v1/methods/suggest 发生。
  */
 
@@ -164,7 +164,7 @@ function caseGroups(repos: Repos, links: MethodLinkRow[]): MethodCaseGroup[] {
   return [...groups.values()];
 }
 
-/** 从方法发起分析时预选：第一个还在的关联节点的镜头，与它的证据所在章（S7 §3） */
+/** 从方法发起分析时预选：第一个还在的关联节点的镜头，与它的证据所在章 */
 function analysisHint(repos: Repos, links: MethodLinkRow[]): MethodDetail['analysisHint'] {
   for (const link of links) {
     const nodeId = link.kind === 'node' ? link.refId : link.kind === 'conclusion' ? repos.conclusions.get(link.refId)?.targetId : undefined;
@@ -201,7 +201,7 @@ export function listMethods(repos: Repos, filter: { q?: string | null; sourceKin
   });
 }
 
-/** 必填项逐项指出（S7 验收 2）：缺「不适用条件」等直接拒绝，不替用户补 */
+/** 必填项逐项指出：缺「不适用条件」等直接拒绝，不替用户补 */
 function checkFields(fields: MethodFields): MethodFields {
   const trimmed = Object.fromEntries((Object.keys(METHOD_FIELD_LABELS) as Array<keyof MethodFields>).map((key) => [key, fields[key].trim()])) as MethodFields;
   const missing = METHOD_REQUIRED_FIELDS.filter((key) => !trimmed[key]);

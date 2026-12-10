@@ -106,7 +106,7 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
   const placeInput = useMemo(() => fullFlow.nodes.map((node) => ({ id: node.id, chapterOrdinal: node.chapterOrdinal, height: heights.get(node.id) ?? 76 })), [fullFlow, heights]);
   latestFlow.current = { flow: fullFlow, titles, place: placeInput };
 
-  // 首次：读库命中直接用；未命中才在 worker 里布局并写库（S3-5）
+  // 首次：读库命中直接用；未命中才在 worker 里布局并写库
   useEffect(() => {
     if (!view.loaded || laidOut.current) return;
     laidOut.current = true;

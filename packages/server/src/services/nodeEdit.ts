@@ -5,7 +5,7 @@ import { HttpError, badRequest, notFound } from '../http';
 import { anchorIn, buildGraphNode } from './graph';
 
 /**
- * 用户对节点的显式编辑（S4 §四）。每次编辑写一条 node_revision；AI 草稿不经过这里。
+ * 用户对节点的显式编辑。每次编辑写一条 node_revision；AI 草稿不经过这里。
  * 读取路径不调用本文件的任何写函数（G6）。
  */
 
@@ -78,7 +78,7 @@ function applyContent(repos: Repos, node: NodeRow, patch: PatchNodeRequest, op: 
 export function patchNode(repos: Repos, nodeId: string, patch: PatchNodeRequest, ifUnmodifiedSince: string | undefined): GraphNode {
   const node = requireNode(repos, nodeId);
   if (!ifUnmodifiedSince) throw new HttpError(428, 'BAD_REQUEST', '编辑卡片需要带 If-Unmodified-Since（卡片的 updatedAt）');
-  // 乐观锁：不匹配就返回当前版本，不自动合并（S4-5）
+  // 乐观锁：不匹配就返回当前版本，不自动合并
   if (ifUnmodifiedSince !== node.updatedAt) throw new StaleWriteError(view(repos, nodeId));
   applyContent(repos, node, patch, 'edit');
   return view(repos, nodeId);
@@ -104,7 +104,7 @@ export function listRevisions(repos: Repos, nodeId: string): NodeRevision[] {
   });
 }
 
-/** 回滚本身也是一条修订（S4 §4.2）；字段编辑回到修改前，证据与关系做反向操作 */
+/** 回滚本身也是一条修订；字段编辑回到修改前，证据与关系做反向操作 */
 export function revertRevision(repos: Repos, nodeId: string, revisionId: string): GraphNode {
   const node = requireNode(repos, nodeId);
   const row = repos.revisions.get(revisionId);
@@ -250,7 +250,7 @@ function runStaleness(repos: Repos, runId: string) {
   );
 }
 
-/** 「确认仍有效」：只把下层快照更新为当前值，内容一个字不改，也不推进 updated_at（S4 §5.2） */
+/** 「确认仍有效」：只把下层快照更新为当前值，内容一个字不改，也不推进 updated_at */
 export function ackFresh(repos: Repos, nodeId: string): GraphNode {
   const node = requireNode(repos, nodeId);
   const current = runStaleness(repos, node.runId).get(nodeId);

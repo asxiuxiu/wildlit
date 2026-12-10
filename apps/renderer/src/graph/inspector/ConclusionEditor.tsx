@@ -10,7 +10,7 @@ const REVIEWS: ConclusionReview[] = ['confirmed', 'discussing', 'needs_reread', 
 
 interface ConclusionEditorProps {
   node: GraphNode;
-  /** 有值时编辑自己已写的结论；新建时正文从空开始，不预填 AI 措辞（S4-2） */
+  /** 有值时编辑自己已写的结论；新建时正文从空开始，不预填 AI 措辞 */
   editing?: Conclusion;
   messageCount: number;
   onClose: () => void;

@@ -27,7 +27,7 @@ function toRevision(row: RawRevisionRow): NodeRevisionRow {
   return { id: row.id, nodeId: row.node_id, seq: row.seq, op: row.op, patch: row.patch, before: row.before, note: row.note, at: row.at };
 }
 
-/** 每次用户编辑写一条（S4 §4.2）；AI 草稿不写这里，它在 tool_call 里。只增不改。 */
+/** 每次用户编辑写一条；AI 草稿不写这里，它在 tool_call 里。只增不改。 */
 export class NodeRevisionRepo {
   constructor(private readonly db: Db) {}
 

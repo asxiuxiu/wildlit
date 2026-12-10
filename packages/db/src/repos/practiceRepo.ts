@@ -99,7 +99,7 @@ const toVersion = (row: Raw): VersionRow => ({
 const VERSION_SELECT = 'SELECT v.*, af.attempt_id, af.kind, at.round FROM artifact_version v JOIN artifact af ON af.id = v.artifact_id JOIN attempt at ON at.id = af.attempt_id';
 
 /**
- * 练习的表。artifact 只由用户的作答接口写入；feedback 由反馈生成写入，两条路径互不交叉（S5-6）。
+ * 练习的表。artifact 只由用户的作答接口写入；feedback 由反馈生成写入，两条路径互不交叉。
  */
 export class PracticeRepo {
   constructor(private readonly db: Db) {}
@@ -135,7 +135,7 @@ export class PracticeRepo {
     return this.getAttempt(id)!;
   }
 
-  /** 新一轮开始或练习结束：之前的轮次只读（S6 §1） */
+  /** 新一轮开始或练习结束：之前的轮次只读 */
   closeAttempts(exerciseId: string, exceptId?: string): void {
     this.db.prepare('UPDATE attempt SET closed_at = ? WHERE exercise_id = ? AND closed_at IS NULL AND id IS NOT ?').run(now(), exerciseId, exceptId ?? null);
   }
@@ -163,7 +163,7 @@ export class PracticeRepo {
     return at;
   }
 
-  /** 启动时扫描：编辑中、有自动保存、未关闭（S6 §3） */
+  /** 启动时扫描：编辑中、有自动保存、未关闭 */
   listRecoverable(): Array<AttemptRow & { exerciseTitle: string; kind: string }> {
     const rows = this.db.prepare(`SELECT at.*, ex.title AS exercise_title, af.kind AS kind FROM attempt at
       JOIN exercise ex ON ex.id = at.exercise_id LEFT JOIN artifact af ON af.attempt_id = at.id
@@ -172,7 +172,7 @@ export class PracticeRepo {
     return rows.map((row) => ({ ...toAttempt(row), exerciseTitle: row.exercise_title as string, kind: (row.kind as string | null) ?? '' }));
   }
 
-  /** 版本只增：每次提交、冻结各一条完整快照；seq 在同一产物内递增 */
+  /** 版本只增：每次提交、定稿各一条完整快照；seq 在同一产物内递增 */
   insertVersion(artifactId: string, snapshot: string, frozen: boolean, label: string): VersionRow {
     const id = newId('av');
     const last = this.db.prepare('SELECT MAX(seq) AS seq FROM artifact_version WHERE artifact_id = ?').get(artifactId) as { seq: number | null };

@@ -2,9 +2,9 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { api, exerciseFromNode, kill, launch, noHorizontalOverflow, open, prepareAnalyzed, shots, size } from './helpers';
 
-test('S6：多次提交成版本、冻结拦截、基于版本重写、字段比较、回看旧版、强杀后恢复提示、结束练习', async () => {
+test('版本：多次提交成版本、定稿拦截、基于版本重写、字段比较、回看旧版、强杀后恢复提示、结束练习', async () => {
   test.setTimeout(120_000);
-  const prepared = await prepareAnalyzed('s6');
+  const prepared = await prepareAnalyzed('versions');
   let { app, win } = prepared;
   try {
     const exerciseId = await exerciseFromNode(win, prepared.runId, '被数到的会是谁');
@@ -28,7 +28,7 @@ test('S6：多次提交成版本、冻结拦截、基于版本重写、字段比
     await expect(rail.getByTestId('version-1-2')).toContainText('提交 2');
     await expect(rail.getByTestId('version-1-1')).toContainText('提交 1');
 
-    // 验收 5：冻结后再编辑被拦截，提示新建一轮
+    // 验收 5：定稿后再编辑被拦截，提示新建一轮
     await win.getByTestId('attempt-freeze').click();
     await win.getByRole('button', { name: '定稿', exact: true }).click();
     await expect(win.getByTestId('attempt-readonly-note')).toContainText('要改请基于它新建一轮');
@@ -38,7 +38,7 @@ test('S6：多次提交成版本、冻结拦截、基于版本重写、字段比
     expect(blocked.status).toBe(409);
     expect(blocked.data.error.code).toBe('ATTEMPT_FROZEN');
 
-    // 验收 1：重写生成第 2 轮，内容来自冻结版本；第 1 轮保留只读
+    // 验收 1：重写生成第 2 轮，内容来自定稿版本；第 1 轮保留只读
     await win.getByTestId('attempt-rewrite').click();
     await expect(rail.getByTestId('round-2')).toContainText('当前草稿');
     await expect(rail.getByTestId('round-1')).toContainText('已关闭');
@@ -48,7 +48,7 @@ test('S6：多次提交成版本、冻结拦截、基于版本重写、字段比
     await win.getByTestId('opening-firstConflict').blur();
     await expect(win.getByTestId('save-state')).toContainText('自动保存于');
 
-    // 验收 2、6：比较冻结快照与当前草稿，字段级变化方向正确
+    // 验收 2、6：比较定稿快照与当前草稿，字段级变化方向正确
     await win.getByTestId('open-compare').click();
     await expect(win.getByTestId('compare-left')).toHaveValue(/.+/);
     await expect(win.getByTestId('compare-summary')).toContainText('1 处修改 · 1 处删除');

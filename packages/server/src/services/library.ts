@@ -58,7 +58,7 @@ export function inspectFile(
     throw new HttpError(400, 'FILE_NOT_FOUND', '选择的不是一个文件');
   }
 
-  // 导入各步耗时进诊断日志（S8 §0.2：偶发卡在「正在解析…」时能看出是哪一步）
+  // 导入各步耗时进诊断日志（偶发卡在「正在解析…」时能看出是哪一步）
   let mark = performance.now();
   const step = (code: string, count?: number): void => {
     const now = performance.now();

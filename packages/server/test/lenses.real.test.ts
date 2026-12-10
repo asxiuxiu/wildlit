@@ -13,7 +13,7 @@ import { runHarness } from '../src/agent/harness/run';
 import { buildRunGraph } from '../src/services/graph';
 
 /**
- * 真实模型跑测（@real-model）：章纲与场景、自由提问两个内置拆法。只断言可判定的结构事实（G13）：
+ * 真实模型跑测（@real-model）：章纲与场景、自由提问两个内置拆法。只断言可判定的结构事实（G12）：
  * 运行完成、类型齐全、按章计数不超上限、证据全部可定位；内容好坏由人看报告。
  */
 const CORPUS = resolve(__dirname, '../../../corpus/《极道天魔》作者：滚开.txt');

@@ -10,7 +10,7 @@ import { attemptKey, invalidatePractice, recoveryKey, useAttemptDrafts, useRecov
 const clock = (iso: string): string => new Date(iso).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 /**
- * 启动时扫描未提交的自动保存（S6 §3）：内容已经恢复在作答区里，这里只说明一次，
+ * 启动时扫描未提交的自动保存：内容已经恢复在作答区里，这里只说明一次，
  * 不擅自覆盖、不跳转；用户可以去继续编辑，或丢弃自动保存（清空该字段，回到这一轮的起点）。
  */
 export function RecoveryBanner() {

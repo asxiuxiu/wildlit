@@ -18,7 +18,7 @@ export function registerThreadRoutes(router: Router, ctx: AppContext): void {
   router.post('/v1/threads', (request) => {
     const parsed = CreateThreadRequestSchema.safeParse(request.body);
     if (!parsed.success) throw badRequest('讨论对象不合法', parsed.error.issues);
-    if (parsed.data.targetKind !== 'node') throw badRequest('当前阶段只支持在卡片上讨论');
+    if (parsed.data.targetKind !== 'node') throw badRequest('目前只支持在卡片上讨论');
     const node = ctx.repos.nodes.get(parsed.data.targetId);
     if (!node) throw notFound('卡片不存在');
     return toSummary(ctx.repos.threads.ensure({ bookId: node.bookId, targetKind: 'node', targetId: node.id }));

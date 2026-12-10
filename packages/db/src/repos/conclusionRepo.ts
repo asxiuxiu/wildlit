@@ -48,7 +48,7 @@ function toConclusion(row: RawConclusionRow): ConclusionRow {
 const ACTIVE = 'c.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM conclusion n WHERE n.supersedes = c.id)';
 
 /**
- * 用户结论只由用户的显式操作写入（S4 §2.3）。AI 与讨论路径不引用这个仓储的写方法。
+ * 用户结论只由用户的显式操作写入。AI 与讨论路径不引用这个仓储的写方法。
  */
 export class ConclusionRepo {
   constructor(private readonly db: Db) {}

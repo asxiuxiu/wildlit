@@ -10,7 +10,7 @@ import { SelectionAsk } from './SelectionAsk';
 import { ReturnBar } from './ReturnBar';
 import { SearchPanel } from './SearchPanel';
 
-/** 跳转后目标段落距阅读区顶部的距离（S3 §三.2：不贴边） */
+/** 跳转后目标段落距阅读区顶部的距离（不贴边） */
 const JUMP_OFFSET = 120;
 let highlightSeq = 0;
 

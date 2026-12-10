@@ -20,7 +20,7 @@ const useMethodFilter = create<{ filter: MethodFilter; set: (patch: MethodFilter
 
 const errorText = (error: unknown): string => (error instanceof ApiError ? error.message : '操作失败，请重试');
 
-/** 左侧：搜索、来源、关联书籍（原型 S7-20） */
+/** 左侧：搜索、来源、关联书籍 */
 export function MethodFilters() {
   const filter = useMethodFilter((state) => state.filter);
   const setFilter = useMethodFilter((state) => state.set);
@@ -86,7 +86,7 @@ function MethodList() {
       {methods.isLoading ? <section className="panel"><div className="list-skeleton">{[80, 60, 70].map((width) => <div key={width} className="skeleton" style={{ width: `${width}%`, height: 48 }} />)}</div></section> : null}
       {methods.isError ? <section className="panel empty" role="alert"><p>没能读取方法库。</p><button type="button" className="btn" onClick={() => void methods.refetch()}>重试</button></section> : null}
       {methods.data && methods.data.length === 0 ? (
-        <section className="panel future-content">
+        <section className="panel intro-content">
           <Mochi />
           <div>
             <h2>{filtered ? '没有符合筛选的方法' : '还没有方法'}</h2>
@@ -158,7 +158,7 @@ function AnalyzeButton({ method }: { method: MethodDetail }) {
   );
 }
 
-/** 方法详情（原型 S7-21）：主张、条件、我的解释、按书分组的关联案例；从方法发起分析或练习 */
+/** 方法详情：主张、条件、我的解释、按书分组的关联案例；从方法发起分析或练习 */
 function MethodDetailView({ methodId }: { methodId: string }) {
   const method = useMethod(methodId);
   const setView = useUi((state) => state.setView);
@@ -227,7 +227,7 @@ function MethodDetailView({ methodId }: { methodId: string }) {
   );
 }
 
-/** 右侧：AI 建议草稿区，与已保存的方法物理分开；「采纳并编辑」进编辑器时表单是空的（S7 §2） */
+/** 右侧：AI 建议草稿区，与已保存的方法物理分开；「采纳并编辑」进编辑器时表单是空的 */
 export function DraftsPanel() {
   const drafts = useMethodDrafts();
   const list = drafts.data ?? [];

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * S8：备份、恢复、导出、导入、诊断、工作区状态。
+ * 备份、恢复、导出、导入、诊断、工作区状态。
  * 备份与导出不含 API Key、源文件路径、数据库路径、日志、临时文件、搜索索引（SET-006）。
  */
 
@@ -34,7 +34,7 @@ export type BackupSummary = z.infer<typeof BackupSummarySchema>;
 export const CreateBackupResponseSchema = BackupSummarySchema.extend({ ms: z.number().int() });
 export type CreateBackupResponse = z.infer<typeof CreateBackupResponseSchema>;
 
-/** 恢复：必须给一个新目录，不覆盖当前工作区（S8 §2） */
+/** 恢复：必须给一个新目录，不覆盖当前工作区 */
 export const RestoreRequestSchema = z.object({
   /** 备份文件：备份目录里的文件名，或用户选的完整路径 */
   backup: z.string().min(1),
@@ -89,8 +89,8 @@ export const ImportResultSchema = z.object({
 });
 export type ImportResult = z.infer<typeof ImportResultSchema>;
 
-/** 导出与备份前列给用户看的包含项 / 排除项（原型 S8-24） */
-export const EXPORT_INCLUDES = ['参考原文与章节归属', '分析运行、节点、关系与证据', 'AI 草稿与用户结论', '讨论、方法、练习与冻结版本', '可读文本（Markdown）与结构 JSON'] as const;
+/** 导出与备份前列给用户看的包含项 / 排除项 */
+export const EXPORT_INCLUDES = ['参考原文与章节归属', '分析运行、节点、关系与证据', 'AI 草稿与用户结论', '讨论、方法、练习与定稿版本', '可读文本（Markdown）与结构 JSON'] as const;
 export const EXPORT_EXCLUDES = ['API Key 与请求头', '源文件与数据库的完整路径', '日志、临时文件与搜索索引', '视图状态（面板、缩放、折叠）', '任何云端凭据'] as const;
 
 export const DiagnosticsSummarySchema = z.object({
@@ -122,7 +122,7 @@ export type WorkspaceStatus = z.infer<typeof WorkspaceStatusSchema>;
 export const MaintenanceResultSchema = z.object({ ok: z.boolean(), ms: z.number().int(), count: z.number().int() });
 export type MaintenanceResult = z.infer<typeof MaintenanceResultSchema>;
 
-/* ---------- S8 · 记录：最近工作与恢复点 ---------- */
+/* ---------- 记录：最近工作与恢复点 ---------- */
 
 export const RecentWorkSchema = z.object({
   kind: z.enum(['run', 'attempt', 'method', 'reading']),
@@ -155,7 +155,7 @@ export type RecoveryPoint = z.infer<typeof RecoveryPointSchema>;
 export const RecordsResponseSchema = z.object({
   recent: z.array(RecentWorkSchema),
   recovery: z.array(RecoveryPointSchema),
-  /** 可以手动复测的练习：最近一轮已提交或冻结、练习未结束（SET-003，只手动） */
+  /** 可以手动复测的练习：最近一轮已提交或定稿、练习未结束（SET-003，只手动） */
   retestable: z.array(z.object({ exerciseId: z.string(), title: z.string(), rounds: z.number().int(), lastAt: z.string() })),
 });
 export type RecordsResponse = z.infer<typeof RecordsResponseSchema>;

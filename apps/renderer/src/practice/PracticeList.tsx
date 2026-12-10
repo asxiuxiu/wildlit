@@ -30,7 +30,7 @@ export function PracticeList() {
       {exercises.isLoading ? <section className="panel"><div className="list-skeleton">{[80, 60, 70].map((width) => <div key={width} className="skeleton" style={{ width: `${width}%`, height: 32 }} />)}</div></section> : null}
       {exercises.isError ? <section className="panel empty" role="alert"><p>没能读取练习列表。</p><button type="button" className="btn" onClick={() => void exercises.refetch()}>重试</button></section> : null}
       {exercises.data && list.length === 0 ? (
-        <section className="panel future-content">
+        <section className="panel intro-content">
           <Mochi />
           <div>
             <h2>还没有练习</h2>

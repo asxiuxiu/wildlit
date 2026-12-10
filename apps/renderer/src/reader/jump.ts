@@ -5,7 +5,7 @@ import { useGraphUi } from '../graph/state';
 import { useUi } from '../store';
 
 /**
- * 跳转与返回协议（S3 §三）。
+ * 跳转与返回协议。
  * goto：先把分析现场快照为 UndoToken 压栈（最多 20 层），再让阅读器定位到证据。
  * back：弹栈并恢复章节、滚动、焦点、画布与视图；全程不触发任何 AI 请求（GRAPH-025）。
  */
@@ -18,7 +18,7 @@ export function goto(input: {
   focus: UndoToken['focus']['kind'];
 }): UndoToken | null {
   const target = input.evidence[input.index];
-  // 待定位证据绝不跳转，也不猜「最像」的位置（S3-4）
+  // 待定位证据绝不跳转，也不猜「最像」的位置
   if (!target || !target.located || !target.anchor) return null;
   const graph = useGraphUi.getState();
   const ui = useUi.getState();

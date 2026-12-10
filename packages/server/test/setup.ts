@@ -2,7 +2,7 @@ import { Server } from 'node:net';
 import { FETCH_BAD_PORTS } from '../src/listen';
 
 /**
- * 测试里的本地服务与假模型都用 listen(0)；分到 fetch 禁用的端口时 fetch 直接报「bad port」（S8 §0.2）。
+ * 测试里的本地服务与假模型都用 listen(0)；分到 fetch 禁用的端口时 fetch 直接报「bad port」。
  * 这里让 listen(0) 分到禁用端口时自动换一个，测试代码不用各自处理。产品代码走 src/listen.ts。
  */
 const original = Server.prototype.listen;

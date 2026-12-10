@@ -10,7 +10,7 @@ import { locateInBook } from './nodeEdit';
 import { isSecretError, secretUnreadableMessage } from './modelFailure';
 
 /**
- * 节点讨论（S4 §二）。只写 message 表：用户消息先落库，AI 回复结束（或被停止）后整条落库。
+ * 节点讨论。只写 message 表：用户消息先落库，AI 回复结束（或被停止）后整条落库。
  * 讨论从不改节点、结论、练习（DEC-045）。
  */
 
@@ -64,7 +64,7 @@ export function contextInputFor(repos: Repos, nodeId: string, history: MessageRo
 }
 
 /**
- * 回复中的 [[ ]] 逐个定位：先在分析范围内，再全书逐字。定位不到的降级为「未定位」，不给跳转（S4-6）。
+ * 回复中的 [[ ]] 逐个定位：先在分析范围内，再全书逐字。定位不到的降级为「未定位」，不给跳转。
  * 与节点已有证据重合时带上 evidenceId。
  */
 export function resolveRefs(repos: Repos, nodeId: string, content: string): MessageRef[] {

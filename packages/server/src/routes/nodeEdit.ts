@@ -10,7 +10,7 @@ function parse<T>(schema: { safeParse: (value: unknown) => { success: true; data
   return parsed.data;
 }
 
-/** 节点编辑（S4 §四）：全部是用户显式发起的写操作，每次写 node_revision */
+/** 节点编辑：全部是用户显式发起的写操作，每次写 node_revision */
 export function registerNodeEditRoutes(router: Router, ctx: AppContext): void {
   router.patch('/v1/nodes/:id', (request) => {
     const patch = parse(PatchNodeRequestSchema, request.body, '卡片修改不合法');

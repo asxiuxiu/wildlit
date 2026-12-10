@@ -1,4 +1,4 @@
-/* S3 分析工作台：索引 + 三视图 + 检查器 + 运行坞。只用语义令牌，1px 分隔，无装饰阴影。 */
+/* 分析工作台：索引 + 三视图 + 检查器 + 运行坞。只用语义令牌，1px 分隔，无装饰阴影。 */
 
 :root { --minimap-mask: color-mix(in srgb, var(--if-app) 72%, transparent); --stale-stripe: color-mix(in srgb, var(--if-warning) 8%, transparent); }
 

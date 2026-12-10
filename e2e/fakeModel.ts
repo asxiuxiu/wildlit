@@ -109,7 +109,7 @@ export async function startFakeModel(stepDelayMs = 350, streamDelayMs = 90): Pro
       }, stepDelayMs);
     });
   });
-  // 本地服务用 Node 的 fetch 调它：避开 fetch 禁用的端口（S8 §0.2）
+  // 本地服务用 Node 的 fetch 调它：避开 fetch 禁用的端口
   const { listenLocal } = await import('../packages/server/src/listen');
   const port = await listenLocal(server);
   return { baseUrl: `http://127.0.0.1:${port}/v1`, close: () => new Promise((resolve) => server.close(() => resolve())) };

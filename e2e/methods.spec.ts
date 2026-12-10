@@ -2,12 +2,12 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { api, noHorizontalOverflow, prepareAnalyzed, shots, size } from './helpers';
 
-test('S7：从结论保存方法、缺项拒绝、AI 建议只进草稿区、采纳时表单为空、从方法发起练习与分析', async () => {
+test('方法：从结论保存方法、缺项拒绝、AI 建议只进草稿区、采纳时表单为空、从方法发起练习与分析', async () => {
   test.setTimeout(120_000);
-  const prepared = await prepareAnalyzed('s7');
+  const prepared = await prepareAnalyzed('methods');
   const { app, win } = prepared;
   try {
-    // 准备：在「被数到的会是谁」上写一条结论（S4 已覆盖界面）
+    // 准备：在「被数到的会是谁」上写一条结论（界面由 discussion.spec.ts 覆盖）
     const graph = (await api<{ nodes: Array<{ id: string; title: string }> }>(win, 'GET', `/v1/runs/${prepared.runId}/graph`)).data;
     const node = graph.nodes.find((item) => item.title === '被数到的会是谁')!;
     const thread = (await api<{ id: string }>(win, 'POST', '/v1/threads', { targetKind: 'node', targetId: node.id })).data;

@@ -23,7 +23,7 @@ function launch(dataDir: string): Promise<ElectronApplication> {
   });
 }
 
-test('S0：导入合成书、拆分合并重命名、阅读与位置恢复', async () => {
+test('书库与阅读：导入合成书、拆分合并重命名、阅读与位置恢复', async () => {
   mkdirSync(shots, { recursive: true });
   const dataDir = mkdtempSync(join(tmpdir(), 'inkframe-e2e-'));
 

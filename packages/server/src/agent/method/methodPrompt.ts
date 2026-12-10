@@ -1,7 +1,7 @@
 import { METHOD_FORBIDDEN_SYNTAX, METHOD_NAME_MAX, type MethodDraftPayload } from '@inkframe/shared';
 
 /**
- * AI 方法建议（S7 §2）：只产出草稿，写进 method_draft；用户「采纳并编辑」时表单是空的，要自己重写。
+ * AI 方法建议：只产出草稿，写进 method_draft；用户「采纳并编辑」时表单是空的，要自己重写。
  * 「我的解释」不让模型写：那是用户自己的理解。
  */
 export const METHOD_SUGGEST_SYSTEM = `你在帮一位写作者整理可复用的写作方法。他拆书时写了结论、讨论过，或做完练习写了复盘。你根据这些材料起草一条方法建议，他会自己判断、自己重写后才保存。

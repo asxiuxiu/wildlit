@@ -34,7 +34,7 @@ export const SourceSummarySchema = z.object({
   baseUrl: z.string().url(),
   hasKey: z.boolean(),
   maskedKey: z.string().nullable(),
-  /** 保存过 Key 但现在解不开（S8 §0.1）：设置里标出，要重新填写 */
+  /** 保存过 Key 但现在解不开：设置里标出，要重新填写 */
   keyUnreadable: z.boolean().optional(),
   hasDevKey: z.boolean().optional(),
   models: z.array(ModelInfoSchema),

@@ -66,7 +66,7 @@ interface PlaceInput {
 }
 
 /**
- * 增量放置：已有坐标一律不动，只给新节点找位置（S3 §六，护栏 S3-5）。
+ * 增量放置：已有坐标一律不动，只给新节点找位置。
  * 同章节点叠在该章列的下方；新章接在前一章列的右侧。
  */
 export function placeNew(existing: Positions, all: PlaceInput[], fallbackAnchor?: string): Positions {

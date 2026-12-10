@@ -6,7 +6,7 @@ import { startRun } from '../agent/harness/run';
 import { discussionModel } from '../services/discussion';
 import { ackFresh, lensOfNode } from '../services/nodeEdit';
 
-/** 失效提示的两个动作（S4 §5.2）：重新检查发起局部运行；确认仍有效只更新下层快照 */
+/** 失效提示的两个动作：重新检查发起局部运行；确认仍有效只更新下层快照 */
 export function registerRecheckRoutes(router: Router, ctx: AppContext): void {
   router.post('/v1/nodes/:id/ack-fresh', (request) => {
     const node = ackFresh(ctx.repos, request.params.id!);

@@ -33,7 +33,7 @@ export function useFeedback(attemptId: string | undefined, enabled: boolean, ver
   });
 }
 
-/** 版本只增、快照不可变：列表随提交/冻结失效，单个版本永久缓存 */
+/** 版本只增、快照不可变：列表随提交/定稿失效，单个版本永久缓存 */
 export function useVersions(exerciseId: string | undefined) {
   return useQuery({ queryKey: versionsKey(exerciseId ?? ''), queryFn: () => api.listVersions(exerciseId!), enabled: exerciseId !== undefined, staleTime: 10_000 });
 }
@@ -79,7 +79,7 @@ export interface AttemptDraft {
   recovered: boolean;
 }
 
-/** 自动保存：3 秒防抖或失焦（S5 §3.1）。每次输入同时写本机备份，进程被杀也只丢最后一次按键之后的内容 */
+/** 自动保存：3 秒防抖或失焦。每次输入同时写本机备份，进程被杀也只丢最后一次按键之后的内容 */
 export const AUTOSAVE_DELAY_MS = 3000;
 
 const backupKey = (attemptId: string): string => `inkframe:attempt:${attemptId}`;

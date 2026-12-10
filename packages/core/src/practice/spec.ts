@@ -2,7 +2,7 @@ import type { ArtifactKind, ExerciseConstraints, ExerciseSpec } from '@inkframe/
 import { registeredArtifactKinds } from './artifacts/registry';
 
 /**
- * 练习默认值推导（S5 §2.2）：由镜头 exerciseHooks + 节点类型给出训练目标、产物、限制、反馈关注，用户都能改。
+ * 练习默认值推导：由镜头 exerciseHooks + 节点类型给出训练目标、产物、限制、反馈关注，用户都能改。
  * 纯函数，不调用模型；AI 建议练习是 P1（PRAC-030），不在这里。
  */
 

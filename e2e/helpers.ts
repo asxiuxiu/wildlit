@@ -68,7 +68,7 @@ export async function prepareAnalyzed(prefix: string, env: Record<string, string
   const model = await startFakeModel(10, 10);
   const app = await launch(dataDir, env);
   const win = await open(app);
-  // 首次保存 API Key 要等系统主密钥落盘（S8 §0.1，约 10 秒内），和导入并行，不让每个用例都干等
+  // 首次保存 API Key 要等系统主密钥落盘（约 10 秒内），和导入并行，不让每个用例都干等
   const sourcePromise = api<{ id: string }>(win, 'POST', '/v1/sources', { name: 'fake', protocol: 'openai-chat', baseUrl: model.baseUrl, apiKey: 'test-key', models: [{ id: 'fake-model', displayName: 'Fake', contextWindow: null }] });
   await win.getByTestId('import-book').click();
   await win.getByTestId('choose-file').click();
@@ -87,7 +87,7 @@ export async function prepareAnalyzed(prefix: string, env: Record<string, string
   return { dataDir, model, app, win, sourceId: source.id, runId: run.runId, bookId };
 }
 
-/** 经接口从一个节点建练习并开始第 1 轮（新建练习的界面由 S5 用例覆盖） */
+/** 经接口从一个节点建练习并开始第 1 轮（新建练习的界面由 practice.spec.ts 覆盖） */
 export async function exerciseFromNode(win: Page, runId: string, title: string): Promise<string> {
   const graph = (await api<{ nodes: Array<{ id: string; title: string }> }>(win, 'GET', `/v1/runs/${runId}/graph`)).data;
   const node = graph.nodes.find((item) => item.title === title)!;

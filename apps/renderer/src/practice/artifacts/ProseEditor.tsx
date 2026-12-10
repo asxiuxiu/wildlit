@@ -47,7 +47,7 @@ const ParagraphRow = memo(function ParagraphRow({ id, index, text, readOnly, reg
 });
 
 /**
- * 正文：段落列表，不做加粗、斜体、标题（S5-5）。段号 §n 悬停或聚焦时显示。
+ * 正文：段落列表，不做加粗、斜体、标题。段号 §n 悬停或聚焦时显示。
  * Enter 在光标处拆段，段首 Backspace 合入上一段，段尾 Delete 合入下一段；粘贴多行按行拆段。
  */
 export function ProseEditor({ content, readOnly, onChange, onBlur }: ProseEditorProps) {

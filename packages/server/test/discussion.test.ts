@@ -118,7 +118,7 @@ function fingerprint(repos: Repos, tables = ['node', 'edge', 'evidence', 'conclu
 const graphOf = async (context: Context) => (await context.call<RunGraphResponse>('GET', `/v1/runs/${context.runId}/graph`)).data;
 const nodeOf = async (context: Context, id: string): Promise<GraphNode> => (await graphOf(context)).nodes.find((node) => node.id === id)!;
 
-describe('S4 讨论', () => {
+describe('讨论', () => {
   it('讨论 → 结论 → 节点显示「我」：三表各自只有自己的写入，讨论不改节点（G6 回归）', async () => {
     const context = await setup();
     const before = fingerprint(context.repos);
@@ -127,7 +127,7 @@ describe('S4 讨论', () => {
     const done = events.find((event) => event.t === 'done')!;
     if (done.t !== 'done') throw new Error('unreachable');
     expect(done.message).toMatchObject({ role: 'ai', authorModel: 'fake-model', status: 'complete', content: REPLY.join('') });
-    // 真实引文定位并认出是节点已有证据；假引文降级为未定位（S4-6）
+    // 真实引文定位并认出是节点已有证据；假引文降级为未定位
     const [real, fake] = done.message.refs;
     expect(real).toMatchObject({ quote: REAL, located: true, anchor: { chapterOrdinal: 1 } });
     expect(real!.evidenceId).toBe(context.repos.evidence.listByNode(context.opening.id)[0]!.id);
@@ -191,7 +191,7 @@ describe('S4 讨论', () => {
   });
 });
 
-describe('S4 用户结论', () => {
+describe('用户结论', () => {
   it('多候选并存、切主候选只改 primary 位；删主候选后其余升为主；编辑正文保留旧行', async () => {
     const context = await setup();
     const thread = (await context.call<{ id: string }>('POST', '/v1/threads', { targetKind: 'node', targetId: context.opening.id })).data;
@@ -215,7 +215,7 @@ describe('S4 用户结论', () => {
   });
 });
 
-describe('S4 节点编辑', () => {
+describe('节点编辑', () => {
   it('改类型与摘要：生效并写修订，可看修改前、可回滚（回滚也是一条修订）', async () => {
     const context = await setup();
     const node = await nodeOf(context, context.opening.id);
@@ -281,7 +281,7 @@ describe('S4 节点编辑', () => {
   });
 });
 
-describe('S4 失效提示', () => {
+describe('失效提示', () => {
   it('改子节点后父节点可能过期并指出是哪个下层；确认仍有效后提示消失，摘要字节级不变', async () => {
     const context = await setup();
     const parent = context.expectation.id;
@@ -336,7 +336,7 @@ describe('S4 失效提示', () => {
   });
 });
 
-describe('S4 审阅统计', () => {
+describe('审阅统计', () => {
   it('按角度、深度、模型分组；只计 AI 节点；读取前后库字节不变', async () => {
     const context = await setup();
     const { repos } = context;
@@ -362,7 +362,7 @@ describe('S4 审阅统计', () => {
   });
 });
 
-describe('S4 重新检查运行', () => {
+describe('重新检查运行', () => {
   it('提示词只要求目标角度，建一个节点即可 conclude；旧节点不被改动', async () => {
     const context = await setup();
     const { repos } = context;

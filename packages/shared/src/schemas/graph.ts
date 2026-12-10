@@ -144,7 +144,7 @@ export type ViewStateResponse = z.infer<typeof ViewStateResponseSchema>;
 export const ViewKeySchema = z.enum(['1', '2', '3']);
 export type ViewKey = z.infer<typeof ViewKeySchema>;
 
-/** 跳转前的现场快照；back 用它恢复章节、滚动、焦点、画布与视图（S3 §三）。 */
+/** 跳转前的现场快照；back 用它恢复章节、滚动、焦点、画布与视图。 */
 export const UndoTokenSchema = z.object({
   bookId: z.string(),
   runId: z.string().nullable(),

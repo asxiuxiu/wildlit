@@ -50,10 +50,10 @@ type Graph = { runId: string; nodes: Array<{ id: string; title: string; type: st
 const card = (win: Page, title: string) => win.locator('.node-card', { hasText: title });
 const inspector = (win: Page) => win.getByTestId('node-inspector');
 
-test('S4：讨论、我的结论、编辑与修订、失效提示、冲突、审阅统计、重开保留', async () => {
+test('讨论与结论：讨论、我的结论、编辑与修订、失效提示、冲突、审阅统计、重开保留', async () => {
   test.setTimeout(300_000);
   mkdirSync(shots, { recursive: true });
-  const dataDir = mkdtempSync(join(tmpdir(), 'inkframe-e2e-s4-'));
+  const dataDir = mkdtempSync(join(tmpdir(), 'inkframe-e2e-discussion-'));
   const model = await startFakeModel(60, 90);
   let app = await launch(dataDir);
   try {

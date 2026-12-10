@@ -73,7 +73,7 @@ function LensTable({ lensKey, version, name }: { lensKey: string; version: numbe
   );
 }
 
-/** 设置 · 镜头（S4 §4.4）：按角度看审阅状态的数量。只读，不打分、不排名，不下「镜头好坏」的结论 */
+/** 设置 · 镜头：按角度看审阅状态的数量。只读，不打分、不排名，不下「镜头好坏」的结论 */
 export function LensStatsPage() {
   const lenses = useLensList();
   return (

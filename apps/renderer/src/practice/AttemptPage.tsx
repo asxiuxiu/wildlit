@@ -44,7 +44,7 @@ export function ArtifactBody({ kind, content, readOnly, onChange, onBlur }: { ki
 
 type Pending = { kind: 'submit'; missing: string[] } | { kind: 'freeze' } | { kind: 'close' };
 
-/** 中央：作答区。编辑中可写、自动保存；提交、冻结、关闭后同一布局只读，反馈可定位到这里 */
+/** 中央：作答区。编辑中可写、自动保存；提交、定稿、关闭后同一布局只读，反馈可定位到这里 */
 export function AttemptPage({ exerciseId, attemptId: requested }: { exerciseId: string; attemptId?: string }) {
   const exercise = useExercise(exerciseId);
   const attemptId = useCurrentAttemptId(exercise.data, requested);

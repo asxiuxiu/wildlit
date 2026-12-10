@@ -13,7 +13,7 @@ import { buildRunGraph } from '../src/services/graph';
 import { contextInputFor, discussNode } from '../src/services/discussion';
 
 /**
- * 真实模型跑测（@real-model）· S4 讨论与重新检查：本机配了 dev key 与真实书时运行。
+ * 真实模型跑测（@real-model）· 讨论与重新检查：本机配了 dev key 与真实书时运行。
  * 只断言可判定的事实：回复完成、引文标记被逐个定位或降级、讨论不改节点；回答好不好由人读报告。
  */
 const CORPUS = resolve(__dirname, '../../../corpus/《极道天魔》作者：滚开.txt');

@@ -51,10 +51,10 @@ async function noHorizontalOverflow(win: Page): Promise<void> {
 
 const card = (win: Page, title: string) => win.locator('.node-card', { hasText: title });
 
-test('S5：从节点创建练习、空白作答、自动保存与强杀恢复、提交反馈三段、定位、防预填与防代写、多选入口', async () => {
+test('练习：从卡片创建练习、空白作答、自动保存与强杀恢复、提交反馈三段、定位、防预填与防代写、多选入口', async () => {
   test.setTimeout(150_000);
   mkdirSync(shots, { recursive: true });
-  const dataDir = mkdtempSync(join(tmpdir(), 'inkframe-e2e-s5-'));
+  const dataDir = mkdtempSync(join(tmpdir(), 'inkframe-e2e-practice-'));
   const model = await startFakeModel(30, 30);
   let app = await launch(dataDir);
   try {
@@ -117,7 +117,7 @@ test('S5：从节点创建练习、空白作答、自动保存与强杀恢复、
     win = await app.firstWindow();
     await win.waitForLoadState('domcontentloaded');
     await size(app, 1440, 900);
-    // 强杀前保存的 API Key 仍可解（S8 §0.1）：下面的提交直接拿到模型反馈
+    // 强杀前保存的 API Key 仍可解：下面的提交直接拿到模型反馈
     expect((await api<Array<{ id: string; keyUnreadable?: boolean; hasKey: boolean }>>(win, 'GET', '/v1/sources')).data.find((item) => item.id === source.id)).toMatchObject({ hasKey: true, keyUnreadable: false });
     await win.getByRole('button', { name: '练习', exact: true }).click();
     await win.getByTestId(`practice-row-${exerciseId}`).click();

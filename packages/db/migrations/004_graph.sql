@@ -1,4 +1,4 @@
--- S3：节点三轴（DEC-046）、写入时子节点哈希、视图状态、运行事件日志
+-- 节点三轴（DEC-046）、写入时子节点哈希、视图状态、运行事件日志
 -- 旧列 node.status 保留不删（迁移只增），新代码不再读它。
 
 ALTER TABLE node ADD COLUMN origin TEXT NOT NULL DEFAULT 'ai';

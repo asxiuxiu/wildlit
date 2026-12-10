@@ -56,7 +56,7 @@ async function submit(context: Awaited<ReturnType<typeof setup>>, attemptId: str
   return (await context.call<Feedback>('GET', `/v1/attempts/${attemptId}/feedback`)).data;
 }
 
-describe('S6 版本、重写与比较', () => {
+describe('版本、重写与比较', () => {
   it('提交即存完整快照；继续修改后再提交生成第二个版本，反馈各自挂在版本上', async () => {
     const context = await setup();
     const first = await submit(context, context.attemptId, fields({ opening: '他醒来时嘴里全是铁锈味。', expectation: '读者想知道他能否脱身' }));
@@ -78,7 +78,7 @@ describe('S6 版本、重写与比较', () => {
     expect((await context.call<Feedback>('GET', `/v1/attempts/${context.attemptId}/feedback?versionId=${versions[0]!.id}`)).data.id).toBe(first.id);
   });
 
-  it('验收 1、3、5：重写生成第 2 轮、第 1 轮完整保留只读；冻结后再编辑被拦截并提示新建一轮', async () => {
+  it('验收 1、3、5：重写生成第 2 轮、第 1 轮完整保留只读；定稿后再编辑被拦截并提示新建一轮', async () => {
     const context = await setup();
     await submit(context, context.attemptId, fields({ opening: '第一轮开篇', firstConflict: '狱卒搜身' }));
     const frozen = await context.call<{ versionId: string }>('POST', `/v1/attempts/${context.attemptId}/freeze`);
@@ -94,7 +94,7 @@ describe('S6 版本、重写与比较', () => {
       expect(blocked.data.error.code).toBe('ATTEMPT_FROZEN');
       expect(blocked.data.error.message).toContain('新建一轮');
     }
-    // 冻结后产物在库里也改不了
+    // 定稿后产物在库里也改不了
     expect(() => context.repos.db.prepare("UPDATE artifact SET content = '{}' WHERE attempt_id = ?").run(context.attemptId)).toThrow(/frozen/);
 
     // 只能基于本练习自己的版本
@@ -113,7 +113,7 @@ describe('S6 版本、重写与比较', () => {
     expect(again.data.error.code).toBe('ATTEMPT_EDITING');
   });
 
-  it('验收 2、6：开篇按字段比较方向正确；冻结快照与当前草稿不同', async () => {
+  it('验收 2、6：开篇按字段比较方向正确；定稿快照与当前草稿不同', async () => {
     const context = await setup();
     await submit(context, context.attemptId, fields({ opening: '开篇', expectation: '读者想知道他能否脱身', firstConflict: '狱卒搜身' }));
     const frozen = (await context.call<{ versionId: string }>('POST', `/v1/attempts/${context.attemptId}/freeze`)).data.versionId;

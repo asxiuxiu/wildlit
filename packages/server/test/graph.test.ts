@@ -80,7 +80,7 @@ async function readSse(base: string, token: string, runId: string, after = 0): P
   return text.split('\n').filter((line) => line.startsWith('data: ')).map((line) => JSON.parse(line.slice(6)) as RunEvent);
 }
 
-describe('S3 图谱接口', () => {
+describe('图谱接口', () => {
   it('GET graph：三轴、证据锚点、段号，三投影节点集合一致', async () => {
     const context = await setup();
     await play(context);

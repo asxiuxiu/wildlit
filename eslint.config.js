@@ -11,7 +11,6 @@ module.exports = tseslint.config(
       '**/node_modules/**',
       '**/*.d.ts',
       'e2e/.artifacts/**',
-      'e2e/.debug/**',
       'coverage/**',
     ],
   },

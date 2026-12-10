@@ -70,8 +70,8 @@ function HardSection({ kind, hard }: { kind: ArtifactKind; hard: HardCheck[] }) 
 }
 
 /**
- * 反馈三段（S5 §4.3）：硬性条件 / 结构观察 / 主观效果，再加「需要你自己判断」。
- * 段间 1px 分隔线，不用卡片；没有总分、星级、雷达图（S5-2）；每条都能定位（S5-3）。
+ * 反馈三段：硬性条件 / 结构观察 / 主观效果，再加「需要你自己判断」。
+ * 段间 1px 分隔线，不用卡片；没有总分、星级、雷达图；每条都能定位。
  */
 export function FeedbackPanel(props: FeedbackPanelProps) {
   return <SceneOrder.Provider value={props.sceneIds}><FeedbackBody {...props} /></SceneOrder.Provider>;

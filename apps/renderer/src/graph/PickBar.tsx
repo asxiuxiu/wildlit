@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { openCreateExercise } from '../practice/start';
 import { useGraphUi } from './state';
 
-/** 图谱多选浮条：Ctrl/Cmd+点击增减节点，「以所选节点组成练习」（S5 §2.1） */
+/** 图谱多选浮条：Ctrl/Cmd+点击增减节点，「以所选节点组成练习」 */
 export function PickBar({ runId }: { runId: string | undefined }) {
   const picks = useGraphUi((state) => state.picks);
   const clear = useGraphUi((state) => state.clearPicks);

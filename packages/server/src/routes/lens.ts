@@ -56,7 +56,7 @@ export function registerLensRoutes(router: Router, ctx: AppContext): void {
     };
   });
 
-  /** 按角度汇总审阅状态（S4 §4.4）：纯读，不写库 */
+  /** 按角度汇总审阅状态：纯读，不写库 */
   router.get('/v1/lens/:key/:version/review-stats', (request) => {
     const lens = ctx.repos.lens.getByKey(request.params.key!, Number.parseInt(request.params.version!, 10));
     if (!lens) throw notFound('拆法不存在');
