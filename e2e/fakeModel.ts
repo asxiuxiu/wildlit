@@ -40,6 +40,9 @@ export const FEEDBACK_REPLY = JSON.stringify({
   gaps: ['首个冲突还没写，无法判断冲突是否升级'],
 });
 
+/** 方法建议：只进草稿区 */
+export const METHOD_REPLY = JSON.stringify({ name: '计数期待', claim: '让一个持续的声响承担期待，读者会一直等它停下。', appliesWhen: '开篇需要快速建立悬念', notWhen: '声响和主线无关，只是氛围', uncertainty: '只来自一本书的前两章' });
+
 export interface FakeModel {
   baseUrl: string;
   close: () => Promise<void>;
@@ -58,6 +61,13 @@ export async function startFakeModel(stepDelayMs = 350, streamDelayMs = 90): Pro
       const parsed = JSON.parse(body || '{}') as { messages?: Array<{ role: string; content?: unknown }>; stream?: boolean };
       const messages = parsed.messages ?? [];
       const system = typeof messages[0]?.content === 'string' ? messages[0].content : '';
+      if (system.includes('整理可复用的写作方法')) {
+        setTimeout(() => {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: METHOD_REPLY } }], usage: { prompt_tokens: 600, completion_tokens: 120 } }));
+        }, Math.max(400, stepDelayMs));
+        return;
+      }
       if (system.includes('写作练习的反馈者')) {
         setTimeout(() => {
           res.writeHead(200, { 'Content-Type': 'application/json' });
