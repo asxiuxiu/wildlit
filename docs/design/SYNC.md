@@ -52,7 +52,7 @@
 | 设备列表 | 每台设备的名称、系统、应用版本、上次同步时间。可以移除不再使用的设备记录（要真正撤销访问，用上一项）。 |
 | 云端的书 | 列出云端每本书在本机的状态：已同步 / 只在云端 / 缺原文。可以下载到本机或从云端删除。 |
 | 是否上传原文 | 默认上传（加密）。关闭后只同步分析，其他设备需要自己导入同一个 TXT，导入后自动关联。 |
-| 网络代理 | 跟随系统 / 不使用 / 自定义（`http://127.0.0.1:7890`）。 |
+| 网络代理 | 跟随系统 / 不使用 / 自定义（`http://127.0.0.1:7890`）。「跟随系统」读 `HTTPS_PROXY` / `ALL_PROXY` / `NO_PROXY` 环境变量，不读 Windows 的系统代理设置。 |
 | 断开同步 | 本机数据全部保留，只是不再同步；本机保存的令牌和密钥被删除。 |
 | 重置云端数据 | 忘记口令且丢了恢复码时的最后手段：清空云端，用本机数据和新口令重新开始。要输入仓库名确认。 |
 
@@ -225,7 +225,7 @@ apps/renderer/src/workbench/SyncIndicator.tsx
    - Repository permissions：*Contents: Read and write*、*Metadata: Read-only*、*Administration: Read and write*（用于一键新建私有仓库，可不给，不给时引导用户在网页上新建）；
    - 不需要 Webhook；
    - 勾选 *Opt out of user-to-server token expiration*，否则令牌 8 小时过期，刷新需要 client secret，桌面应用不能内置 secret。
-2. 把 App 的 Client ID 和 slug 填进 `packages/server/src/sync/github.ts` 的 `GITHUB_APP`，或在打包时设置环境变量 `INKFRAME_GITHUB_CLIENT_ID`、`INKFRAME_GITHUB_APP_SLUG`。没有配置时，界面只提供个人访问令牌方式。
+2. 把 App 的 Client ID 和 slug 填进 `packages/server/src/sync/github.ts` 的 `GITHUB_APP`。运行时环境变量 `INKFRAME_GITHUB_CLIENT_ID`、`INKFRAME_GITHUB_APP_SLUG` 可以覆盖（开发与测试用；设成空串等于没有配置）。没有配置时，界面只提供个人访问令牌方式。
 
 ## 十四、测试
 

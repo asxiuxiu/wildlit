@@ -69,6 +69,13 @@ P0 闭环已经全部实现，开发过程中的阶段规格已删除。本页�
 - 导出按白名单逐列 SELECT；再导入遇到同 id 整体拒绝，不覆盖。
 - 诊断日志只有事件码、耗时、计数和版本，结构上不能放正文或路径。
 
+### 多设备同步
+
+- 设计见 `docs/design/SYNC.md`，代码在 `packages/server/src/sync/`。令牌和数据密钥只在安全存储（`sync-github-token`、`sync-dek`），从没连接过同步的工作区启动时不碰安全存储。
+- 新增要同步的表或列：改 `sync/snapshot.ts` 的 `TABLES`（白名单列、主键、存 block id 的列与 JSON 列、本书与跨书范围的 WHERE），有父表的加进 `FOREIGN_KEYS`。新的标识如果每台设备不同，要像 book/block/lens 一样在序列化时转换。
+- 章节表整体合并（`_chapters`），不按行；本机写不进去的行在基线里记 `!` 前缀，只在云端保留，不算本机删除。
+- 测试：`packages/server/test/fakeGitHub.ts` 是进程内的假 GitHub，`sync.test.ts` 用两个工作区模拟两台设备；`INKFRAME_GITHUB_API` / `INKFRAME_GITHUB_WEB` 指向它。
+
 ### 已知的坑
 
 - **开发模式的用户数据目录是 `%APPDATA%\Electron`**：`electron apps/desktop/dist/main.js` 拿不到应用名，Electron 用默认的 `Electron`。模型配置因此会按「配置目录 + 同级旧目录」一起读（`packages/server/src/presets.ts`），`%APPDATA%\inkframe` 里写的 `models.json` / `presets.json` / `dev-keys.json` 仍然有效。不要为了改目录名搬动现有数据库。

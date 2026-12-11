@@ -2,7 +2,7 @@ import type { Transport } from './transport';
 
 /**
  * GitHub：设备授权、仓库、Git Data API（blob → tree → commit → 带前置检查地更新分支）。
- * Client ID 和 slug 由打包时的环境变量提供；没有配置时只能用个人访问令牌（SYNC.md 第十三节）。
+ * Client ID 和 slug 来自 GITHUB_APP 或环境变量；没有配置时只能用个人访问令牌（SYNC.md 第十三节）。
  */
 
 export interface GitHubConfig {
@@ -12,12 +12,15 @@ export interface GitHubConfig {
   appSlug: string | null;
 }
 
+/** 发布前填入注册好的 GitHub App（SYNC.md 第十三节）；环境变量可以覆盖，便于开发与测试 */
+export const GITHUB_APP: { clientId: string | null; appSlug: string | null } = { clientId: null, appSlug: null };
+
 export function githubConfig(): GitHubConfig {
   return {
     apiBase: (process.env.INKFRAME_GITHUB_API ?? 'https://api.github.com').replace(/\/$/, ''),
     webBase: (process.env.INKFRAME_GITHUB_WEB ?? 'https://github.com').replace(/\/$/, ''),
-    clientId: process.env.INKFRAME_GITHUB_CLIENT_ID || null,
-    appSlug: process.env.INKFRAME_GITHUB_APP_SLUG || null,
+    clientId: (process.env.INKFRAME_GITHUB_CLIENT_ID ?? GITHUB_APP.clientId) || null,
+    appSlug: (process.env.INKFRAME_GITHUB_APP_SLUG ?? GITHUB_APP.appSlug) || null,
   };
 }
 
