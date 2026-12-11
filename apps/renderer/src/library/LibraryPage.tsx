@@ -8,6 +8,7 @@ import { Mochi } from '../workbench/Mochi';
 import { BookRow } from './BookRow';
 import { RecentRuns } from './RecentRuns';
 import { Term } from '../components/Glossary';
+import { useSyncStatus } from '../settings/SyncPage';
 
 export function LibraryPage() {
   const setView = useUi((state) => state.setView);
@@ -15,7 +16,9 @@ export function LibraryPage() {
   const queryClient = useQueryClient();
   const [removing, setRemoving] = useState<BookSummary | null>(null);
   const books = useQuery({ queryKey: ['books'], queryFn: api.listBooks });
-  const remove = useMutation({ mutationFn: (bookId: string) => api.removeBook(bookId), onSuccess: async () => { setRemoving(null); await queryClient.invalidateQueries({ queryKey: ['books'] }); } });
+  const remove = useMutation({ mutationFn: (input: { bookId: string; everywhere: boolean }) => api.removeBook(input.bookId, input.everywhere), onSuccess: async () => { setRemoving(null); await queryClient.invalidateQueries({ queryKey: ['books'] }); } });
+  const sync = useSyncStatus();
+  const synced = sync.data?.phase === 'ready';
   const open = (book: BookSummary): void => { setCurrentChapter(book.readPosition?.chapterOrdinal ?? 1); setView({ kind: 'reader', bookId: book.id }); };
   const recent = books.data?.find((book) => book.readPosition) ?? books.data?.[0];
 
@@ -32,7 +35,8 @@ export function LibraryPage() {
           <section className="panel recent-panel"><div className="panel-head"><span>最近工作</span></div><div className="recent-content">{recent ? <button type="button" className="recent-book" onClick={() => open(recent)}><span>{recent.title}</span><span className="meta">{recent.readPosition ? `阅读 · 第 ${recent.readPosition.chapterOrdinal} 章` : '尚未开始阅读'}</span></button> : <p className="quiet-note">还没有本地工作记录。</p>}{recent ? <RecentRuns bookId={recent.id} /> : <div className="empty-record"><span>分析记录</span><p>尚无分析记录。</p></div>}</div></section>
         </div>
       </div>
-      {removing ? <ConfirmDialog title="移除这本书" message={`《${removing.title}》的正文、章节与阅读位置会一起删除；源文件不会被改动。此操作不可撤销。`} confirmLabel="移除这本书" danger busy={remove.isPending} onCancel={() => setRemoving(null)} onConfirm={() => remove.mutate(removing.id)} /> : null}
+      {removing && !synced ? <ConfirmDialog title="移除这本书" message={`《${removing.title}》的正文、章节与阅读位置会一起删除；源文件不会被改动。此操作不可撤销。`} confirmLabel="移除这本书" danger busy={remove.isPending} onCancel={() => setRemoving(null)} onConfirm={() => remove.mutate({ bookId: removing.id, everywhere: false })} /> : null}
+      {removing && synced ? <ConfirmDialog title="移除这本书" message={`只从这台电脑删除：云端保留，其他设备不受影响，以后可以在「设置 · 同步 · 云端的书」里重新下载。从所有设备删除：其他设备下次同步时也删除《${removing.title}》（删除前自动备份）。源文件不会被改动。`} confirmLabel="只从这台电脑删除" danger busy={remove.isPending} onCancel={() => setRemoving(null)} onConfirm={() => remove.mutate({ bookId: removing.id, everywhere: false })} secondary={{ label: '从所有设备删除', danger: true, onClick: () => remove.mutate({ bookId: removing.id, everywhere: true }) }} /> : null}
     </div>
   );
 }

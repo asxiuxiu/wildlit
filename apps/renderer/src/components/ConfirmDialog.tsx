@@ -8,6 +8,8 @@ interface ConfirmDialogProps {
   busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  /** 第二个操作（例如「从所有设备删除」），排在主按钮前面 */
+  secondary?: { label: string; danger?: boolean; onClick: () => void };
 }
 
 export function ConfirmDialog({
@@ -18,6 +20,7 @@ export function ConfirmDialog({
   busy,
   onConfirm,
   onCancel,
+  secondary,
 }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
 
@@ -40,6 +43,11 @@ export function ConfirmDialog({
           <button type="button" className="btn" ref={cancelRef} onClick={onCancel} disabled={busy}>
             取消
           </button>
+          {secondary ? (
+            <button type="button" className={secondary.danger ? 'btn btn-danger' : 'btn'} onClick={secondary.onClick} disabled={busy}>
+              {secondary.label}
+            </button>
+          ) : null}
           <button
             type="button"
             className={danger ? 'btn btn-danger' : 'btn btn-primary'}

@@ -377,6 +377,16 @@ ipcMain.handle('inkframe:show-item', (_event, target: unknown) => {
   return true;
 });
 
+// 只打开 GitHub 的页面（同步授权、新建仓库、授权更多仓库），其他地址一律拒绝
+ipcMain.handle('inkframe:open-external', async (_event, target: unknown) => {
+  if (typeof target !== 'string') return false;
+  let url: URL;
+  try { url = new URL(target); } catch { return false; }
+  if (url.protocol !== 'https:' || url.hostname !== 'github.com') return false;
+  await shell.openExternal(url.toString());
+  return true;
+});
+
 ipcMain.handle('inkframe:pick-backup', async () => {
   const result = await dialog.showOpenDialog({ title: '选择备份文件', properties: ['openFile'], filters: [{ name: '墨构备份', extensions: ['zip'] }], defaultPath: sideDirs().INKFRAME_BACKUP_DIR });
   return result.canceled ? null : result.filePaths[0] ?? null;

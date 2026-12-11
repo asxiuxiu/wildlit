@@ -63,6 +63,17 @@ import type {
   SourceTestResponse,
   ViewState,
   ViewStateResponse,
+  SyncBook,
+  SyncDevice,
+  SyncLogEntry,
+  SyncPassphraseResponse,
+  SyncRecoveryCodeResponse,
+  SyncRepoList,
+  SyncResolveRequest,
+  SyncSelectRepoResponse,
+  SyncSettingsPatch,
+  SyncStatus,
+  SyncUnlockRequest,
 } from '@inkframe/shared';
 
 export interface Handshake {
@@ -216,8 +227,9 @@ export const api = {
       { method: 'POST', body: JSON.stringify({ chapters, reason }) },
     ),
 
-  removeBook: (bookId: string) =>
-    request<{ ok: boolean }>(`/v1/books/${encodeURIComponent(bookId)}`, { method: 'DELETE' }),
+  /** everywhere：已同步的书同时从其他设备删除 */
+  removeBook: (bookId: string, everywhere = false) =>
+    request<{ ok: boolean }>(`/v1/books/${encodeURIComponent(bookId)}${everywhere ? '?everywhere=1' : ''}`, { method: 'DELETE' }),
 
   getPosition: (bookId: string) =>
     request<ReadPosition | null>(`/v1/books/${encodeURIComponent(bookId)}/read-position`),
@@ -488,6 +500,29 @@ export const api = {
 
   workspaceStatus: () => request<WorkspaceStatus>('/v1/workspace'),
 
+  syncStatus: () => request<SyncStatus>('/v1/sync'),
+  syncSettings: (patch: SyncSettingsPatch) => request<SyncStatus>('/v1/sync/settings', json('PUT', patch)),
+  syncStartDeviceAuth: () => request<SyncStatus>('/v1/sync/auth/device', json('POST')),
+  syncCancelAuth: () => request<SyncStatus>('/v1/sync/auth/cancel', json('POST')),
+  syncUseToken: (token: string) => request<SyncStatus>('/v1/sync/auth/token', json('POST', { token })),
+  syncRepos: () => request<SyncRepoList>('/v1/sync/repos'),
+  syncCreateRepo: (name: string) => request<SyncSelectRepoResponse>('/v1/sync/repos', json('POST', { name })),
+  syncSelectRepo: (fullName: string) => request<SyncSelectRepoResponse>('/v1/sync/repo', json('POST', { fullName })),
+  syncSetup: (passphrase: string) => request<SyncRecoveryCodeResponse>('/v1/sync/setup', json('POST', { passphrase })),
+  syncUnlock: (input: SyncUnlockRequest) => request<SyncStatus>('/v1/sync/unlock', json('POST', input)),
+  syncNow: () => request<SyncLogEntry>('/v1/sync/now', json('POST')),
+  syncBooks: () => request<SyncBook[]>('/v1/sync/books'),
+  syncDownloadBook: (key: string) => request<SyncLogEntry>(`/v1/sync/books/${encodeURIComponent(key)}/download`, json('POST')),
+  syncResolveBook: (key: string, keep: SyncResolveRequest['keep']) => request<SyncLogEntry>(`/v1/sync/books/${encodeURIComponent(key)}/resolve`, json('POST', { keep })),
+  syncDeleteRemoteBook: (key: string) => request<SyncLogEntry>(`/v1/sync/books/${encodeURIComponent(key)}`, json('DELETE')),
+  syncDevices: () => request<SyncDevice[]>('/v1/sync/devices'),
+  syncRemoveDevice: (id: string) => request<{ ok: true }>(`/v1/sync/devices/${encodeURIComponent(id)}`, json('DELETE')),
+  syncLog: () => request<SyncLogEntry[]>('/v1/sync/log'),
+  syncChangePassphrase: (passphrase: string, rotate: boolean) => request<SyncPassphraseResponse>('/v1/sync/passphrase', json('POST', { passphrase, rotate })),
+  syncRegenerateRecovery: () => request<SyncRecoveryCodeResponse>('/v1/sync/recovery-code', json('POST')),
+  syncDisconnect: () => request<SyncStatus>('/v1/sync/disconnect', json('POST')),
+  syncResetRemote: (confirm: string, passphrase: string) => request<SyncRecoveryCodeResponse>('/v1/sync/reset-remote', json('POST', { confirm, passphrase })),
+
   createBackup: () => request<CreateBackupResponse>('/v1/backup', json('POST')),
 
   listBackups: () => request<BackupSummary[]>('/v1/backups'),
@@ -633,6 +668,12 @@ export async function showItem(path: string): Promise<boolean> {
 
 export async function switchWorkspace(dir: string): Promise<{ ok: boolean; message?: string }> {
   return (await window.inkframe?.switchWorkspace?.(dir)) ?? { ok: false, message: '只能在桌面应用里切换工作区' };
+}
+
+/** 在系统浏览器里打开 GitHub 页面：桌面应用只放行 https://github.com/ 开头的地址 */
+export async function openExternal(url: string): Promise<boolean> {
+  if (window.inkframe?.openExternal) return window.inkframe.openExternal(url);
+  return window.open(url, '_blank', 'noopener') !== null;
 }
 
 export async function pickBackup(): Promise<string | null> {

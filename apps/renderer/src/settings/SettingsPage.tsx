@@ -7,13 +7,15 @@ import { TypographyPopover } from '../reader/TypographyPopover';
 import { useUi } from '../store';
 import { LensStatsPage } from './LensStatsPage';
 import { SourcesPage } from './SourcesPage';
+import { SyncPage } from './SyncPage';
 import { BackupPage, DataPage, ExportPage, PrivacyPage } from './WorkspacePages';
 
-/** 设置七页（SET-004）：AI、外观、阅读、数据、备份、导出、隐私 */
+/** 设置八页（SET-004）：AI、外观、阅读、同步、数据、备份、导出、隐私 */
 const PAGES = [
   { key: 'ai', label: 'AI 与模型' },
   { key: 'appearance', label: '外观' },
   { key: 'reading', label: '阅读排版' },
+  { key: 'sync', label: '同步' },
   { key: 'data', label: '数据' },
   { key: 'backup', label: '备份与恢复' },
   { key: 'export', label: '导出与导入' },
@@ -22,6 +24,13 @@ const PAGES = [
 export type SettingsPageKey = (typeof PAGES)[number]['key'];
 
 const STORAGE_KEY = 'inkframe:settings:page';
+/** 从别处（状态栏的同步指示）跳到某一页 */
+export const SETTINGS_PAGE_EVENT = 'inkframe:settings-page';
+
+export function openSettingsPage(page: SettingsPageKey): void {
+  window.localStorage.setItem(STORAGE_KEY, page);
+  window.dispatchEvent(new CustomEvent(SETTINGS_PAGE_EVENT, { detail: page }));
+}
 const isPage = (value: string | null): value is SettingsPageKey => PAGES.some((page) => page.key === value);
 
 export function SettingsPage() {
@@ -32,6 +41,11 @@ export function SettingsPage() {
   const setStatus = useUi((state) => state.setStatus);
   useEffect(() => { setStatus({ left: '本地工作区 · 已保存' }); }, [setStatus]);
   const choose = (next: SettingsPageKey): void => { window.localStorage.setItem(STORAGE_KEY, next); setPage(next); };
+  useEffect(() => {
+    const listener = (event: Event): void => { const next = (event as CustomEvent<string>).detail; if (isPage(next)) setPage(next); };
+    window.addEventListener(SETTINGS_PAGE_EVENT, listener);
+    return () => window.removeEventListener(SETTINGS_PAGE_EVENT, listener);
+  }, []);
   return (
     <div className="settings-layout" data-testid="settings-page">
       <nav className="settings-nav" role="tablist" aria-label="设置分区" aria-orientation="vertical"
@@ -52,6 +66,7 @@ export function SettingsPage() {
         {page === 'ai' ? <AiPage /> : null}
         {page === 'appearance' ? <AppearancePage /> : null}
         {page === 'reading' ? <ReadingPage /> : null}
+        {page === 'sync' ? <SyncPage /> : null}
         {page === 'data' ? <DataPage /> : null}
         {page === 'backup' ? <BackupPage /> : null}
         {page === 'export' ? <ExportPage /> : null}

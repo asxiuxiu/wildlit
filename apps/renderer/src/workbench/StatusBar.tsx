@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { useSettings } from '../lib/useSettings';
 import { useUi } from '../store';
+import { syncLabel, useSyncStatus } from '../settings/SyncPage';
+import { openSettingsPage } from '../settings/SettingsPage';
 
 export function StatusBar() {
   const status = useUi((state) => state.status);
@@ -22,9 +24,23 @@ export function StatusBar() {
       <span className="local-status"><span className="status-check">✓</span>{notice ?? status.left ?? '本地工作区 · 已保存'}</span>
       <span className="spacer" />
       {status.right ? <span className="mono status-technical">{status.right}</span> : null}
+      <SyncIndicator />
       {view.kind === 'reader' ? <button type="button" onClick={() => setSearchOpen(!searchOpen)} title="书内搜索（Ctrl+F）">搜索</button> : null}
       <button type="button" onClick={() => update({ theme: settings.theme === 'dark' ? 'light' : 'dark' })} title="切换界面主题">{settings.theme === 'dark' ? '主题 深' : '主题 浅'}</button>
       {view.kind === 'reader' ? <span>字号 {settings.typography.fontSize}</span> : null}
     </footer>
+  );
+}
+
+/** 同步状态：没开启同步时不显示；点击进入同步设置页 */
+function SyncIndicator() {
+  const sync = useSyncStatus();
+  const setView = useUi((state) => state.setView);
+  if (!sync.data || sync.data.phase !== 'ready') return null;
+  const state = sync.data.state ?? 'idle';
+  return (
+    <button type="button" className="sync-indicator" data-state={state} data-testid="sync-indicator" title={sync.data.issue?.message ?? '同步设置'} onClick={() => { openSettingsPage('sync'); setView({ kind: 'settings' }); }}>
+      {syncLabel(sync.data)}
+    </button>
   );
 }

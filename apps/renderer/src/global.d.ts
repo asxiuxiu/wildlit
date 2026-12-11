@@ -12,6 +12,7 @@ export interface AppBridge {
   showItem?: (path: string) => Promise<boolean>;
   pickBackup?: () => Promise<string | null>;
   pickImport?: () => Promise<string | null>;
+  openExternal?: (url: string) => Promise<boolean>;
 }
 
 declare global {
