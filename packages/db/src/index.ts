@@ -94,7 +94,8 @@ export function openStore(file: string): Repos {
 
 export { openSqlite, transaction, integrityCheck } from './driver';
 export type { Db } from './driver';
-export { migrate } from './migrate';
+export { migrate, migrationPlan, knownSchemaVersion, schemaVersion } from './migrate';
+export type { MigrationPlan } from './migrate';
 export { BookRepo } from './repos/bookRepo';
 export type { BookRow } from './repos/bookRepo';
 export { ContentRepo } from './repos/contentRepo';

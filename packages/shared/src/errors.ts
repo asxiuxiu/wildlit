@@ -25,6 +25,7 @@ export const ERROR_MESSAGES = {
   BACKUP_INVALID: '备份文件无效或已损坏',
   IMPORT_CONFLICT: '导入的数据和当前工作区里已有的内容重复',
   WORKSPACE_CORRUPT: '工作区数据库已损坏',
+  WORKSPACE_TOO_NEW: '这个工作区来自更新版本的墨构，请升级后再打开',
   ECONNREFUSED: '连接被拒绝。确认地址正确，且该服务正在运行。',
   ENOTFOUND: '无法解析该地址。检查域名拼写或网络代理。',
   TIMEOUT: '连接超时。可能是网络慢或服务无响应。',

@@ -41,49 +41,84 @@ function settingsWhitelist(db: Db): Record<string, unknown> {
   return { appearance: ui ? { theme: ui.theme ?? null, ...(typeof ui.appearance === 'object' && ui.appearance ? ui.appearance : {}) } : null, reading: ui?.typography ?? null, defaultModelRef: read(SETTINGS_KEYS.defaultModelRef) };
 }
 
-/** 备份文件名不可能带路径：只认 inkframe-backup-*.zip */
-const BACKUP_NAME = /^inkframe-backup-\d{8}-\d{4}(?:-\d+)?\.zip$/;
+/** 备份文件名不可能带路径：只认 inkframe-backup-*.zip；自动备份带用途后缀（升级前、同步前） */
+const BACKUP_NAME = /^inkframe-backup-\d{8}-\d{4}(?:-(?:pre-migrate-v\d+|pre-sync))?(?:-\d+)?\.zip$/;
 
-export async function createBackup(db: Db, paths: WorkspacePaths): Promise<CreateBackupResponse> {
+export type BackupTag = 'pre-sync' | `pre-migrate-v${number}`;
+
+/** 副本已在 tmp：清掉本机专属内容、打包成 zip */
+function packBackup(tmp: string, paths: WorkspacePaths, tag: BackupTag | undefined, started: number): CreateBackupResponse {
+  const copy = openSqlite(tmp);
+  let manifest: BackupManifest;
+  let settings: Record<string, unknown>;
+  try {
+    settings = settingsWhitelist(copy);
+    copy.exec(`
+      UPDATE book SET source_path = NULL;
+      DELETE FROM view_state;
+      DELETE FROM settings;
+      INSERT INTO block_fts(block_fts) VALUES('delete-all');
+    `);
+    manifest = { version: BACKUP_FORMAT_VERSION, createdAt: new Date().toISOString(), appVersion: paths.version, counts: countRows(copy) };
+    copy.pragma('journal_mode = DELETE');
+    copy.exec('VACUUM');
+  } finally {
+    copy.close();
+  }
+  const base = `inkframe-backup-${stamp()}${tag ? `-${tag}` : ''}`;
+  let name = `${base}.zip`;
+  for (let n = 2; existsSync(join(paths.backupDir, name)); n += 1) name = `${base}-${n}.zip`;
+  const zip = writeZip([
+    { name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest, null, 2)) },
+    { name: 'workspace.db', data: readFileSync(tmp) },
+    { name: 'settings.json', data: Buffer.from(JSON.stringify(settings, null, 2)) },
+  ]);
+  const path = join(paths.backupDir, name);
+  writeFileSync(path, zip);
+  const ms = Math.round(performance.now() - started);
+  diag(tag ? `backup.auto:${tag.startsWith('pre-migrate') ? 'migrate' : 'sync'}` : 'backup.create', { ms, count: zip.length });
+  if (tag) pruneAutoBackups(paths.backupDir, tag.startsWith('pre-migrate') ? 'pre-migrate' : 'pre-sync');
+  return { name, path, size: zip.length, createdAt: manifest.createdAt, counts: manifest.counts, ms };
+}
+
+function cleanupTmp(tmp: string): void {
+  for (const suffix of ['', '-wal', '-shm', '-journal']) rmSync(`${tmp}${suffix}`, { force: true });
+}
+
+/** 自动备份只留最近 5 份，用户手动做的备份不动 */
+function pruneAutoBackups(dir: string, kind: 'pre-migrate' | 'pre-sync'): void {
+  const files = readdirSync(dir).filter((name) => BACKUP_NAME.test(name) && name.includes(`-${kind}`)).sort().reverse();
+  for (const name of files.slice(5)) rmSync(join(dir, name), { force: true });
+}
+
+export async function createBackup(db: Db, paths: WorkspacePaths, tag?: BackupTag): Promise<CreateBackupResponse> {
   const started = performance.now();
   mkdirSync(paths.backupDir, { recursive: true });
   const tmp = join(paths.backupDir, `.tmp-${process.pid}-${Date.now()}.db`);
   try {
     await db.backup(tmp);
-    const copy = openSqlite(tmp);
-    let manifest: BackupManifest;
-    let settings: Record<string, unknown>;
-    try {
-      settings = settingsWhitelist(copy);
-      copy.exec(`
-        UPDATE book SET source_path = NULL;
-        DELETE FROM view_state;
-        DELETE FROM settings;
-        INSERT INTO block_fts(block_fts) VALUES('delete-all');
-      `);
-      manifest = { version: BACKUP_FORMAT_VERSION, createdAt: new Date().toISOString(), appVersion: paths.version, counts: countRows(copy) };
-      copy.pragma('journal_mode = DELETE');
-      copy.exec('VACUUM');
-    } finally {
-      copy.close();
-    }
-    let name = `inkframe-backup-${stamp()}.zip`;
-    for (let n = 2; existsSync(join(paths.backupDir, name)); n += 1) name = `inkframe-backup-${stamp()}-${n}.zip`;
-    const zip = writeZip([
-      { name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest, null, 2)) },
-      { name: 'workspace.db', data: readFileSync(tmp) },
-      { name: 'settings.json', data: Buffer.from(JSON.stringify(settings, null, 2)) },
-    ]);
-    const path = join(paths.backupDir, name);
-    writeFileSync(path, zip);
-    const ms = Math.round(performance.now() - started);
-    diag('backup.create', { ms, count: zip.length });
-    return { name, path, size: zip.length, createdAt: manifest.createdAt, counts: manifest.counts, ms };
+    return packBackup(tmp, paths, tag, started);
   } catch (error) {
     diag('backup.create:ERROR', { ms: performance.now() - started });
     throw error;
   } finally {
-    for (const suffix of ['', '-wal', '-shm', '-journal']) rmSync(`${tmp}${suffix}`, { force: true });
+    cleanupTmp(tmp);
+  }
+}
+
+/** 同步版本：启动时迁移前、同步事务前用（VACUUM INTO 是一致快照） */
+export function createBackupSync(db: Db, paths: WorkspacePaths, tag: BackupTag): CreateBackupResponse {
+  const started = performance.now();
+  mkdirSync(paths.backupDir, { recursive: true });
+  const tmp = join(paths.backupDir, `.tmp-${process.pid}-${Date.now()}.db`);
+  try {
+    db.prepare('VACUUM INTO ?').run(tmp);
+    return packBackup(tmp, paths, tag, started);
+  } catch (error) {
+    diag('backup.create:ERROR', { ms: performance.now() - started });
+    throw error;
+  } finally {
+    cleanupTmp(tmp);
   }
 }
 

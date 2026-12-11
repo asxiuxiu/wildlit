@@ -1,11 +1,11 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { openSqlite } from '@inkframe/db';
+import { knownSchemaVersion, openSqlite } from '@inkframe/db';
 import { BACKUP_COUNTED, type CreateBackupResponse, type DiagnosticsSummary, type ExerciseDraft, type ExportResult, type ImportResult, type RecordsResponse, type RestoreReport, type SearchHit, type WorkspaceStatus } from '@inkframe/shared';
-import { bootstrap, bootstrapMaintenance, WorkspaceCorruptError } from '../src/main';
+import { bootstrap, bootstrapMaintenance, workspaceDirs, WorkspaceCorruptError } from '../src/main';
 import { commitInspection, inspectFile } from '../src/services/library';
 import { locateInBook } from '../src/services/nodeEdit';
 import { diagEvents } from '../src/diagnostics';
@@ -164,6 +164,49 @@ describe('备份与恢复', () => {
     expect((await get<unknown[]>('/v1/backups')).length).toBe(1);
     expect((await fetch(`${base}/v1/books`, { headers: { 'X-Inkframe-Token': maintenance.token } })).status).toBe(404);
     expect(readFileSync(file).equals(garbage)).toBe(true);
+  });
+
+  it('升级保护：数据版本比应用新时不打开、不修改，进入维护模式并提示升级', async () => {
+    const context = await seeded();
+    context.server.stop();
+    const file = join(context.dataDir, 'inkframe.db');
+    const db = openSqlite(file);
+    db.prepare('INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)').run(knownSchemaVersion() + 1, new Date().toISOString());
+    db.close();
+    const before = readFileSync(file);
+    let caught: unknown;
+    try { bootstrap(context.dataDir); } catch (error) { caught = error; }
+    expect(caught).toBeInstanceOf(WorkspaceCorruptError);
+    expect((caught as WorkspaceCorruptError).code).toBe('WORKSPACE_TOO_NEW');
+    expect(readFileSync(file).equals(before)).toBe(true);
+    const maintenance = bootstrapMaintenance(context.dataDir, (caught as Error).message, 'WORKSPACE_TOO_NEW');
+    await new Promise<void>((done) => maintenance.server.listen(0, '127.0.0.1', () => done()));
+    cleanups.push(() => { maintenance.server.closeAllConnections(); maintenance.server.close(); });
+    const base = `http://127.0.0.1:${(maintenance.server.address() as AddressInfo).port}`;
+    const status = (await (await fetch(`${base}/v1/workspace`, { headers: { 'X-Inkframe-Token': maintenance.token } })).json()) as WorkspaceStatus;
+    expect(status).toMatchObject({ state: 'corrupt', problem: { code: 'WORKSPACE_TOO_NEW' } });
+  });
+
+  it('升级保护：有待执行的迁移时先自动备份（带 pre-migrate），再迁移；新库不备份', async () => {
+    const context = await seeded();
+    context.server.stop();
+    const { backupDir } = workspaceDirs(context.dataDir);
+    expect(existsSync(backupDir) ? readdirSync(backupDir).filter((name) => name.includes('pre-migrate')) : []).toEqual([]);
+    const known = knownSchemaVersion();
+    const db = openSqlite(join(context.dataDir, 'inkframe.db'));
+    db.prepare('DELETE FROM schema_migration WHERE version = ?').run(known);
+    db.close();
+    // 最新一个迁移只建表，重放前先把表挪走
+    const raw = openSqlite(join(context.dataDir, 'inkframe.db'));
+    for (const { name } of raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'sync_%'").all() as Array<{ name: string }>) raw.exec(`DROP TABLE ${name}`);
+    raw.close();
+    const again = await serve(context.dataDir);
+    const auto = readdirSync(backupDir).filter((name) => name.includes(`pre-migrate-v${known - 1}`));
+    expect(auto).toHaveLength(1);
+    const listed = (await again.call<Array<{ name: string }>>('GET', '/v1/backups')).data;
+    expect(listed.map((item) => item.name)).toContain(auto[0]);
+    const files = readZip(readFileSync(join(backupDir, auto[0]!)));
+    expect(files.has('workspace.db')).toBe(true);
   });
 });
 

@@ -72,6 +72,8 @@ P0 闭环已经全部实现，开发过程中的阶段规格已删除。本页�
 ### 已知的坑
 
 - **开发模式的用户数据目录是 `%APPDATA%\Electron`**：`electron apps/desktop/dist/main.js` 拿不到应用名，Electron 用默认的 `Electron`。模型配置因此会按「配置目录 + 同级旧目录」一起读（`packages/server/src/presets.ts`），`%APPDATA%\inkframe` 里写的 `models.json` / `presets.json` / `dev-keys.json` 仍然有效。不要为了改目录名搬动现有数据库。
+- **`appId`（`io.github.asxiuxiu.inkframe`）和 `productName`（`墨构 INKFRAME`）不能改**：在 `scripts/package-windows.mjs` 里。安装版的 userData 目录跟着它们走，改了以后升级会找不到原来的数据库、备份和密钥。
+- **升级保护**：启动时有待执行的迁移且不是新库，先自动备份（文件名带 `pre-migrate-vN`，留最近 5 份），备份失败就不迁移；数据版本比应用认识的高（装回了旧版本），不打开数据库，进入维护页提示升级（`WORKSPACE_TOO_NEW`）。
 - **Windows 上强杀后 API Key 解不开**：Chromium 的 Local State 主密钥首次加密后约 10 秒才写盘。保存 Key 时要等主密钥落盘再回复（`apps/desktop/src/main.ts`）。e2e 整轮只预热一次主密钥（`e2e/globalSetup.ts`）。
 - **禁用端口**：本机动态端口从 1024 起，`listen(0)` 可能分到 10080 等 Fetch 规范的 bad port，Node fetch 与 Chromium 都会拒绝。本地服务与测试都用 `listenLocal` 重抽（`packages/server/src/listen.ts`）。
 - **elkjs 0.12 的 partitioning 不生效**：场景流程用不可见的章节「闸门」节点约束列顺序。

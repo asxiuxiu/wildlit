@@ -2,8 +2,8 @@ import { basename, dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { randomBytes } from 'node:crypto';
 import type { Server } from 'node:http';
-import { createRepos, integrityCheck, migrate, openSqlite, type Db, type Repos } from '@inkframe/db';
-import { ERROR_MESSAGES } from '@inkframe/shared';
+import { createRepos, integrityCheck, migrate, migrationPlan, openSqlite, type Db, type Repos } from '@inkframe/db';
+import { ERROR_MESSAGES, type ErrorCode } from '@inkframe/shared';
 import { createApp, serve } from './app';
 import { InspectStore } from './inspectStore';
 import type { AppContext } from './context';
@@ -14,6 +14,7 @@ import { registerRecoveryRoutes } from './routes/workspace';
 import { listenLocal } from './listen';
 import { devKeyForSource, ensureDevSources } from './devSources';
 import { setDevKeyResolver } from './secrets';
+import { createBackupSync } from './workspace/backup';
 
 const VERSION = process.env.INKFRAME_APP_VERSION ?? '0.1.0';
 
@@ -36,8 +37,15 @@ export function workspaceDirs(dataDir: string): { backupDir: string; exportDir: 
   };
 }
 
-/** 打不开或完整性检查失败：原文件不动，进入维护模式 */
-export class WorkspaceCorruptError extends Error {}
+/** 打不开、完整性检查失败，或数据版本比应用新：原文件不动，进入维护模式 */
+export class WorkspaceCorruptError extends Error {
+  constructor(message: string, readonly code: Extract<ErrorCode, 'WORKSPACE_CORRUPT' | 'WORKSPACE_TOO_NEW'> = 'WORKSPACE_CORRUPT') {
+    super(message);
+  }
+}
+
+/** 升级前备份失败：不迁移、不进维护模式，启动失败并说明原因 */
+export class MigrationBackupError extends Error {}
 
 function readDiagSetting(repos: Repos): boolean {
   try { return (JSON.parse(repos.settings.getAll()['ui'] ?? '{}') as { diagnostics?: boolean }).diagnostics !== false; } catch { return true; }
@@ -53,8 +61,23 @@ export function bootstrap(dataDir = defaultDataDir()): {
   let db: Db | undefined;
   try {
     db = openSqlite(join(dataDir, 'inkframe.db'));
+    const plan = migrationPlan(db);
+    if (plan.tooNew) {
+      db.close();
+      throw new WorkspaceCorruptError(`这个工作区的数据版本是 v${plan.current}，当前墨构只认识到 v${plan.known}。它来自更新版本的墨构，请升级后再打开；数据没有被改动。`, 'WORKSPACE_TOO_NEW');
+    }
+    if (plan.pending.length > 0 && plan.current > 0) {
+      try {
+        createBackupSync(db, { dataDir, backupDir: dirs.backupDir, restoreDir: dirs.restoreDir, version: VERSION }, `pre-migrate-v${plan.current}`);
+      } catch (error) {
+        // 备份不成就不迁移：数据库原样留着，修好磁盘空间或权限后重启即可
+        db.close();
+        throw new MigrationBackupError(`升级数据前的自动备份失败，没有执行升级：${(error as Error).message}`);
+      }
+    }
     migrate(db);
   } catch (error) {
+    if (error instanceof WorkspaceCorruptError || error instanceof MigrationBackupError) throw error;
     // 打不开也要释放句柄：Windows 上不释放会锁住文件，用户没法自己挪走它
     try { db?.close(); } catch { /* 忽略 */ }
     const code = (error as { code?: string }).code;
@@ -113,14 +136,14 @@ export function bootstrap(dataDir = defaultDataDir()): {
 /**
  * 维护模式：数据库损坏时只提供工作区状态、备份列表与「恢复到新目录」，不打开、不修改、不清空原数据库。
  */
-export function bootstrapMaintenance(dataDir: string, problem: string): { server: Server; token: string } {
+export function bootstrapMaintenance(dataDir: string, problem: string, code: WorkspaceCorruptError['code'] = 'WORKSPACE_CORRUPT'): { server: Server; token: string } {
   const dirs = workspaceDirs(dataDir);
   configureDiagnostics({ file: dirs.diagFile, enabled: true });
-  diag('server.start:WORKSPACE_CORRUPT', { v: VERSION });
+  diag(`server.start:${code}`, { v: VERSION });
   const token = process.env.INKFRAME_TOKEN ?? randomBytes(24).toString('hex');
   const ctx = { dataDir, backupDir: dirs.backupDir, exportDir: dirs.exportDir, restoreDir: dirs.restoreDir, version: VERSION, token };
   const router = new Router();
-  registerRecoveryRoutes(router, ctx, { code: 'WORKSPACE_CORRUPT', message: problem || ERROR_MESSAGES.WORKSPACE_CORRUPT });
+  registerRecoveryRoutes(router, ctx, { code, message: problem || ERROR_MESSAGES[code] });
   return { server: serve(ctx, router, () => ({ ok: false, state: 'corrupt', version: VERSION })), token };
 }
 
@@ -141,8 +164,8 @@ function main(): void {
     bootstrapped = bootstrap(dataDir);
   } catch (error) {
     if (error instanceof WorkspaceCorruptError) {
-      console.error('[inkframe] 工作区数据库损坏，进入维护模式：', error.message);
-      const maintenance = bootstrapMaintenance(dataDir, error.message);
+      console.error(`[inkframe] 工作区无法打开（${error.code}），进入维护模式：`, error.message);
+      const maintenance = bootstrapMaintenance(dataDir, error.message, error.code);
       listen(maintenance.server, maintenance.token, { state: 'corrupt' });
       const stop = (): void => { maintenance.server.close(); process.exit(0); };
       process.on('SIGINT', stop);
