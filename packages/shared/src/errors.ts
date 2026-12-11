@@ -36,6 +36,19 @@ export const ERROR_MESSAGES = {
   NETWORK: '网络异常。检查代理或防火墙。',
   SOURCE_NOT_FOUND: '模型来源不存在或已删除',
   SECRET_UNAVAILABLE: '系统安全存储不可用，无法保存密钥',
+  SYNC_NOT_CONNECTED: '还没有开启同步',
+  SYNC_STEP: '同步设置还没到这一步，请按向导顺序操作',
+  SYNC_NO_APP: '这个版本没有配置 GitHub App，请使用个人访问令牌',
+  SYNC_AUTH: 'GitHub 授权已失效，请重新连接',
+  SYNC_REPO_ACCESS: '无法访问这个仓库，检查授权或重新选择',
+  SYNC_REPO_PUBLIC: '同步仓库必须是私有仓库',
+  SYNC_OFFLINE: '连不上 GitHub，稍后自动重试',
+  SYNC_BAD_PASSPHRASE: '同步口令或恢复码不正确',
+  SYNC_KEY_CHANGED: '同步口令已在其他设备更改，请输入新口令',
+  SYNC_UPGRADE: '云端数据来自更新版本的墨构，升级后继续同步',
+  SYNC_DECRYPT: '云端文件无法解密或已损坏',
+  SYNC_BUSY: '正在同步，请稍候',
+  SYNC_GITHUB: 'GitHub 返回了错误',
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_MESSAGES;
