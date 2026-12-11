@@ -26,6 +26,7 @@ import { registerMethodRoutes } from './routes/methods';
 import { registerWorkspaceRoutes } from './routes/workspace';
 import { registerOutlineRoutes } from './routes/outline';
 import { registerPlanRoutes } from './routes/plans';
+import { registerSyncRoutes } from './routes/sync';
 import { diag } from './diagnostics';
 
 const CORS_HEADERS: Record<string, string> = {
@@ -84,7 +85,8 @@ function sendError(
 }
 
 export function createApp(ctx: AppContext): Server {
-  return serve(ctx, buildRouter(ctx));
+  // 本机有改动（非 GET 且成功）：约 20 秒后自动同步
+  return serve(ctx, buildRouter(ctx), undefined, (path) => { if (!path.startsWith('/v1/sync')) ctx.sync?.touch(); });
 }
 
 function buildRouter(ctx: AppContext): Router {
@@ -109,11 +111,12 @@ function buildRouter(ctx: AppContext): Router {
   registerWorkspaceRoutes(router, ctx);
   registerOutlineRoutes(router, ctx);
   registerPlanRoutes(router, ctx);
+  registerSyncRoutes(router, ctx);
   return router;
 }
 
 /** HTTP 外壳：鉴权、路由、错误；正常模式与数据库损坏的维护模式共用 */
-export function serve(ctx: Pick<AppContext, 'token' | 'version'>, router: Router, health: () => unknown = () => ({ ok: true, version: ctx.version })): Server {
+export function serve(ctx: Pick<AppContext, 'token' | 'version'>, router: Router, health: () => unknown = () => ({ ok: true, version: ctx.version }), onWrite?: (path: string) => void): Server {
   return createServer(async (req, res) => {
     let url: URL;
     try {
@@ -157,6 +160,7 @@ export function serve(ctx: Pick<AppContext, 'token' | 'version'>, router: Router
         params: matched.params,
         body,
       });
+      if (req.method !== 'GET') onWrite?.(url.pathname);
       // 流式接口（SSE）自行写响应
       if (res.headersSent) return;
       if (result === undefined || result === null) {

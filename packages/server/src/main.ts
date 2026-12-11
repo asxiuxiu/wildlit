@@ -15,6 +15,7 @@ import { listenLocal } from './listen';
 import { devKeyForSource, ensureDevSources } from './devSources';
 import { setDevKeyResolver } from './secrets';
 import { createBackupSync } from './workspace/backup';
+import { SyncService, type SyncOptions } from './sync/service';
 
 const VERSION = process.env.INKFRAME_APP_VERSION ?? '0.1.0';
 
@@ -51,7 +52,7 @@ function readDiagSetting(repos: Repos): boolean {
   try { return (JSON.parse(repos.settings.getAll()['ui'] ?? '{}') as { diagnostics?: boolean }).diagnostics !== false; } catch { return true; }
 }
 
-export function bootstrap(dataDir = defaultDataDir()): {
+export function bootstrap(dataDir = defaultDataDir(), options: { sync?: SyncOptions } = {}): {
   ctx: AppContext;
   server: ReturnType<typeof createApp>;
   close: () => void;
@@ -120,12 +121,16 @@ export function bootstrap(dataDir = defaultDataDir()): {
   const imported = ensureDevSources(repos, dataDir);
   if (imported.imported.length > 0) diag('model.import', { count: imported.imported.length });
 
+  ctx.sync = new SyncService(ctx, { dataDir, backupDir: dirs.backupDir, restoreDir: dirs.restoreDir, version: VERSION }, options.sync);
+  ctx.sync.start();
+
   const server = createApp(ctx);
 
   return {
     ctx,
     server,
     close: () => {
+      ctx.sync?.stop();
       inspect.dispose();
       server.close();
       repos.db.close();

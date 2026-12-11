@@ -1,5 +1,6 @@
 import type { Repos } from '@inkframe/db';
 import type { InspectStore } from './inspectStore';
+import type { SyncService } from './sync/service';
 
 export interface AppContext {
   repos: Repos;
@@ -13,4 +14,6 @@ export interface AppContext {
   restoreDir: string;
   token: string;
   version: string;
+  /** 多设备同步；维护模式与部分测试里没有 */
+  sync?: SyncService;
 }

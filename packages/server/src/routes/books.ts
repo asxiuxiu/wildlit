@@ -19,7 +19,15 @@ export function registerBookRoutes(router: Router, ctx: AppContext): void {
     return commitInspection(ctx, parsed.data.token, parsed.data.chapters);
   });
 
-  router.delete('/v1/books/:id', (request) => removeBook(ctx, request.params.id!));
+  // ?everywhere=1：已同步的书同时从其他设备删除；否则只从这台电脑删除，云端保留
+  router.delete('/v1/books/:id', (request) => {
+    const id = request.params.id!;
+    if (request.url.searchParams.get('everywhere') === '1' && ctx.sync) {
+      if (!ctx.repos.books.get(id)) return removeBook(ctx, id);
+      return ctx.sync.removeEverywhere(id);
+    }
+    return removeBook(ctx, id);
+  });
 
   router.get('/v1/books/:id/read-position', (request) =>
     getReadPosition(ctx, request.params.id!),
