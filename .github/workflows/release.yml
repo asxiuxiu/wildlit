@@ -1,4 +1,4 @@
-name: Windows release
+name: Desktop release
 
 on:
   push:
@@ -18,13 +18,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  package:
+  windows:
     if: github.ref_type == 'tag' || github.ref_name == github.event.repository.default_branch
     runs-on: windows-2022
     timeout-minutes: 50
     env:
       INKFRAME_SIGNED_RELEASE: '1'
-      INKFRAME_PUBLISHER: ${{ vars.INKFRAME_PUBLISHER }}
+      INKFRAME_PUBLISHER: ${{ vars.INKFRAME_WINDOWS_PUBLISHER }}
     outputs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
@@ -57,7 +57,7 @@ jobs:
             $sig = Get-AuthenticodeSignature -LiteralPath $file
             if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -cne $env:INKFRAME_PUBLISHER) { throw "Invalid signature or publisher on $file" }
           }
-      - run: node scripts/smoke-windows.mjs
+      - run: node scripts/smoke-desktop.mjs
       - name: Smoke-test a fresh per-user installation
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'InkFrameSmoke'
@@ -65,8 +65,8 @@ jobs:
           $process = Start-Process -FilePath $file -ArgumentList "/S /D=$dir" -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "Installer exited with $($process.ExitCode)" }
           $env:INKFRAME_PACKAGED_EXE = Join-Path $dir 'InkFrame.exe'
-          if (!(Test-Path -LiteralPath $env:INKFRAME_PACKAGED_EXE)) { throw "Missing installed application" }
-          node scripts/smoke-windows.mjs
+          if (!(Test-Path -LiteralPath $env:INKFRAME_PACKAGED_EXE)) { throw 'Missing installed application' }
+          node scripts/smoke-desktop.mjs
       - name: Write installer checksum
         run: |
           $installer = "InkFrame-$env:INKFRAME_RELEASE_VERSION-windows-x64.exe"
@@ -82,34 +82,91 @@ jobs:
             release/latest.yml
           if-no-files-found: error
 
+  macos:
+    if: github.ref_type == 'tag' || github.ref_name == github.event.repository.default_branch
+    runs-on: macos-15-intel
+    timeout-minutes: 50
+    env:
+      INKFRAME_SIGNED_RELEASE: '1'
+      INKFRAME_PUBLISHER: ${{ vars.INKFRAME_MACOS_PUBLISHER }}
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Validate version
+        id: version
+        env:
+          RELEASE_TAG: ${{ inputs.version || github.ref_name }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Use a version tag of the form vMAJOR.MINOR.PATCH."; exit 1; }
+          echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "INKFRAME_RELEASE_VERSION=${RELEASE_TAG#v}" >> "$GITHUB_ENV"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm build
+      - run: pnpm test
+      - run: pnpm test:e2e
+      - run: pnpm package:mac
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      - name: Verify macOS signature and publisher
+        run: |
+          codesign --verify --deep --strict --verbose=2 "release/mac/InkFrame.app"
+          actual=$(codesign -dv --verbose=4 "release/mac/InkFrame.app" 2>&1 | sed -n 's/^Authority=//p' | head -1)
+          test "$actual" = "$INKFRAME_PUBLISHER"
+      - run: node scripts/smoke-desktop.mjs
+      - name: Write macOS checksums
+        run: |
+          for file in "InkFrame-$INKFRAME_RELEASE_VERSION-mac-x64.dmg" "InkFrame-$INKFRAME_RELEASE_VERSION-mac-x64.zip"; do
+            (cd release && shasum -a 256 "$file") > "release/$file.sha256"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-x64
+          path: |
+            release/InkFrame-*-mac-x64.dmg
+            release/InkFrame-*-mac-x64.dmg.sha256
+            release/InkFrame-*-mac-x64.zip
+            release/InkFrame-*-mac-x64.zip.sha256
+            release/InkFrame-*-mac-x64.dmg.blockmap
+            release/InkFrame-*-mac-x64.zip.blockmap
+            release/latest-mac.yml
+          if-no-files-found: error
+
   publish:
-    needs: package
-    runs-on: windows-latest
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v6
       - uses: actions/download-artifact@v4
         with:
           name: windows-x64
-          path: installer
+          path: installer/windows-x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-x64
+          path: installer/macos-x64
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.package.outputs.tag }}
+          RELEASE_TAG: ${{ needs.windows.outputs.tag }}
         run: |
-          if ($env:GITHUB_REF_TYPE -eq 'branch') {
-            $existing = gh api "repos/$env:GITHUB_REPOSITORY/commits/$env:RELEASE_TAG" --jq .sha 2>$null
-            if ($LASTEXITCODE -eq 0 -and $existing -ne $env:GITHUB_SHA) { throw 'The existing tag points at a different commit.' }
-          }
-          $tags = gh api "repos/$env:GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name'
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($tag in $tags) {
-            if ($tag -match '^v[0-9]+\.[0-9]+\.[0-9]+$' -and [version]($tag.Substring(1)) -ge [version]($env:RELEASE_TAG.Substring(1))) {
-              throw "Stable release must be newer than $tag"
-            }
-          }
-          $assets = @(Get-ChildItem -LiteralPath installer -File | ForEach-Object FullName)
-          gh release create $env:RELEASE_TAG @assets --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --generate-notes --draft
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          gh release edit $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --draft=false --latest
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          latest=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // ""')
+          if [[ "$latest" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            newest=$(printf '%s\n%s\n' "$latest" "$RELEASE_TAG" | sort -V | tail -1)
+            test "$newest" = "$RELEASE_TAG"
+          fi
+          mapfile -t assets < <(find installer -type f -print)
+          gh release create "$RELEASE_TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes --draft
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest

@@ -86,16 +86,16 @@ export function UpdatePage({ onBackup }: { onBackup: () => void }) {
       </div>
       <div role="status">
         {check.isError ? '暂时无法连接 GitHub，请稍后重试或手动查看发布页。' : null}
-        {check.isSuccess && !latest ? '暂未找到可下载的 Windows x64 稳定版。' : null}
+        {check.isSuccess && !latest ? '暂未找到可下载的当前系统稳定版。' : null}
         {latest && !newer ? current ? '当前版本已是最新或高于公开版本。' : `最新稳定版 v${latest.version}` : null}
         {newer && <div className="settings-row">发现新版本 v{latest.version}
-          <button className="btn btn-primary" type="button" onClick={() => open(latest.url)}>下载 Windows x64 安装包</button>
+          <button className="btn btn-primary" type="button" onClick={() => open(latest.url)}>下载当前系统安装包</button>
         </div>}
       </div>
       </>}
       {failedUrl && <p role="alert">无法打开浏览器，请复制网址访问 {failedUrl}</p>}
-      <h2>如何更新 Windows 版</h2>
-      <p>先保存草稿并等待分析结束，<button type="button" className="btn-text" onClick={onBackup}>备份工作区</button>。退出墨构后，运行新版安装程序，选择原安装目录。请核对发布页的 SHA-256 和安装包数字签名。</p>
+      <h2>如何更新桌面版</h2>
+      <p>先保存草稿并等待分析结束，<button type="button" className="btn-text" onClick={onBackup}>备份工作区</button>。Windows 运行新版安装程序并选择原安装目录；macOS 打开 DMG 后将墨构替换到「应用程序」。请核对发布页的 SHA-256 和安装包数字签名。</p>
     </section>
   );
 }

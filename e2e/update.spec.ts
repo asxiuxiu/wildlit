@@ -16,7 +16,9 @@ test('关于与更新：手动查询、拒绝不匹配的安装包、离线后�
       net.fetch = async () => {
         calls++;
         if (calls === 1) throw new Error('offline');
-        const name = 'InkFrame-1.10.0-windows-x64.exe';
+        const name = process.platform === 'darwin'
+          ? 'InkFrame-1.10.0-mac-x64.dmg'
+          : 'InkFrame-1.10.0-windows-x64.exe';
         const url = `https://github.com/asxiuxiu/inkframe/releases/download/v1.10.0/${name}`;
         return Response.json({ tag_name: 'v1.10.0', assets: [{ name, browser_download_url: calls === 2 ? url + '.other' : url }] });
       };
@@ -30,7 +32,7 @@ test('关于与更新：手动查询、拒绝不匹配的安装包、离线后�
     await expect(win.getByText(/暂未找到可下载/)).toBeVisible();
     await check.click();
     await expect(win.getByText(/发现新版本 v1.10.0/)).toBeVisible();
-    await expect(win.getByRole('button', { name: '下载 Windows x64 安装包' })).toBeVisible();
+    await expect(win.getByRole('button', { name: '下载当前系统安装包' })).toBeVisible();
     await win.getByRole('button', { name: '备份工作区' }).click();
     await expect(win.getByTestId('settings-page-backup')).toHaveAttribute('aria-selected', 'true');
   } finally {

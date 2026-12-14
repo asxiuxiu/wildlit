@@ -31,7 +31,7 @@ jobs:
       - run: pnpm test
       - run: pnpm test:e2e
       - run: pnpm package:windows
-      - run: node scripts/smoke-windows.mjs
+      - run: node scripts/smoke-desktop.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64-preview
@@ -40,6 +40,37 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-diagnostics
+          name: windows-e2e-diagnostics
+          path: e2e/.artifacts
+          if-no-files-found: ignore
+
+  macos:
+    runs-on: macos-15-intel
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm build
+      - run: pnpm test
+      - run: pnpm test:e2e
+      - run: pnpm package:mac
+      - run: node scripts/smoke-desktop.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-x64-preview
+          path: |
+            release/InkFrame-*-mac-x64.dmg
+            release/InkFrame-*-mac-x64.zip
+          if-no-files-found: error
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-e2e-diagnostics
           path: e2e/.artifacts
           if-no-files-found: ignore

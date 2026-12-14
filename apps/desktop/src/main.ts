@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { app, BrowserWindow, dialog, ipcMain, net, safeStorage, shell } from 'electron';
 import { registerUpdates } from './updates';
-import { windowsRelease } from './release';
+import { desktopRelease } from './release';
 
 interface Handshake {
   port: number;
@@ -198,13 +198,16 @@ async function handleSecret(request: SecretRequest): Promise<SecretResponse> {
 function startCore(): Promise<Handshake> {
   return new Promise((resolvePromise, reject) => {
     // 安装包内的 Node 与 better-sqlite3 使用相同的 ABI。
-    const nodeBinary = app.isPackaged ? join(process.resourcesPath, 'node.exe') : process.env.INKFRAME_NODE ?? 'node';
+    const nodeBinary = app.isPackaged
+      ? join(process.resourcesPath, process.platform === 'win32' ? 'node.exe' : 'node')
+      : process.env.INKFRAME_NODE ?? 'node';
     const child = spawn(nodeBinary, [serverEntry], {
       cwd: serverRoot,
       windowsHide: true,
       env: { ...process.env, INKFRAME_DATA_DIR: dataDir(), ...(app.isPackaged ? { INKFRAME_APP_VERSION: app.getVersion() } : {}), ...sideDirs(), ...(lastCoreExit === null ? {} : { INKFRAME_LAST_CORE_EXIT: String(lastCoreExit) }) },
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
+    console.info(`[startup] core=${nodeBinary}`);
     core = child;
 
     child.on('message', (message) => {
@@ -390,7 +393,7 @@ ipcMain.handle('inkframe:check-update', async () => {
   });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error('无法读取版本信息');
-  return windowsRelease(await response.json());
+  return desktopRelease(await response.json(), process.platform, process.arch);
 });
 
 // 只打开 GitHub 的页面（同步授权、新建仓库、授权更多仓库），其他地址一律拒绝
@@ -418,6 +421,7 @@ ipcMain.on('inkframe:quit', () => {
 });
 
 app.whenReady().then(async () => {
+  console.info(`[startup] ready packaged=${app.isPackaged} platform=${process.platform}/${process.arch}`);
   if (process.platform === 'darwin' && !background) app.dock.setIcon(icon);
   warmSecretKey();
   // e2e 的 globalSetup：只生成并落盘系统主密钥，然后退出
@@ -429,6 +433,7 @@ app.whenReady().then(async () => {
   try {
     await startCore();
   } catch (error) {
+    console.error('[startup] core failed', error);
     await dialog.showMessageBox({
       type: 'error',
       message: '本地服务启动失败',
@@ -447,10 +452,14 @@ app.whenReady().then(async () => {
     await response.json();
   });
   await createWindow();
+  console.info('[startup] window created');
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) void createWindow();
   });
+}).catch((error) => {
+  console.error('[startup] fatal', error);
+  app.exit(1);
 });
 
 app.on('window-all-closed', () => {

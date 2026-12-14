@@ -43,30 +43,34 @@
 
   const download = document.querySelector('[data-download]');
   const releaseNote = document.querySelector('[data-release-note]');
+  const sourceText = `${navigator.userAgentData?.platform ?? ''} ${navigator.platform} ${navigator.userAgent}`;
+  const platform = /mac/i.test(sourceText) ? 'mac' : 'windows';
+  const platformLabel = platform === 'mac' ? 'macOS' : 'Windows';
   fetch('https://api.github.com/repos/asxiuxiu/inkframe/releases/latest', { signal: AbortSignal.timeout(5000) })
     .then((response) => {
       if (response.status === 404) {
-        releaseNote.textContent = '首个 Windows 正式版尚未发布。可在 GitHub 的 Watch 中选择 Custom → Releases，接收发布提醒。';
+        releaseNote.textContent = '首个桌面正式版尚未发布。可在 GitHub 的 Watch 中选择 Custom → Releases，接收发布提醒。';
         document.querySelectorAll('a[href="#start"]').forEach(link => { link.textContent = '查看发布进度'; });
       } else if (!response.ok) throw new Error('release unavailable');
       return response.ok ? response.json() : null;
     })
     .then((release) => {
       if (!release || release.draft || release.prerelease || !/^v\d+\.\d+\.\d+$/.test(release.tag_name)) return;
-      const name = `InkFrame-${release.tag_name.slice(1)}-windows-x64.exe`;
+      const suffix = platform === 'mac' ? 'mac-x64.dmg' : 'windows-x64.exe';
+      const name = `InkFrame-${release.tag_name.slice(1)}-${suffix}`;
       const file = release.assets?.find((asset) => asset.name === name);
       if (file?.browser_download_url !== `https://github.com/asxiuxiu/inkframe/releases/download/${release.tag_name}/${name}`) {
-        releaseNote.textContent = '此版本暂无 Windows x64 安装包，请查看其他版本。';
+        releaseNote.textContent = `此版本暂无 ${platformLabel} 安装包，请查看其他版本。`;
         return;
       }
-      releaseNote.textContent = `${release.tag_name} · ${(file.size / (1024 * 1024)).toFixed(0)} MB`;
+      releaseNote.textContent = `${platformLabel} · ${release.tag_name} · ${(file.size / (1024 * 1024)).toFixed(0)} MB`;
       document.querySelector('[data-release-details]').hidden = false;
       document.querySelectorAll('a[href="#start"]').forEach(link => {
         link.href = file.browser_download_url;
-        link.textContent = '下载 Windows 版';
+        link.textContent = `下载 ${platformLabel} 版`;
       });
       download.href = file.browser_download_url;
-      download.textContent = '下载 Windows 安装包';
+      download.textContent = `下载 ${platformLabel} 安装包`;
     }).catch(() => {
       releaseNote.textContent = '暂时无法查询版本，请到 GitHub 发布页查看安装包。';
     });

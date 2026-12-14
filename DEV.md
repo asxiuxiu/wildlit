@@ -36,47 +36,60 @@ pnpm build
 pnpm start
 ```
 
-## Windows 安装与发布
+## 桌面安装与发布
 
-使用者在 [GitHub Releases](https://github.com/asxiuxiu/inkframe/releases) 下载 `InkFrame-<版本>-windows-x64.exe`。安装包内含桌面应用、后台 Node 和 SQLite。创作首页、构思自查、阅读不需要模型。需要 AI 时在「设置 → AI 与模型」配置来源。
+使用者在 [GitHub Releases](https://github.com/asxiuxiu/inkframe/releases) 下载 `InkFrame-<版本>-windows-x64.exe` 或 `InkFrame-<版本>-mac-x64.dmg`。官网会按访问者的操作系统选择对应安装包。安装包内含桌面应用、同架构后台 Node 和 SQLite。创作首页、构思自查、阅读不需要模型。需要 AI 时在「设置 → AI 与模型」配置来源。
 
-本地验证使用 Windows x64 和 Node 24。
+发布构建使用 Node 24。Windows 安装包在 Windows x64 构建，macOS 安装包在同架构 macOS 构建。macOS x64 包可在 Apple 芯片 Mac 上通过 Rosetta 2 运行。
 
 ```powershell
 pnpm install --frozen-lockfile
 pnpm build
 pnpm package:windows
-node scripts/smoke-windows.mjs
+node scripts/smoke-desktop.mjs
+```
+
+```bash
+pnpm install --frozen-lockfile
+pnpm build
+pnpm package:mac
+node scripts/smoke-desktop.mjs
 ```
 
 ### 预览包与签名正式版
 
-**Checks** 校验 PR 和 main，生成未签名预览包，保留图标和资源编辑。预览包及开发环境只提供手动查询和浏览器下载。自动更新仅在带发布者信息和更新配置的 Windows 正式包内启用。
+**Checks** 校验 PR 和 main，分别在 Windows x64 与 macOS x64 生成未签名预览包。预览包保留完整图标和资源编辑，但只提供手动查询和浏览器下载。未签名包不启用自动更新。
 
-**Windows release** 由稳定版标签 `vMAJOR.MINOR.PATCH` 或默认分支手动指定标签触发。触发会对外发布。请先在仓库限制可推送稳定标签、修改工作流及访问证书的人员。签名证书仅在打包步骤注入，切勿提交证书、密码或访问令牌。
+**Desktop release** 由稳定版标签 `vMAJOR.MINOR.PATCH` 或默认分支手动指定标签触发，Windows 与 macOS 都通过检查后才创建草稿，再统一转为最新稳定版。触发会对外发布。请先在仓库限制可推送稳定标签、修改工作流及访问证书的人员。签名证书、密码和 Apple 凭据只在打包步骤注入，切勿提交或写入客户端。
 
 | Actions 配置 | 值 |
 | --- | --- |
 | Secret `WIN_CSC_LINK` | Windows 代码签名 PFX 的 Base64 内容，使用有权签名且可信的证书 |
 | Secret `WIN_CSC_KEY_PASSWORD` | PFX 密码 |
-| Variable `INKFRAME_PUBLISHER` | 与 PowerShell `(Get-AuthenticodeSignature -LiteralPath .\已签名.exe).SignerCertificate.Subject` 完全相同的完整证书主体，包含各字段和空格 |
+| Variable `INKFRAME_WINDOWS_PUBLISHER` | 与 PowerShell `(Get-AuthenticodeSignature -LiteralPath .\已签名.exe).SignerCertificate.Subject` 完全相同的完整证书主体 |
+| Secret `MAC_CSC_LINK` | Apple Developer ID Application 证书，使用 electron-builder 接受的 Base64 内容或安全文件引用 |
+| Secret `MAC_CSC_KEY_PASSWORD` | Developer ID 证书密码 |
+| Variable `INKFRAME_MACOS_PUBLISHER` | Developer ID 证书的首行 `Authority` 完整名称，例如 `Developer ID Application: Name (TEAMID)` |
+| Secret `APPLE_ID` | Apple 公证账号 |
+| Secret `APPLE_APP_SPECIFIC_PASSWORD` | 专用于公证的 App 专用密码 |
+| Secret `APPLE_TEAM_ID` | Apple Developer Team ID |
 
-当前流程针对可导出的 PFX。硬件密钥或托管签名需改接对应签名服务。仅在本地 Windows 验证签名构建时，配置上述同名环境变量，并设置 `INKFRAME_SIGNED_RELEASE=1` 和不带 v 的 `INKFRAME_RELEASE_VERSION`，再执行上面的打包和冒烟命令。脚本的 electron-builder 发布策略为 never，本地打包不上传。
+Windows 流程针对可导出的 PFX，macOS 流程使用 Developer ID 与 Apple 公证。硬件密钥或托管签名需改接对应签名服务。本地验证签名包时，设置 `INKFRAME_SIGNED_RELEASE=1`、`INKFRAME_PUBLISHER`、证书与 Apple 环境变量，以及不带 `v` 的 `INKFRAME_RELEASE_VERSION`，再执行打包和冒烟命令。脚本的 electron-builder 发布策略为 never，本地打包不上传。
 
-发布作业检查构建、测试、发布者、签名、清单和 SHA-512，分别启动解包版与静默安装后的应用。上传安装程序、SHA-256 文件、同名 .exe.blockmap 和 latest.yml 至 GitHub 草稿，全部成功才转为最新稳定版。失败后检查是否留下草稿和标签，核对提交和资产后再处理。不要用同名文件覆盖已发布版本。
+发布作业检查构建、测试、发布者、签名、清单和 SHA-512。Windows 启动解包版与静默安装后的应用，macOS 启动打包后的 `.app` 并完成同一条导入与分析冒烟路径。上传 Windows 安装程序、macOS DMG/ZIP、SHA-256、blockmap、`latest.yml` 和 `latest-mac.yml`。失败后检查是否留下草稿和标签，核对提交和资产后再处理。不要用同名文件覆盖已发布版本。
 
 ### 更新与验收
 
-默认仅手动检查。「设置 → 关于与更新」可开启自动提醒或后台下载，偏好按设备保存。开启时、启动约 30 秒后及每 6 小时查询一次。使用同一个公开 GitHub 仓库提供官网、手动检查和自动更新。变更仓库前先发布能找到新地址的过渡版本，保留旧版更新入口。更新机制参考 [electron-updater 文档](https://www.electron.build/docs/features/auto-update/) 和 [Windows 签名配置](https://www.electron.build/docs/features/code-signing/code-signing-win/)。
+默认仅手动检查。「设置 → 关于与更新」可开启自动提醒或后台下载，偏好按设备保存。开启时、启动约 30 秒后及每 6 小时查询一次。Windows 使用 NSIS 更新器并校验 Authenticode 发布者，macOS 使用 Squirrel.Mac，安装包与后续更新必须保持 Developer ID 签名连续。使用同一个公开 GitHub 仓库提供官网、手动检查和自动更新。变更仓库前先发布能找到新地址的过渡版本，保留旧版更新入口。参考 [electron-updater 文档](https://www.electron.build/docs/features/auto-update/)、[Windows 签名配置](https://www.electron.build/docs/features/code-signing/code-signing-win/) 和 [macOS 签名与公证](https://www.electron.build/docs/features/code-signing/code-signing-mac/)。
 
-1. 首发前在独立 Windows x64 测试机运行签名包，检查安装目录、开始菜单、任务栏图标、数字签名和「关于与更新」三档偏好。检查未登录访问官网及下载速度，正式版本缺失时应提示发布进度。
-2. 用两个递增的签名版本做升级演练。旧版先写入测试作品、章纲、伏笔和阅读进度。验证只提醒不下载、后台下载不强退、点击稍后、正常退出不安装、断网重试。正式发布前可用独立测试仓库同步替换更新源与打包校验里的仓库名。
+1. 首发前在独立 Windows x64 与 macOS x64 运行签名包。Windows 检查安装目录、开始菜单、任务栏图标和 Authenticode。macOS 检查 DMG 拖入 Applications、Finder/Dock 图标、Gatekeeper 与 Developer ID。两平台都检查「关于与更新」三档偏好。
+2. 用两个递增的签名版本做升级演练，两个平台分别验证。旧版先写入测试作品、章纲、伏笔和阅读进度。验证只提醒不下载、后台下载不强退、点击稍后、正常退出不安装、断网重试。正式发布前可用独立测试仓库同步替换更新源与打包校验里的仓库名。
 3. 安装前保存本机暂存卡片，等同步和分析结束。备份只含工作区已保存内容，不含首页留言和本机草稿。确认备份失败、签名主体不符、文件损坏均不能安装。成功后核对版本和数据，从备份恢复到新目录抽查。发布者主体变更前要用旧证书发布兼容过渡版。
 4. 发现严重问题时暂停推广，保留原始校验信息，发布更高版本号的修复版。不要直接用旧程序覆盖已经迁移过的工作区。正式放量前还要评估 Electron 版本支持状态、第三方依赖许可和安全更新计划。
 
-图标源文件在 `site/inkframe.svg`。更换后在仓库根目录执行 `pnpm exec electron scripts/build-icons.cjs`，将生成的 PNG 和多尺寸 ICO 一并提交。
+图标源文件在 `site/inkframe.svg`。更换后在 macOS 仓库根目录执行 `pnpm exec electron scripts/build-icons.cjs`，将生成的 1024 PNG、多尺寸 ICO 和 ICNS 一并提交。
 
-官网由 **Website** 工作流部署 `site/`。首次使用时在仓库 **Settings → Pages** 把发布源设为 **GitHub Actions**。
+官网由 **Website** 工作流部署 `site/`，当前公网地址是 [https://asxiuxiu.github.io/inkframe/](https://asxiuxiu.github.io/inkframe/)。发布源在仓库 **Settings → Pages** 中设置为 **GitHub Actions**。
 
 ## 真实模型跑测
 

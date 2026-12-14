@@ -1,12 +1,29 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { _electron as electron, expect } from '@playwright/test';
 
 const root = resolve(import.meta.dirname, '..');
+
+function packagedExecutable() {
+  if (process.env.INKFRAME_PACKAGED_EXE) return process.env.INKFRAME_PACKAGED_EXE;
+  if (process.platform === 'win32') return join(root, 'release', 'win-unpacked', 'InkFrame.exe');
+  if (process.platform === 'darwin') {
+    const application = readdirSync(join(root, 'release', 'mac')).find(name => name.endsWith('.app'));
+    if (!application) throw new Error('release/mac 下没有应用包。');
+    const bundle = join(root, 'release', 'mac', application);
+    const executable = execFileSync('plutil', [
+      '-extract', 'CFBundleExecutable', 'raw', '-o', '-', join(bundle, 'Contents', 'Info.plist'),
+    ], { encoding: 'utf8' }).trim();
+    return join(bundle, 'Contents', 'MacOS', executable);
+  }
+  throw new Error('当前平台没有桌面冒烟脚本。');
+}
+
 const base = mkdtempSync(join(tmpdir(), 'inkframe-package-check-'));
 const application = await electron.launch({
-  executablePath: process.env.INKFRAME_PACKAGED_EXE ?? join(root, 'release', 'win-unpacked', 'InkFrame.exe'),
+  executablePath: packagedExecutable(),
   env: {
     ...process.env,
     INKFRAME_USER_DATA: join(base, 'profile'),
@@ -19,9 +36,13 @@ const application = await electron.launch({
 try {
   const page = await application.firstWindow({ timeout: 30_000 });
   await expect(page.getByRole('heading', { name: '创作首页', exact: true })).toBeVisible();
+  await expect.poll(() => page.locator('.brand-mark').evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
   if (process.env.INKFRAME_SIGNED_RELEASE === '1') {
     const state = await page.evaluate(() => window.inkframe.updates());
     if (state?.mode !== 'manual' || state.phase !== 'idle') throw new Error('正式版更新服务未正确加载。');
+  } else {
+    const state = await page.evaluate(() => window.inkframe.updates());
+    if (state !== null) throw new Error('未签名预览包不应启用自动安装。');
   }
   await page.getByTestId('import-book').click();
   await page.getByTestId('choose-file').click();
