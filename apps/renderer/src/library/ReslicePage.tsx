@@ -36,7 +36,11 @@ export function ReslicePage({ bookId }: { bookId: string }) {
   const save = useMutation({
     mutationFn: () => api.reslice(bookId, toCommitChapters(chapters ?? []), 'manual'),
     onSuccess: async (result) => {
-      await queryClient.invalidateQueries({ queryKey: ['chapters', bookId] });
+      queryClient.removeQueries({ queryKey: ['position', bookId] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['chapters', bookId] }),
+        queryClient.invalidateQueries({ queryKey: ['books'] }),
+      ]);
       setNotice(`切分已保存 · ${result.chapterCount} 章`);
       setConfirming(false);
       setCurrentChapter(1);

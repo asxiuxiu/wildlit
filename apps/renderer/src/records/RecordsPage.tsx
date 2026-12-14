@@ -15,7 +15,7 @@ const FILTERS: Array<{ key: RecentWork['kind'] | 'all'; label: string }> = [
   { key: 'reading', label: '阅读' },
 ];
 
-function viewOf(item: RecentWork | RecoveryPoint): View {
+export function viewOf(item: RecentWork | RecoveryPoint): View {
   if (item.exerciseId) return { kind: 'practice', exerciseId: item.exerciseId, ...(item.attemptId ? { attemptId: item.attemptId } : {}) };
   if ('methodId' in item && item.methodId) return { kind: 'method', methodId: item.methodId };
   if (item.runId && item.bookId) return { kind: 'analysis', bookId: item.bookId, runId: item.runId };

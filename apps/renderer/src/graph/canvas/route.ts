@@ -62,5 +62,11 @@ export function routeEdge(source: Point, target: Point, from: Position, to: Posi
     const length = Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]);
     if (length > longest) { longest = length; label = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; }
   }
+  // 相邻卡片高度相差几个像素时，中间的短折线会把标签挤到一侧。
+  const dx = Math.abs(a[0] - b[0]);
+  const dy = Math.abs(a[1] - b[1]);
+  if (Math.min(dx, dy) <= 4 && shortest <= dx + dy + 3 * 14) {
+    label = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  }
   return [`M ${[source, ...best, target].map((point) => point.join(',')).join(' L ')}`, ...label];
 }

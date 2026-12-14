@@ -207,7 +207,8 @@ export const api = {
   getPlan: (id: string, revision?: number) => request<import('@inkframe/shared').Plan>(`/v1/plans/${encodeURIComponent(id)}${revision ? `?revision=${revision}` : ''}`),
   createPlan: (content: import('@inkframe/shared').PlanContent) => request<import('@inkframe/shared').Plan>('/v1/plans', { method: 'POST', body: JSON.stringify(content) }),
   savePlan: (id: string, revision: number, content: import('@inkframe/shared').PlanContent) => request<import('@inkframe/shared').Plan>(`/v1/plans/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ revision, content }) }),
-  discussPlan: (id: string, cardId: string, question: string) => request<{ text: string; model: string }>(`/v1/plans/${encodeURIComponent(id)}/advice`, { method: 'POST', body: JSON.stringify({ cardId, question }) }),
+  checkPlan: (id: string, input: import('@inkframe/shared').PlanCheck) =>
+    request<{ sentence: number; prompt: number }>(`/v1/plans/${encodeURIComponent(id)}/advice`, json('POST', input)),
 
   listChapters: (bookId: string) =>
     request<ChapterRow[]>(`/v1/books/${encodeURIComponent(bookId)}/chapters`),

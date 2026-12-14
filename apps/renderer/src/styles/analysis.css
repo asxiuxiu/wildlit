@@ -48,14 +48,23 @@
 .stage-beats { padding-inline-start: 20px; }
 .stage-beats li { margin-block: 5px; }
 .stage-sources { display: inline-flex; flex-wrap: wrap; margin-inline-start: 8px; gap: 7px; }
-.plan-list { max-width: 950px; margin-inline: auto; }
-.plan-create { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; padding: 16px; margin-bottom: 16px; }
+.plan-list { width: 100%; max-width: 950px; margin-inline: auto; }
+.plan-create .choice { display: flex; gap: 6px; align-items: center; min-height: 32px; }
+.plan-create { flex: none; display: flex; flex-wrap: wrap; gap: 12px; align-items: end; padding: 16px; margin-bottom: 16px; }
 .plan-create .form-field { flex: 1 1 180px; }
 .plan-list-row { display: flex; align-items: center; justify-content: space-between; gap: 15px; width: 100%; margin-bottom: 8px; padding: 12px 16px; color: var(--if-text); background: var(--if-panel); border: 1px solid var(--if-border); border-radius: var(--radius-control); text-align: start; }
 .plan-list-row:hover { border-color: var(--if-accent); }
+.plan-page .page-heading { flex: none; flex-wrap: wrap; }
+.plan-page .page-heading > div:first-child { flex-basis: 180px; }
 .plan-history, .plan-fields { display: flex; align-items: center; gap: 8px; }
 .plan-fields > * { flex: 1; min-width: 0; }
-.plan-workbench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(265px, 326px); min-height: 520px; height: calc(100vh - 190px); border: 1px solid var(--if-border); border-radius: var(--radius-control); overflow: hidden; }
+.plan-save-state { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.plan-save-state span:last-child { flex: none; }
+.plan-page h1, .plan-list-row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-list-row .meta { flex: none; }
+.plan-link span, .plan-advice { overflow-wrap: anywhere; }
+.plan-link button { flex: none; }
+.plan-workbench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(265px, 326px); flex: 1; min-height: 340px; border: 1px solid var(--if-border); border-radius: var(--radius-control); overflow: hidden; }
 .plan-canvas { display: flex; min-width: 0; min-height: 0; }
 .plan-canvas > * { flex: 1; }
 .plan-detail { min-width: 0; overflow: auto; padding: 14px; border-inline-start: 1px solid var(--if-border); background: var(--if-panel); }
@@ -65,7 +74,7 @@
 .plan-advice { margin: 0; padding: 9px; background: var(--if-subtle); white-space: pre-wrap; }
 @media (max-width: 760px) {
   .outline-row, .plan-workbench { grid-template-columns: minmax(0, 1fr); }
-  .plan-workbench { height: auto; }
+  .plan-workbench { flex: none; height: auto; }
   .plan-canvas { min-height: 380px; }
   .plan-detail { border-inline-start: 0; border-top: 1px solid var(--if-border); }
 }
@@ -134,9 +143,10 @@
 
 .graph-canvas .react-flow__edge-path.semantic-edge, .graph-canvas .semantic-edge { stroke: var(--if-border-strong); stroke-width: 1; transition: stroke var(--if-motion-instant); }
 .graph-canvas .semantic-edge[data-highlighted='true'] { stroke: var(--if-accent); stroke-width: 1.5; }
-.edge-label { position: absolute; pointer-events: all; padding: 0 6px; border: 1px solid var(--if-border); border-radius: 999px; background: var(--if-panel); color: var(--if-text-3); font-size: 10.5px; line-height: 16px; white-space: nowrap; transition: color var(--if-motion-instant), border-color var(--if-motion-instant); }
+/* React Flow 会将选中节点相连的边提升到 1001，标签要盖住线段。 */
+.graph-canvas .react-flow__edgelabel-renderer { z-index: 1002; }
+.edge-label { position: absolute; pointer-events: none; padding: 0 6px; border: 1px solid var(--if-border); border-radius: 999px; background: var(--if-panel); color: var(--if-text-3); font-size: 10.5px; line-height: 16px; white-space: nowrap; transition: color var(--if-motion-instant), border-color var(--if-motion-instant); }
 .edge-label[data-highlighted='true'] { color: var(--if-accent); border-color: var(--if-accent); }
-.edge-label { pointer-events: none; }
 .semantic-edge[data-muted='true'] { opacity: .22; }
 .edge-detail { z-index: 9; width: min(300px, calc(100% - 24px)); padding: 12px; border: 1px solid var(--if-border-strong); border-radius: var(--radius-control); background: var(--if-panel); }
 .edge-detail-head { display: flex; justify-content: space-between; gap: 12px; }
@@ -147,7 +157,7 @@
 .graph-minimap { border: 1px solid var(--if-border); border-radius: var(--radius-control); overflow: hidden; background: var(--if-panel) !important; }
 .graph-minimap svg { display: block; }
 .canvas-controls { display: flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--if-border); border-radius: var(--radius-control); background: var(--if-panel); }
-.canvas-btn { height: 24px; min-width: 24px; padding: 0 6px; border-radius: 6px; color: var(--if-text-2); font-size: 13px; line-height: 1; transition: background var(--if-motion-instant), color var(--if-motion-instant); }
+.canvas-btn { display: inline-flex; align-items: center; justify-content: center; height: 24px; min-width: 24px; padding: 0 6px; border-radius: 6px; color: var(--if-text-2); font-size: 13px; line-height: 1; transition: background var(--if-motion-instant), color var(--if-motion-instant); }
 .canvas-btn:hover { background: var(--if-hover); color: var(--if-text); }
 .canvas-btn-text { font-size: 11px; }
 .canvas-btn[aria-pressed='true'] { color: var(--if-accent); background: var(--if-accent-soft); }

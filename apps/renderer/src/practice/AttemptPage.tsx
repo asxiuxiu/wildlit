@@ -1,3 +1,4 @@
+import { modifier } from '../lib/shortcut';
 import { useEffect, useState } from 'react';
 import { ARTIFACT_KIND_LABELS, OPENING_FIELDS, type ArtifactContent, type Attempt, type Exercise, type OpeningContent, type ProseContent, type SceneListContent } from '@inkframe/shared';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -60,7 +61,7 @@ export function AttemptPage({ exerciseId, attemptId: requested }: { exerciseId: 
   const setView = useUi((state) => state.setView);
   const actions = usePracticeActions(exerciseId);
   const versions = useVersions(exerciseId);
-  useEffect(() => { setStatus({ left: '本地工作区 · 已保存' }); }, [setStatus]);
+  useEffect(() => { setStatus({ left: '练习 · 本地工作区' }); }, [setStatus]);
 
   useEffect(() => { if (attempt.data) load(attempt.data); }, [attempt.data, load]);
   // 离开作答页（切练习、切导航）时立刻保存，不等防抖
@@ -117,7 +118,11 @@ export function AttemptPage({ exerciseId, attemptId: requested }: { exerciseId: 
       className="page attempt-page"
       data-testid="attempt-page"
       data-status={current.status}
-      onKeyDown={(event) => { if (!event.nativeEvent.isComposing && (event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); void submit(); } }}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing || !(event.ctrlKey || event.metaKey)) return;
+        if (event.key === 'Enter') { event.preventDefault(); void submit(); }
+        if (event.key.toLowerCase() === 's') { event.preventDefault(); if (editing) void flush(current.id); }
+      }}
     >
       <div className="attempt-head">
         <div>
@@ -139,7 +144,7 @@ export function AttemptPage({ exerciseId, attemptId: requested }: { exerciseId: 
         {editing ? (
           <>
             <span className="meta mono">{charCount(content)} 字</span>
-            {error ? <span className="field-error" role="alert">{error}</span> : <span className="meta">{current.versionCount > 0 ? `再次提交会生成第 ${current.versionCount + 1} 个版本` : '提交后可以继续修改或定稿'}；Ctrl+Enter 提交</span>}
+            {error ? <span className="field-error" role="alert">{error}</span> : <span className="meta">{current.versionCount > 0 ? `再次提交会生成第 ${current.versionCount + 1} 个版本` : '提交后可以继续修改或定稿'}；{modifier}+Enter 提交</span>}
             <span className="spacer" />
             <button type="button" className="btn" disabled={empty || submitting || actions.busy !== null} onClick={() => setPending({ kind: 'freeze' })} title="定稿后这一轮只读；要再改，基于它新建一轮。提交则可以继续修改" data-testid="attempt-freeze">定稿本轮</button>
             <button type="button" className="btn btn-primary" disabled={empty || submitting} onClick={() => void submit()} data-testid="attempt-submit">{submitting ? '正在提交…' : '提交并获取反馈'}</button>

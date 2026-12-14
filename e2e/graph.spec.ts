@@ -119,10 +119,12 @@ test('拆书结果：实时看图、三视图同一套节点、证据跳转与�
     const flowIds = await ids(win, 'flow-node-');
     await win.keyboard.press('1');
     await expect(win.getByTestId('structure-tree')).toBeVisible();
+    await expect(win.locator('[data-testid^="tree-node-"]')).toHaveCount(flowIds.length);
     const treeIds = await ids(win, 'tree-node-');
     await win.screenshot({ path: join(shots, 's3-03-tree.png') });
     await win.keyboard.press('3');
     await expect(win.getByTestId('node-table')).toBeVisible();
+    await expect(win.locator('[data-testid^="table-row-"]')).toHaveCount(flowIds.length);
     const tableIds = await ids(win, 'table-row-');
     await win.screenshot({ path: join(shots, 's3-04-table.png') });
     expect(treeIds).toEqual(flowIds);

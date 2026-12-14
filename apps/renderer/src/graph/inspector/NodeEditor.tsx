@@ -1,3 +1,4 @@
+import { modifier } from '../../lib/shortcut';
 import { useMemo, useState } from 'react';
 import { NODE_SUMMARY_MAX, NODE_TITLE_MAX, NODE_TITLE_MIN, type AttrField, type GraphNode, type LensTypesResponse, type PatchNodeRequest } from '@inkframe/shared';
 import { errorText, saveNode } from '../edit';
@@ -139,7 +140,7 @@ export function NodeEditor({ node, types, onDone }: NodeEditorProps) {
       </label>
       {error ? <p className="field-error" role="alert">{error}</p> : null}
       <div className="editor-actions">
-        <span className="meta" title="Esc 取消">Ctrl+Enter 保存</span>
+        <span className="meta" title="Esc 取消">{modifier}+Enter 保存</span>
         <button type="button" className="btn btn-sm" onClick={onDone} disabled={saving}>取消</button>
         <button type="submit" className="btn btn-sm btn-primary" disabled={saving || !titleOk || !summaryOk} data-testid="edit-save">{saving ? '正在保存…' : '保存修改'}</button>
       </div>

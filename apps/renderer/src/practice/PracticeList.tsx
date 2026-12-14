@@ -1,3 +1,4 @@
+import { modifier } from '../lib/shortcut';
 import { useEffect } from 'react';
 import { ARTIFACT_KIND_LABELS, type Exercise } from '@inkframe/shared';
 import { relativeTime } from '../lib/format';
@@ -34,7 +35,7 @@ export function PracticeList() {
           <Mochi />
           <div>
             <h2>还没有练习</h2>
-            <p>在拆书结果里选一张卡片，在右侧详情的「练习」里点「针对此内容练习」；也可以从你写的结论出发，或在场景流程里 Ctrl+点击多选卡片组成练习。</p>
+            <p>在拆书结果里选一张卡片，在右侧详情的「练习」里点「针对此内容练习」；也可以从你写的结论出发，或在场景流程里 {modifier}+点击多选卡片组成练习。</p>
             <button type="button" className="btn btn-primary" onClick={() => setView({ kind: 'library' })}>去书库</button>
           </div>
         </section>

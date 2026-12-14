@@ -2,11 +2,12 @@ import { useUi } from '../store';
 import { Icon } from './Icon';
 
 const ITEMS = [
+  { key: 'home', name: '首页', icon: 'home' },
   { key: 'library', name: '书库', icon: 'library' },
   { key: 'practice', name: '练习', icon: 'practice' },
   { key: 'method', name: '方法', icon: 'method' },
-  { key: 'plan', name: '构思', icon: 'practice' },
-  { key: 'records', name: '记录', icon: 'analysis' },
+  { key: 'plan', name: '构思', icon: 'plan' },
+  { key: 'records', name: '记录', icon: 'records' },
 ] as const;
 
 export function Rail() {

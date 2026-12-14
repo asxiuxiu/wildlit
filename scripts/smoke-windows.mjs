@@ -18,7 +18,11 @@ const application = await electron.launch({
 });
 try {
   const page = await application.firstWindow({ timeout: 30_000 });
-  await expect(page.getByRole('heading', { name: '书库', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '创作首页', exact: true })).toBeVisible();
+  if (process.env.INKFRAME_SIGNED_RELEASE === '1') {
+    const state = await page.evaluate(() => window.inkframe.updates());
+    if (state?.mode !== 'manual' || state.phase !== 'idle') throw new Error('正式版更新服务未正确加载。');
+  }
   await page.getByTestId('import-book').click();
   await page.getByTestId('choose-file').click();
   await page.getByTestId('wizard-next').click();

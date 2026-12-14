@@ -3,6 +3,7 @@ import { AnalysisDock, AnalysisInspector } from './analysis/AnalysisSlots';
 import { AnalysisIndex } from './analysis/AnalysisIndex';
 import { AnalysisPage } from './analysis/AnalysisPage';
 import { OutlinePage } from './analysis/OutlinePage';
+import { HomePage } from './planning/HomePage';
 import { PlanPage } from './planning/PlanPage';
 import { EvidencePanel } from './reader/EvidencePanel';
 import { useGraphUi } from './graph/state';
@@ -43,20 +44,20 @@ export function App() {
   useEffect(() => { applyTheme(settings.theme); applyTypography(settings.typography); applyAppearance(settings.appearance); }, [settings]);
   useEffect(() => {
     if (booted.current) return;
-    if (view.kind !== 'library') { booted.current = true; return; }
+    if (view.kind !== 'home') { booted.current = true; return; }
     booted.current = true;
     const lastBook = window.localStorage.getItem('inkframe:lastBook');
     if (!lastBook) return;
     api.listBooks().then((books) => {
       const book = books.find((item) => item.id === lastBook);
-      if (!book) return;
+      if (!book || useUi.getState().view !== view) return;
       setCurrentChapter(book.readPosition?.chapterOrdinal ?? 1);
       setView({ kind: 'reader', bookId: lastBook });
     }).catch(() => undefined);
   }, [view, setCurrentChapter, setView]);
   useEffect(() => {
-    if (view.kind === 'reader') window.localStorage.setItem('inkframe:lastBook', view.bookId);
-    else if (view.kind === 'library') window.localStorage.removeItem('inkframe:lastBook');
+    if (view.kind === 'reader' || view.kind === 'analysis' || view.kind === 'outline' || view.kind === 'reslice') window.localStorage.setItem('inkframe:lastBook', view.bookId);
+    else window.localStorage.removeItem('inkframe:lastBook');
   }, [view]);
 
   let handshakeError: Error | null = null;
@@ -76,13 +77,14 @@ export function App() {
   return (
     <Shell sidebar={sidebar} inspector={inspector} dock={analysis ? <AnalysisDock /> : undefined} layout={analysis ? 'analysis' : attempt ? 'practice' : methods || methodEdit ? 'method' : 'reader'}>
       <RecoveryBanner />
+      {view.kind === 'home' && <HomePage />}
       {view.kind === 'library' ? <LibraryPage /> : null}
       {view.kind === 'import' ? <ImportWizard onDone={(bookId) => { setCurrentChapter(1); setView({ kind: 'reader', bookId }); }} onCancel={() => setView({ kind: 'library' })} /> : null}
-      {view.kind === 'reader' ? <Reader bookId={view.bookId} initialOrdinal={view.chapterOrdinal} /> : null}
+      {view.kind === 'reader' ? <Reader key={view.bookId} bookId={view.bookId} initialOrdinal={view.chapterOrdinal} /> : null}
       {view.kind === 'reslice' ? <ReslicePage bookId={view.bookId} /> : null}
       {view.kind === 'analysis' ? <AnalysisPage /> : null}
       {view.kind === 'outline' ? <OutlinePage bookId={view.bookId} /> : null}
-      {view.kind === 'plan' ? <PlanPage key={view.planId ?? 'plans'} planId={view.planId} reference={view.reference} /> : null}
+      {view.kind === 'plan' ? <PlanPage key={view.planId ?? 'plans'} planId={view.planId} cardId={view.cardId} reference={view.reference} /> : null}
       {view.kind === 'settings' ? <SettingsPage /> : null}
       {view.kind === 'practice' && !attempt ? <PracticeList /> : null}
       {attempt?.compare ? <ComparePage exerciseId={attempt.exerciseId} compare={attempt.compare} /> : null}

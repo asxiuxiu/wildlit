@@ -1,3 +1,4 @@
+import { modifier } from '../../lib/shortcut';
 import { useState } from 'react';
 import { CONCLUSION_BODY_MAX, type Conclusion, type ConclusionReview, type GraphNode } from '@inkframe/shared';
 import { Modal } from '../../components/Modal';
@@ -76,7 +77,7 @@ export function ConclusionEditor({ node, editing, messageCount, onClose }: Concl
         {error ? <p className="field-error" role="alert">{error}</p> : null}
       </div>
       <div className="modal-actions">
-        <span className="meta modal-actions-hint">Ctrl+Enter 保存</span>
+        <span className="meta modal-actions-hint">{modifier}+Enter 保存</span>
         <button type="button" className="btn" onClick={onClose} disabled={saving}>取消</button>
         <button type="button" className="btn btn-primary" onClick={() => void save()} disabled={!valid || saving} data-testid="conclusion-save">{saving ? '正在保存…' : editing ? '保存修改' : '保存为我的结论'}</button>
       </div>

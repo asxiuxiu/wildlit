@@ -51,6 +51,7 @@ export function ChapterRow({
           onChange={(event) => onDraftTitle(event.target.value)}
           onBlur={onCommitRename}
           onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) { event.stopPropagation(); return; }
             if (event.key === 'Enter') onCommitRename();
             if (event.key === 'Escape') onCancelRename();
             event.stopPropagation();

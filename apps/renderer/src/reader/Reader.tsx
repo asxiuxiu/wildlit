@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import type { BookSummary } from '@inkframe/shared';
+import { queryClient } from '../lib/queryClient';
 import { api } from '../lib/api';
 import { useUi } from '../store';
 import { useGraphUi } from '../graph/state';
@@ -31,6 +33,7 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
   const pendingOffset = useRef(0);
   const pendingHighlight = useRef<Omit<Highlight, 'key'> | null>(null);
   const evidenceMode = useGraphUi((state) => state.evidenceFocus !== null);
+  const checkingSource = useGraphUi((state) => state.stack.length > 0);
   const lastSaved = useRef('');
   const saveTimer = useRef<number | undefined>(undefined);
 
@@ -70,7 +73,7 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
       pendingOffset.current = 0;
       setRestoreMessage(`已回到第 ${target} 章 · 上次位置`);
     }
-  }, [ordinal, chaptersQuery.data, positionQuery.data, initialOrdinal]);
+  }, [ordinal, chaptersQuery.data, positionQuery.data, positionQuery.isLoading, initialOrdinal]);
 
   const blocksQuery = useQuery({
     queryKey: ['blocks', bookId, chapter?.startBlock, chapter?.endBlock],
@@ -105,6 +108,7 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
   useEffect(() => {
     if (ordinal === null) return;
     setCurrentChapter(ordinal);
+    if (positionQuery.data?.chapterOrdinal !== ordinal) setRestoreMessage(null);
   }, [ordinal, setCurrentChapter]);
 
   useEffect(() => {
@@ -119,7 +123,7 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
   useEffect(() => {
     if (!chapter) return;
     if (pendingScroll.current === null) {
-      scrollRef.current?.scrollTo({ top: 0 });
+      scrollRef.current?.scrollTo({ top: 0, behavior: 'instant' });
     }
   }, [chapter?.ordinal]);
 
@@ -154,7 +158,7 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
   const persistPosition = (): void => {
     const container = scrollRef.current;
     // 核对证据时不覆盖读者自己的阅读位置
-    if (!container || !chapter || !restored || useGraphUi.getState().evidenceFocus) return;
+    if (!container || !chapter || !blocks.length || !restored || checkingSource || evidenceMode || useGraphUi.getState().evidenceFocus) return;
     const top = container.getBoundingClientRect().top + 4;
     let blockId = chapter.startBlock;
     for (const element of container.querySelectorAll<HTMLElement>('[data-block-id]')) {
@@ -167,10 +171,31 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
     const key = `${chapter.ordinal}:${blockId}`;
     if (key === lastSaved.current) return;
     lastSaved.current = key;
-    void api
-      .putPosition(bookId, { chapterOrdinal: chapter.ordinal, blockId, offsetInBlock: 0 })
-      .catch(() => undefined);
+    const position = { chapterOrdinal: chapter.ordinal, blockId, offsetInBlock: 0 };
+    const readPosition = { ...position, updatedAt: new Date().toISOString() };
+    queryClient.setQueryData(['position', bookId], readPosition);
+    queryClient.setQueryData<BookSummary[]>(['books'], books =>
+      books?.map(book => book.id === bookId ? { ...book, readPosition } : book));
+    void api.putPosition(bookId, position).catch(() => {
+      if (lastSaved.current !== key) return;
+      lastSaved.current = '';
+      useUi.getState().showToast({ message: '阅读位置保存失败，请检查本地服务。' });
+      void queryClient.invalidateQueries({ queryKey: ['books'] });
+      void queryClient.invalidateQueries({ queryKey: ['position', bookId] });
+    });
   };
+
+  // 切换到书库前读出仍挂载的段落，避免丢掉防抖期间最后一次滚动。
+  const flush = useRef(persistPosition);
+  useLayoutEffect(() => { flush.current = persistPosition; });
+  useLayoutEffect(() => () => {
+    window.clearTimeout(saveTimer.current);
+    flush.current();
+    // 直接从核对现场切走时，别让下一本书继承返回条和证据面板。
+    if (useUi.getState().view.kind !== 'reader' && useGraphUi.getState().stack.length) {
+      useGraphUi.setState({ stack: [], evidenceFocus: null });
+    }
+  }, []);
 
   const onScroll = (): void => {
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
@@ -184,10 +209,9 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
   }, [restoreMessage]);
 
   useEffect(() => {
-    if (!restored) return;
-    const timer = window.setTimeout(persistPosition, 400);
-    return () => window.clearTimeout(timer);
-  }, [restored, chapter?.ordinal, blocks.length]);
+    if (restored && blocks.length) persistPosition();
+    return () => window.clearTimeout(saveTimer.current);
+  }, [restored, chapter?.ordinal, blocks.length, evidenceMode]);
 
   const goChapter = (target: number): void => {
     if (chapters.length === 0) return;
@@ -217,7 +241,7 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.isComposing) return;
+      if (event.isComposing || event.defaultPrevented) return;
       const target = event.target as HTMLElement | null;
       if (
         target &&
@@ -228,6 +252,7 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
       ) {
         return;
       }
+      if (event.key === ' ' && target?.closest('button')) return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (document.querySelector('.modal-overlay')) return;
 
@@ -265,8 +290,8 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
   return (
     <div className="reader">
       <div className="reader-head">
-        <button type="button" className="btn btn-sm reader-panel-toggle" onClick={() => useUi.getState().toggleSidebar()} aria-label="切换章节目录">目录</button>
-        <div className="reader-heading"><span className="meta">第 {chapter?.ordinal ?? '…'} 章 / 共 {chapters.length || '…'} 章</span><h1 data-testid="chapter-title">{chapter?.title ?? '正在载入…'}</h1></div>
+        <button type="button" className="btn btn-sm reader-panel-toggle" aria-label="切换章节目录">目录</button>
+        <div className="reader-heading"><span className="meta">第 {chapter?.ordinal ?? '…'} 章 / 共 {chapters.length || '…'} 章</span><h1 title={chapter?.title} data-testid="chapter-title">{chapter?.title ?? '正在载入…'}</h1></div>
         <div className="reader-chapter-actions">
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => goChapter((ordinal ?? 1) - 1)} disabled={ordinal === null || ordinal <= 1} aria-label="上一章">← <span>上一章</span></button>
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => goChapter((ordinal ?? 1) + 1)} disabled={ordinal === null || ordinal >= chapters.length} aria-label="下一章"><span>下一章</span> →</button>
@@ -355,13 +380,14 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
       {searchOpen ? (
         <SearchPanel
           bookId={bookId}
-          onClose={() => setSearchOpen(false)}
+          onClose={() => { setSearchOpen(false); scrollRef.current?.focus(); }}
           onSelect={(hit) => {
             pendingScroll.current = hit.blockId;
             pendingOffset.current = JUMP_OFFSET;
             pendingHighlight.current = null;
             setHighlight(null);
             setSearchOpen(false);
+            scrollRef.current?.focus();
             if (hit.chapterOrdinal !== ordinal) {
               setOrdinal(hit.chapterOrdinal);
             } else {

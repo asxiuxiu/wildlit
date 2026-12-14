@@ -20,7 +20,7 @@ const ParagraphRow = memo(function ParagraphRow({ id, index, text, readOnly, reg
   readOnly: boolean;
   register: (id: string, element: HTMLTextAreaElement | null) => void;
   onKeyDown: (index: number, event: KeyboardEvent<HTMLTextAreaElement>) => void;
-  onInput: (index: number, value: string) => void;
+  onInput: (index: number, value: string, caret: number) => void;
   onBlur: () => void;
 }) {
   const row = useRef<HTMLDivElement>(null);
@@ -38,7 +38,7 @@ const ParagraphRow = memo(function ParagraphRow({ id, index, text, readOnly, reg
         aria-label={`第 ${index + 1} 段`}
         placeholder={index === 0 && !readOnly ? '从这里开始写。Enter 新起一段，在段首按 Backspace 合回上一段。' : undefined}
         onKeyDown={(event) => onKeyDown(index, event)}
-        onChange={(event) => onInput(index, event.target.value)}
+        onChange={(event) => onInput(index, event.target.value, event.target.selectionStart)}
         onBlur={onBlur}
         data-testid={`prose-${index}`}
       />
@@ -87,18 +87,19 @@ export function ProseEditor({ content, readOnly, onChange, onBlur }: ProseEditor
     else elements.current.delete(id);
   }, []);
 
-  const onInput = useCallback((index: number, value: string) => {
+  const onInput = useCallback((index: number, value: string, caret: number) => {
     const paragraphs = [...latest.current.content.paragraphs];
     if (!value.includes('\n')) {
       paragraphs[index] = value;
       latest.current.onChange({ paragraphs });
       return;
     }
-    const parts = value.split(/\r?\n+/);
+    const parts = value.split('\n');
     paragraphs.splice(index, 1, ...parts);
     const nextIds = [...ids.current];
     nextIds.splice(index, 1, ids.current[index]!, ...parts.slice(1).map(() => newId()));
-    commit(paragraphs, nextIds, { index: index + parts.length - 1, caret: parts.at(-1)!.length });
+    const beforeCaret = value.slice(0, caret).split('\n');
+    commit(paragraphs, nextIds, { index: index + beforeCaret.length - 1, caret: beforeCaret.at(-1)!.length });
   }, []);
 
   const onKeyDown = useCallback((index: number, event: KeyboardEvent<HTMLTextAreaElement>) => {

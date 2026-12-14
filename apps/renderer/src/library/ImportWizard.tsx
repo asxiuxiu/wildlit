@@ -123,10 +123,10 @@ export function ImportWizard({
     <div className="wizard">
       <div className="page-heading wizard-heading">
         <div><h1>导入参考书</h1><p>{step === 1 ? '选择本地 TXT，确认编码与识别结果。' : '核对章节与原文；所有调整在确认前都可撤销。'}</p></div>
-        <span className="stage-badge">步骤 {step} / 3</span>
-        <button type="button" className="btn btn-ghost" onClick={onCancel}>取消导入</button>
+        <span className="stage-badge">步骤 {step} / 2</span>
+        <button type="button" className="btn btn-ghost" disabled={committing} onClick={onCancel}>取消导入</button>
       </div>
-      <div className="import-steps" aria-label="导入进度"><StepPill index={1} active={step === 1} done={step > 1} label="选择与解码" /><StepPill index={2} active={step === 2} done={false} label="章节预览" /><StepPill index={3} active={false} done={false} label="确认导入" /></div>
+      <div className="import-steps" aria-label="导入进度"><StepPill index={1} active={step === 1} done={step > 1} label="选择与解码" /><StepPill index={2} active={step === 2} done={false} label="核对章节并导入" /></div>
 
       {step === 1 ? (
         <>

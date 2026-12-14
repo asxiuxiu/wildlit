@@ -96,7 +96,9 @@ export async function startFakeModel(stepDelayMs = 350, streamDelayMs = 90): Pro
       // 讨论：流式文字回复，一条真实引文 + 一条原文里没有的引文（验证降级为「未定位」）
       if (parsed.stream) {
         res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-        const pieces = system.includes('局部剧情阶段')
+        const pieces = system.includes('你是审读者') && messages.length === 2 && !body.includes('私密书名')
+          ? [JSON.stringify({ sentence: 2, prompt: 1 })]
+          : system.includes('局部剧情阶段')
           ? [JSON.stringify({ title: '夜行的压力上升', summary: '前两章把远处的声响逐步带到人物面前。', turningPoints: [{ kind: '加压', finding: '第一章建立威胁，第二章声响进一步逼近。', chapters: [1, 2] }], openQuestions: ['后文何时兑现期待？'] })]
           : [...DISCUSS_REPLY];
         const timer = setInterval(() => {

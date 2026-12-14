@@ -1,3 +1,4 @@
+import { modifier } from '../../lib/shortcut';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import {
   MarkerType,
@@ -13,7 +14,7 @@ import {
 import '@xyflow/react/dist/base.css';
 import { layoutKey, toSceneFlow, type SceneFlow, type SemanticGraph } from '@inkframe/shared';
 import { useViewState } from '../data';
-import { estimateHeight, layoutInWorker, NODE_WIDTH, placeNew, type Positions } from '../layout';
+import { estimateHeight, layoutInWorker, NODE_WIDTH, LAYER_GAP, placeNew, type Positions } from '../layout';
 import type { InflightCall } from '../live';
 import { useGraphUi } from '../state';
 import { NodeCard, type NodeCardNode } from './NodeCard';
@@ -26,7 +27,26 @@ const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 2;
 const ENTER_MS = 200;
 
+// 构思没有原文时间轴。新建时将故事与参考卡放左边，章纲按章号向下排，避免三章模板缩成一条细线。
+function planPositions(graph: SemanticGraph): Positions {
+  const positions: Positions = {};
+  const columns = [
+    graph.nodes.filter(node => node.type === 'story' || node.type === 'promise'),
+    graph.nodes.filter(node => node.type !== 'story' && node.type !== 'promise')
+      .sort((a, b) => (a.chapterOrdinal ?? Infinity) - (b.chapterOrdinal ?? Infinity)),
+  ];
+  columns.forEach((column, index) => {
+    let y = 0;
+    for (const node of column) {
+      positions[node.id] = [index * (NODE_WIDTH + LAYER_GAP), y];
+      y += estimateHeight(node.title) + 52;
+    }
+  });
+  return positions;
+}
+
 export interface GraphCanvasProps {
+  planning?: boolean;
   runId: string;
   /** 筛选后的图（只决定显示哪些节点） */
   graph: SemanticGraph;
@@ -51,11 +71,12 @@ export function GraphCanvas(props: GraphCanvasProps) {
 
 type FlowNode = NodeCardNode | PlaceholderNodeType;
 
-function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inflight, handoff, live, initialViewport }: GraphCanvasProps) {
+function CanvasInner({ planning = false, runId, graph, fullGraph, selection, onSelect, onOpen, inflight, handoff, live, initialViewport }: GraphCanvasProps) {
   const rf = useReactFlow<FlowNode, SemanticEdgeType>();
   const key = layoutKey('flow', { kind: 'run', runId });
   const view = useViewState(key);
   const savePositions = view.save;
+  const canUseMinimap = !planning || graph.nodes.length > 6;
   const minimap = useGraphUi((state) => state.minimap);
   const setMinimap = useGraphUi((state) => state.setMinimap);
   const follow = useGraphUi((state) => state.follow);
@@ -120,7 +141,8 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
       return;
     }
     let cancelled = false;
-    void layoutInWorker(fullFlow, titles).then((computed) => {
+    const layout = planning ? Promise.resolve(planPositions(fullGraph)) : layoutInWorker(fullFlow, titles);
+    void layout.then((computed) => {
       if (cancelled) return;
       const placed = placeNew(computed, placeInput);
       setPositions(placed);
@@ -150,9 +172,17 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
       const slot = pendingPositions.current[`pending:${callId}`];
       if (slot && !inherited[nodeId]) inherited[nodeId] = slot;
     }
-    const placed = placeNew(inherited, placeInput);
+    const placed = placeNew(inherited, placeInput, planning ? fullGraph.nodes[0]?.id : undefined);
     setPositions(placed);
     view.save({ positions: placed });
+    if (planning) {
+      if (fullGraph.nodes.length <= 6) {
+        window.requestAnimationFrame(() => { void rf.fitView({ padding: 0.16, maxZoom: 1, duration: 180 }); });
+        return;
+      }
+      const target = placed[missing[0]!.id]!;
+      void rf.setCenter(target[0] + NODE_WIDTH / 2, target[1] + 40, { zoom: rf.getZoom(), duration: 180 });
+    }
   }, [placeInput, handoff]);
 
   // 记录哪些节点是本次打开之后才出现的，用于原地淡入
@@ -235,7 +265,7 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
         position: { x, y },
         ...(measured[node.id] ? { measured: measured[node.id] } : {}),
         selected: node.id === selection,
-        data: { node, evidenceTotal: stats.total, evidenceLocated: stats.located, entering: entering.has(node.id), related: relatedIds.has(node.id), picked: pickSet.has(node.id) },
+        data: { node, planning, evidenceTotal: stats.total, evidenceLocated: stats.located, entering: entering.has(node.id), related: relatedIds.has(node.id), picked: !planning && pickSet.has(node.id) },
         ariaLabel: `${node.typeLabel}：${node.title}`,
       };
     });
@@ -255,7 +285,7 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
       };
     });
     return [...cards, ...pending];
-  }, [graph, positions, measured, selection, evidenceStats, entering, relatedIds, pickSet, pendingCalls, placeholderPositions, typeLabels]);
+  }, [planning, graph, positions, measured, selection, evidenceStats, entering, relatedIds, pickSet, pendingCalls, placeholderPositions, typeLabels]);
 
   const edges = useMemo<SemanticEdgeType[]>(() => {
     const visible = new Set(nodes.map((node) => node.id));
@@ -277,7 +307,7 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
     };
     return graph.edges.filter((edge) => visible.has(edge.from) && visible.has(edge.to) && edge.from !== edge.to).map((edge) => {
       const highlighted = selectedEdge ? edge.id === selectedEdge.id : selection !== null && (edge.from === selection || edge.to === selection);
-      const muted = Boolean(selectedEdge || selection) && !highlighted;
+      const muted = !planning && Boolean(selectedEdge || selection) && !highlighted;
       return {
         id: edge.id,
         source: edge.from,
@@ -291,7 +321,7 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
         markerEnd: { type: MarkerType.ArrowClosed, width: 12, height: 12, color: highlighted ? 'var(--if-accent)' : 'var(--if-border-strong)' },
       };
     });
-  }, [graph, nodes, selection, selectedEdge, measured, heights]);
+  }, [planning, graph, nodes, selection, selectedEdge, measured, heights]);
 
   const onNodesChange = useCallback((changeset: NodeChangeset<FlowNode>) => {
     const changes = changeset.toArray();
@@ -418,7 +448,7 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
   }
 
   return (
-    <div className="graph-canvas" ref={wrapper} onKeyDown={onKeyDown} tabIndex={0} aria-label="场景流程画布：方向键切换卡片，双击或 Enter 打开详情，Ctrl+0 缩放到全部可见" data-testid="graph-canvas">
+    <div className="graph-canvas" ref={wrapper} onKeyDown={onKeyDown} tabIndex={0} aria-label={`场景流程画布：方向键切换卡片，双击或 Enter 打开详情，${modifier}+0 缩放到全部可见`} data-testid="graph-canvas">
       <ReactFlow<FlowNode, SemanticEdgeType>
         nodes={nodes}
         edges={edges}
@@ -430,7 +460,7 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
           if (node.type !== 'card') return;
           setSelectedEdgeId(null);
           // Ctrl/Cmd+点击：多选，用来以所选节点组成练习
-          if (event.ctrlKey || event.metaKey) useGraphUi.getState().togglePick(node.id);
+          if (!planning && (event.ctrlKey || event.metaKey)) useGraphUi.getState().togglePick(node.id);
           else onSelect(node.id);
         }}
         onNodeDoubleClick={(_event, node) => { if (node.type === 'card') onOpen(node.id); }}
@@ -468,7 +498,7 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
             {selectedEdge.note ? <p>{selectedEdge.note}</p> : null}
           </Panel>
         ) : null}
-        {minimap ? (
+        {canUseMinimap && minimap ? (
           <MiniMap
             pannable
             zoomable
@@ -483,12 +513,12 @@ function CanvasInner({ runId, graph, fullGraph, selection, onSelect, onOpen, inf
           />
         ) : null}
         <Panel position="bottom-left" className="canvas-controls">
-          <button type="button" className="canvas-btn" onClick={() => void rf.zoomOut({ duration: 120 })} aria-label="缩小" title="缩小（Ctrl+-）">−</button>
+          <button type="button" className="canvas-btn" onClick={() => void rf.zoomOut({ duration: 120 })} aria-label="缩小" title={`缩小（${modifier}+-）`}>−</button>
           <span className="canvas-zoom mono" aria-live="polite">{Math.round(zoom * 100)}%</span>
-          <button type="button" className="canvas-btn" onClick={() => void rf.zoomIn({ duration: 120 })} aria-label="放大" title="放大（Ctrl+=）">+</button>
+          <button type="button" className="canvas-btn" onClick={() => void rf.zoomIn({ duration: 120 })} aria-label="放大" title={`放大（${modifier}+=）`}>+</button>
           <span className="canvas-sep" />
-          <button type="button" className="canvas-btn canvas-btn-text" onClick={fit} title="Ctrl+0">缩放到全部可见</button>
-          <button type="button" className="canvas-btn canvas-btn-text canvas-btn-minimap" aria-pressed={minimap} onClick={() => setMinimap(!minimap)}>小地图</button>
+          <button type="button" className="canvas-btn canvas-btn-text" onClick={fit} title={`${modifier}+0`}>缩放到全部可见</button>
+          {canUseMinimap && <button type="button" className="canvas-btn canvas-btn-text canvas-btn-minimap" aria-pressed={minimap} onClick={() => setMinimap(!minimap)}>小地图</button>}
           {live ? <button type="button" className="canvas-btn canvas-btn-text" aria-pressed={follow} onClick={() => { setFollow(!follow); if (!follow) userMoved.current = false; }} title="新卡片出现时自动滚入视野；手动平移或缩放后本次运行不再自动滚动">跟随新卡片</button> : null}
         </Panel>
       </ReactFlow>

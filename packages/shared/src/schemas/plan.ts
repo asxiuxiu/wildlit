@@ -12,6 +12,12 @@ export const PlanCardSchema = z.object({
   chapter: z.number().int().positive().max(10000).nullable(),
   reference: PlanReferenceSchema.optional(),
 });
+/** 编辑中的字段可以有空标题或未输完的章号，提交时仍以 PlanCardSchema 为准。 */
+export const PlanCardDraftSchema = PlanCardSchema.pick({ type: true, notes: true }).extend({
+  title: z.string().max(100),
+  chapter: z.number().nullable(),
+});
+
 export const PlanLinkSchema = z.object({
   id: z.string().uuid(), from: z.string().uuid(), to: z.string().uuid(),
   type: z.enum(['contains', 'follows', 'transitions', 'foreshadows', 'pays_off', 'causes']),
@@ -35,3 +41,22 @@ export type PlanContent = z.infer<typeof PlanContentSchema>;
 export type PlanReference = z.infer<typeof PlanReferenceSchema>;
 export type Plan = PlanContent & { id: string; revision: number; updatedAt: string };
 export type PlanListItem = Pick<Plan, 'id' | 'title' | 'revision' | 'updatedAt'>;
+
+// 只让模型定位作者已写的句子并选题，模型返回的自然语言不进入创作区。
+export const PLAN_CHECKS = {
+  choice: ['人物选择', '换成另一个人，这个选择还会一样吗？', '他有哪条更容易的路？为什么偏偏没走？', '他最不愿付出的代价，和这个选择有什么关系？'],
+  logic: ['因果与信息', '人物在这里掌握的信息，之前从哪里得来？', '删掉上一件事，这一步还会发生吗？', '什么限制让这件事必须发生在此刻？'],
+  serial: ['连载与追读', '这一章兑现了读者之前的哪个期待？', '停在这里，读者最想验证什么？', '去掉章末悬念，这一章本身改变了什么？'],
+  promise: ['伏笔回收', '第一次读到这处细节，读者能察觉什么？', '回看时，哪条已有信息能支撑这次揭示？', '这条线最晚应该在哪一章给读者一个回应？'],
+  voice: ['个人表达', '这里有什么只有你亲身观察过的细节？', '如果删掉最常见的类型套路，你仍想保留什么？', '你自己最不认同角色的哪一点？'],
+} as const;
+
+export const PlanCheckRequest = z.object({
+  cardId: z.string().uuid(), revision: z.number().int().positive(),
+  focus: z.enum(['choice', 'logic', 'serial', 'promise', 'voice']),
+  sourceId: z.string().min(1), modelId: z.string().min(1),
+}).strict();
+export type PlanCheck = z.infer<typeof PlanCheckRequest>;
+export function planSentences(notes: string) {
+  return notes.split(/(?<=[。！？!?])|\n/u).map(line => line.trim()).filter(Boolean);
+}

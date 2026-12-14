@@ -4,6 +4,8 @@ export interface AppBridge {
   port: number;
   token: string;
   platform?: string;
+  updates?: (action?: 'check' | 'download' | 'install' | 'manual' | 'notify' | 'auto') => Promise<import('../../desktop/src/updateFlow').UpdateStatus | null>;
+  checkUpdate?: () => Promise<{ version: string; url: string } | null>;
   pickFile?: () => Promise<string | null>;
   onCoreStatus?: (listener: (state: 'up' | 'down') => void) => () => void;
   restartCore?: () => Promise<{ ok: boolean }>;

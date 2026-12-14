@@ -3,6 +3,8 @@ import { GlossaryDialog, useGlossary } from '../components/Glossary';
 import { Panel, PanelGroup, type ImperativePanelHandle } from 'react-resizable-panels';
 import { onCoreStatus, restartCore } from '../lib/api';
 import { useUi } from '../store';
+import { Icon } from './Icon';
+import { modifier } from '../lib/shortcut';
 import { Rail } from './Rail';
 import { Resizer } from './Resizer';
 import { StatusBar } from './StatusBar';
@@ -95,7 +97,7 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.isComposing) return;
+      if (event.isComposing || event.defaultPrevented || document.querySelector('.modal-overlay')) return;
       const target = event.target as HTMLElement | null;
       const editable = target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b' && !editable && hasSidebar) {
@@ -105,9 +107,17 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
       }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
         event.preventDefault();
-        useUi.getState().setSearchOpen(true);
+        const ui = useUi.getState();
+        if (ui.view.kind === 'reader') {
+          ui.setSearchOpen(true);
+          document.querySelector<HTMLInputElement>('.search-head input')?.select();
+        } else if (ui.view.kind === 'library') {
+          const field = document.querySelector<HTMLInputElement>('.library-search');
+          if (field) field.select();
+          else document.querySelector<HTMLButtonElement>('[data-testid="import-book"]')?.focus();
+        }
       }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'j' && !editable) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'j' && useUi.getState().view.kind === 'reader' && (!editable || useUi.getState().searchOpen)) {
         event.preventDefault();
         useUi.getState().setSearchOpen(!useUi.getState().searchOpen);
       }
@@ -140,7 +150,7 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
       <TopBar />
       <div className="shell-body" onClick={(event) => {
         const target = event.target as HTMLElement;
-        if (target.closest('.reader-panel-toggle, [data-drawer="sidebar"]')) toggleDrawer('sidebar');
+        if (compact && target.closest('.reader-panel-toggle, [data-drawer="sidebar"]')) toggleDrawer('sidebar');
         if (target.closest('.reader-typography-button, [data-drawer="inspector"]') && compact) toggleDrawer('inspector');
       }}>
         <Rail />
@@ -173,13 +183,13 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
           ) : null}
         </PanelGroup>
         {!compact && hasSidebar && sidebarCollapsed ? (
-          <button type="button" ref={sidebarRevealRef} className="panel-reveal panel-reveal-left" onClick={() => setSidebarCollapsed(false)} aria-label={`展开${sidebarLabel}`} title={`展开${sidebarLabel}（Ctrl+B）`} data-testid="reveal-sidebar">
-            <span className="panel-reveal-arrow" aria-hidden="true">›</span><span className="panel-reveal-label">{sidebarLabel}</span>
+          <button type="button" ref={sidebarRevealRef} className="panel-reveal panel-reveal-left" onClick={() => setSidebarCollapsed(false)} aria-label={`展开${sidebarLabel}`} title={`展开${sidebarLabel}（${modifier}+B）`} data-testid="reveal-sidebar">
+            <Icon name="right" /><span className="panel-reveal-label">{sidebarLabel}</span>
           </button>
         ) : null}
         {!compact && hasInspector && inspectorCollapsed ? (
           <button type="button" ref={inspectorRevealRef} className="panel-reveal panel-reveal-right" onClick={() => setInspectorCollapsed(false)} aria-label={`展开${inspectorLabel}`} title={`展开${inspectorLabel}`} data-testid="reveal-inspector">
-            <span className="panel-reveal-arrow" aria-hidden="true">‹</span><span className="panel-reveal-label">{inspectorLabel}</span>
+            <Icon name="left" /><span className="panel-reveal-label">{inspectorLabel}</span>
           </button>
         ) : null}
         {dock ? <div className="shell-dock">{dock}</div> : null}

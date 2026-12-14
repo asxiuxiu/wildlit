@@ -1,3 +1,4 @@
+import { modifier } from '../lib/shortcut';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChapterRow, RunDepth, RunGraphResponse, RunStatus } from '@inkframe/shared';
 import { RUN_BUDGETS } from '@inkframe/shared';
@@ -122,7 +123,7 @@ export function RunDock({ run, graph, chapters }: RunDockProps) {
   return (
     <section className="run-dock" data-open={open} aria-label="AI 工作记录" tabIndex={-1} data-region="dock" data-testid="run-dock">
       <header className="run-dock-head">
-        <button type="button" className="run-dock-title" onClick={() => setOpen(!open)} aria-expanded={open} title="Ctrl+J">
+        <button type="button" className="run-dock-title" onClick={() => setOpen(!open)} aria-expanded={open} title={`${modifier}+J`}>
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" data-open={open}><path d="M3 7.5 6 4.5 9 7.5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
           AI 工作记录
         </button>

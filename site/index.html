@@ -3,17 +3,18 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>墨构 INKFRAME · 网文拆书与训练工作台</title>
-  <meta name="description" content="墨构是本地优先的网文拆书与练习工作台：AI 先拆、每条判断都带原文依据；你来判断、讨论，再把学到的写法练成自己的。" />
+  <title>墨构 INKFRAME · 长篇连载构思与拆书工作台</title>
+  <meta name="description" content="给长篇连载作者的本地创作工作台。跟进未兑现的伏笔，按章整理构思，拆解参考书并回到原文核对。现在就能试用构思自查。" />
+  <link rel="icon" href="inkframe.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <a class="sr-only" href="#main">跳到正文</a>
   <header class="nav" data-scrolled="false">
     <div class="wrap nav-inner">
-      <a class="logo" href="#top" aria-label="墨构首页"><span class="logo-mark">墨</span>墨构 <small>INKFRAME</small></a>
+      <a class="logo" href="#top" aria-label="墨构首页"><img src="inkframe.svg" alt="" width="28" height="28" />墨构 <small>INKFRAME</small></a>
       <nav class="nav-links" aria-label="页面导航">
-        <a href="#features">亮点</a>
+        <a href="#try">试试构思</a>
         <a href="#flow">怎么用</a>
         <a href="#lenses">拆书角度</a>
         <a href="#practice">练习</a>
@@ -28,14 +29,19 @@
     <section class="hero" id="top">
       <div class="wrap hero-grid">
         <div>
-          <span class="eyebrow">网文拆书与训练工作台</span>
-          <h1><span class="h1-line">读懂好书的</span><span class="h1-line"><em>写法</em>。</span></h1>
-          <p class="lead">一段铺垫怎样牵住读者，一处细节怎样交代世界。墨构把它们拆成有原文依据的节点与关系。顺着图读，回到原文验证，再把写法练成自己的。</p>
+          <span class="eyebrow"><b>墨构</b> 长篇连载作者的本地工作台</span>
+          <h1><span class="h1-line">埋下的伏笔，</span><span class="h1-line"><em>还剩几条？</em></span></h1>
+          <p class="lead">第 1 章，灯油只够撑三夜。写到第 30 章，你还记得当初让读者等什么吗？在墨构里，记下伏笔、连到兑现的章节。明天打开，接着上次那张卡片写。</p>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="#start">获取 Windows 版</a>
-            <a class="btn" href="#flow">从拆书到练习</a>
+            <a class="btn btn-primary" href="#try">试一次构思自查</a>
+            <a class="btn" href="#start">获取 Windows 版</a>
           </div>
-          <p class="hero-note">本地保存书库和分析。每次 AI 读取前，先确认范围和模型。</p>
+          <a class="demo-link" href="inkframe-demo.mp4" data-play><span aria-hidden="true">▶</span> 看一条伏笔如何兑现 · 30 秒</a>
+          <dialog class="demo-dialog" aria-labelledby="demo-title">
+            <div><strong id="demo-title">墨构 · 个人创作演示</strong><form method="dialog"><button class="btn btn-sm" type="submit">关闭</button></form></div>
+            <video controls playsinline preload="none" poster="inkframe-demo.jpg" src="inkframe-demo.mp4" aria-label="记录第一章的敲击声，回到创作首页找到未回应的期待，用本地自查问题检查伏笔，最后将它关联到第三章并留一条下次写作的笔记。"></video>
+          </dialog>
+          <p class="hero-note">构思无需账号或模型。想用 AI 时，让它挑问题，答案留给你。</p>
         </div>
 
         <div class="app hero-example" aria-label="《雾港守灯人》虚构示例">
@@ -58,7 +64,32 @@
       </div>
     </section>
 
-    <section class="band" id="features">
+    <section id="try" class="band">
+      <div class="wrap try-grid">
+        <div class="section-head">
+          <span class="kicker">试一次 · 章末自查</span>
+          <h2>你会让读者带着<br />哪个问题翻页？</h2>
+          <p>停在雾里的敲击声，还是停在沈砚说谎的那一刻？换个角度想想，再写下你自己的决定。</p>
+          <p>这是桌面版的本地问题示例。输入仅留在当前页面，不上传，不调用模型。</p>
+        </div>
+        <div class="app try-card">
+          <div class="app-bar">雾港守灯人　/　第 1 章　/　构思自查</div>
+          <div class="try-inner">
+            <p class="try-quote">我的笔记　沈砚瞒报了一个月。章末，雾里传来计数声。</p>
+            <div class="try-buttons" aria-label="选择自查角度" role="group">
+              <button type="button" data-ask="停在这里，读者最想验证什么？" aria-pressed="true">连载与追读</button>
+              <button type="button" data-ask="他有哪条更容易的路？为什么偏偏没走？" aria-pressed="false">人物选择</button>
+              <button type="button" data-ask="这条线最晚应该在哪一章给读者一个回应？" aria-pressed="false">伏笔回收</button>
+            </div>
+            <h3 aria-live="polite" id="try-question">停在这里，读者最想验证什么？</h3>
+            <textarea aria-labelledby="try-question" maxlength="300" rows="3" autocomplete="off" spellcheck="false" placeholder="写下你的判断，也可以先留个问号。"></textarea>
+            <div class="try-end"><button type="button" data-clear>清空笔记</button><a href="#start">获取 Windows 版</a></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
       <div class="wrap">
         <div class="section-head reveal">
           <h2>从一段原文，拆出一条写法</h2>
@@ -297,12 +328,12 @@
       <div class="wrap">
         <div class="section-head reveal">
           <span class="kicker">你的数据</span>
-          <h2>书和笔记都留在你的电脑上</h2>
+          <h2>先看清楚，哪些内容会离开电脑</h2>
         </div>
         <div class="trust reveal">
-          <div><b>本地保存</b><p>书、卡片、讨论、练习、方法都存在本机，不需要账号，没有云同步。</p></div>
-          <div><b>只发你选的</b><p>只有你点「开始分析」，才会把选定的章节发给模型。读书、看图、写练习都不联网。</p></div>
-          <div><b>密钥不落地</b><p>API Key 存在系统的安全存储里，界面只显示掩码，备份和导出都不包含它。</p></div>
+          <div><b>本地保存</b><p>书和构思保存在本机。可选的 GitHub 同步会传输同步范围内的数据，启用前请核对范围。</p></div>
+          <div><b>按需使用 AI</b><p>分析、讨论和练习反馈会向所选模型发送相关内容。构思自查可离线使用，请 AI 选题前可预览笔记。</p></div>
+          <div><b>自己管理密钥</b><p>应用内配置的密钥由系统加密保护。若使用外部配置文件，请自行限制文件访问权限，避免分享。</p></div>
           <div><b>可备份可恢复</b><p>一键备份，恢复先放到新文件夹校验，确认无误再切换，原工作区不动。</p></div>
         </div>
       </div>
@@ -315,11 +346,12 @@
           <h2>写之前，你可能想问</h2>
         </div>
         <div class="faq reveal">
-          <details open><summary>我不会拆书，也不懂叙事学术语，能用吗？</summary><p>能。墨构就是为「知道好看、说不清为什么」的人做的。你不用先手写标注，AI 先拆一遍，你从挑错开始。界面里不好懂的词旁边都有小问号，按 F1 能打开完整的名词说明。</p></details>
-          <details><summary>AI 会不会替我写？</summary><p>不会。AI 只拆参考书、回答你的问题、给练习反馈。作答区永远从空白开始，反馈不给能直接粘贴的示范句，也不会替你决定往哪改。墨构帮你看懂别人怎么写，写还是你自己写。</p></details>
+          <details open><summary>准备在起点连载，怎么用墨构？</summary><p>先自己写出人物选择和章末期待，用本地问题检查因果，再把伏笔连到打算回应它的章节。墨构是独立工具。请核对作家后台最新公告和自己的合同，工具无法保证过审、签约或推荐。</p></details>
+          <details><summary>我不会拆书，也不懂叙事学术语，能用吗？</summary><p>能。墨构就是为「知道好看、说不清为什么」的人做的。你不用先手写标注，AI 先拆一遍，你从挑错开始。界面里不好懂的词旁边都有小问号，按 F1 能打开完整的名词说明。</p></details>
+          <details><summary>AI 会不会替我写？</summary><p>个人构思里的 AI 只能从你保存的笔记里选一句，再从三道固定问题里挑一道。正文、对白和剧情都由你写。拆书讨论和练习反馈是独立功能，使用时会调用你配置的模型。</p></details>
           <details><summary>AI 拆得不对怎么办？</summary><p>这是常态，也是用法。每张卡片都带原文依据，点一下就能回到原文核对。不同意就在卡片上讨论、标「有争议」或「待重读」，写下你自己的结论。你的结论和 AI 草稿分开保存，重新分析也不会覆盖它。</p></details>
-          <details><summary>用什么模型？要花钱吗？</summary><p>墨构本身不内置也不分发任何密钥。你在设置里选一个供应商预设，填上自己的 API Key 就能用，也可以接自建网关或本地模型。费用按你的供应商计；每次分析开始前都会写明章节、字数和额度上限，用完即停。</p></details>
-          <details><summary>能拆哪些书？</summary><p>任何你导入的 TXT 都能拆。墨构是工具，不提供书源，也不过问你拆什么；但请只导入你有权使用的文本，并在正版渠道阅读、购买你喜欢的作品。</p></details>
+          <details><summary>用什么模型？要花钱吗？</summary><p>本页示例免费。桌面版价格尚未公布。自查问题和整理章纲不需要模型，AI 功能需自备模型服务。你在设置里选一个供应商预设，填上自己的 API Key 就能用，也可以接自建网关或本地模型。模型费用由服务商另行收取。</p></details>
+          <details><summary>能拆哪些书？</summary><p>请只导入有权使用的 TXT。调用第三方模型前，还需要确认你可以将相关内容交给该服务处理。</p></details>
           <details><summary>拆一章要多久？</summary><p>快速档拆三章通常几分钟，取决于模型速度。卡片边写边出现，不用等它结束就能开始看。需要更细的拆解时用深入档，会多读多写，用的额度也更多。</p></details>
         </div>
       </div>
@@ -342,13 +374,16 @@
     <section class="band" id="start">
       <div class="wrap start">
         <div class="reveal">
-          <h2>在电脑上开始拆书</h2>
-          <p>安装后打开墨构，在「设置 · 模型来源」连接自己的模型，再从书库导入一本 TXT。</p>
+          <h2>从第一张构思卡开始</h2>
+          <p>安装后，在首页点「新建作品」，写下你想让读者记住的一幕。也可以导入有权使用的 TXT，学习别人如何铺垫。</p>
+          <p>在「设置 → 关于与更新」检查新版。正式版可选后台下载，安装前请保存草稿、等待运行中的任务完成。</p>
         </div>
-        <div class="download reveal">
-          <h3>Windows 64 位</h3>
-          <p data-release-note>安装程序和校验文件在 GitHub Releases 提供。</p>
+        <div class="download">
+          <h3>Windows x64</h3>
+          <p data-release-note role="status">安装程序和校验文件在 GitHub Releases 提供。</p>
           <a class="btn btn-primary" data-download href="https://github.com/asxiuxiu/inkframe/releases">查看发布页</a>
+          <a class="download-source" data-release-details hidden href="https://github.com/asxiuxiu/inkframe/releases/latest">版本说明与校验文件</a>
+          <p>请从官方发布页下载，运行前检查数字签名和 SHA-256。</p>
           <a class="download-source" href="https://github.com/asxiuxiu/inkframe">GitHub 源码</a>
         </div>
       </div>
@@ -357,7 +392,7 @@
 
   <footer>
     <div class="wrap foot">
-      <span>墨构 INKFRAME · 本地优先的网文拆书与练习工作台</span>
+      <span>墨构 INKFRAME · 长篇连载构思与拆书工作台</span>
       <span>示例作品均为虚构 · 请支持正版</span>
     </div>
   </footer>

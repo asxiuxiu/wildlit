@@ -20,20 +20,56 @@
   cards.forEach((card) => card.addEventListener('click', () => light(card)));
   light(cards[0]);
 
+  const dialog = document.querySelector('.demo-dialog');
+  const video = dialog.querySelector('video');
+  document.querySelector('[data-play]').addEventListener('click', event => {
+    if (!dialog.showModal || !video.canPlayType('video/mp4')) return;
+    event.preventDefault();
+    dialog.showModal();
+    video.play().catch(() => { /* 浏览器仍可用原生控件手动播放 */ });
+  });
+  dialog.addEventListener('close', () => video.pause());
+
+  const questions = document.querySelectorAll('[data-ask]');
+  questions.forEach(button => button.addEventListener('click', () => {
+    questions.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+    document.getElementById('try-question').textContent = button.dataset.ask;
+  }));
+  const note = document.querySelector('.try-card textarea');
+  document.querySelector('[data-clear]').addEventListener('click', () => {
+    note.value = '';
+    note.focus();
+  });
+
   const download = document.querySelector('[data-download]');
   const releaseNote = document.querySelector('[data-release-note]');
   fetch('https://api.github.com/repos/asxiuxiu/inkframe/releases/latest', { signal: AbortSignal.timeout(5000) })
     .then((response) => {
-      if (response.status === 404) releaseNote.textContent = 'Windows 安装包尚未公开发布。';
+      if (response.status === 404) {
+        releaseNote.textContent = '首个 Windows 正式版尚未发布。可在 GitHub 的 Watch 中选择 Custom → Releases，接收发布提醒。';
+        document.querySelectorAll('a[href="#start"]').forEach(link => { link.textContent = '查看发布进度'; });
+      } else if (!response.ok) throw new Error('release unavailable');
       return response.ok ? response.json() : null;
     })
     .then((release) => {
-      const file = release?.assets?.find((asset) => /^InkFrame-\d+\.\d+\.\d+-windows-x64\.exe$/.test(asset.name));
-      if (!file || !file.browser_download_url?.startsWith('https://github.com/asxiuxiu/inkframe/releases/download/')) return;
+      if (!release || release.draft || release.prerelease || !/^v\d+\.\d+\.\d+$/.test(release.tag_name)) return;
+      const name = `InkFrame-${release.tag_name.slice(1)}-windows-x64.exe`;
+      const file = release.assets?.find((asset) => asset.name === name);
+      if (file?.browser_download_url !== `https://github.com/asxiuxiu/inkframe/releases/download/${release.tag_name}/${name}`) {
+        releaseNote.textContent = '此版本暂无 Windows x64 安装包，请查看其他版本。';
+        return;
+      }
       releaseNote.textContent = `${release.tag_name} · ${(file.size / (1024 * 1024)).toFixed(0)} MB`;
+      document.querySelector('[data-release-details]').hidden = false;
+      document.querySelectorAll('a[href="#start"]').forEach(link => {
+        link.href = file.browser_download_url;
+        link.textContent = '下载 Windows 版';
+      });
       download.href = file.browser_download_url;
-      download.textContent = '下载安装程序';
-    }).catch(() => { /* 发布页链接在 GitHub API 无法访问时仍可使用。 */ });
+      download.textContent = '下载 Windows 安装包';
+    }).catch(() => {
+      releaseNote.textContent = '暂时无法查询版本，请到 GitHub 发布页查看安装包。';
+    });
 
   // 使用步骤：标签页，上下 / 左右键切换
   const tabs = Array.from(document.querySelectorAll('.step'));

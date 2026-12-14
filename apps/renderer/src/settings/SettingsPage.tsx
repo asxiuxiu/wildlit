@@ -9,8 +9,8 @@ import { LensStatsPage } from './LensStatsPage';
 import { SourcesPage } from './SourcesPage';
 import { SyncPage } from './SyncPage';
 import { BackupPage, DataPage, ExportPage, PrivacyPage } from './WorkspacePages';
+import { UpdatePage } from './UpdatePage';
 
-/** 设置八页（SET-004）：AI、外观、阅读、同步、数据、备份、导出、隐私 */
 const PAGES = [
   { key: 'ai', label: 'AI 与模型' },
   { key: 'appearance', label: '外观' },
@@ -20,6 +20,7 @@ const PAGES = [
   { key: 'backup', label: '备份与恢复' },
   { key: 'export', label: '导出与导入' },
   { key: 'privacy', label: '诊断与隐私' },
+  { key: 'update', label: '关于与更新' },
 ] as const;
 export type SettingsPageKey = (typeof PAGES)[number]['key'];
 
@@ -70,6 +71,7 @@ export function SettingsPage() {
         {page === 'data' ? <DataPage /> : null}
         {page === 'backup' ? <BackupPage /> : null}
         {page === 'export' ? <ExportPage /> : null}
+        {page === 'update' ? <UpdatePage onBackup={() => choose('backup')} /> : null}
         {page === 'privacy' ? <PrivacyPage /> : null}
       </div>
     </div>

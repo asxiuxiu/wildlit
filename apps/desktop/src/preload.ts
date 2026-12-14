@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('inkframe', {
   port: handshake.port,
   token: handshake.token,
   platform: handshake.platform,
+  updates: (action?: string) => ipcRenderer.invoke('inkframe:updates', action),
+  checkUpdate: () => ipcRenderer.invoke('inkframe:check-update'),
   pickFile: () => ipcRenderer.invoke('inkframe:pick-file') as Promise<string | null>,
   restartCore: () => ipcRenderer.invoke('inkframe:restart-core') as Promise<{ ok: boolean }>,
   onCoreStatus: (listener: (state: 'up' | 'down') => void) => {

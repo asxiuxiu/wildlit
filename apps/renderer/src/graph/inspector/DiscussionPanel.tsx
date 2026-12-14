@@ -1,3 +1,4 @@
+import { modifier } from '../../lib/shortcut';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DISCUSS_MESSAGE_MAX, type GraphNode, type MessageRef } from '@inkframe/shared';
 import { useUi } from '../../store';
@@ -169,7 +170,7 @@ export function DiscussionPanel({ node, bookId, onBack, onConclude }: Discussion
           <button type="button" className="btn btn-sm" onClick={onConclude} data-testid="open-conclusion">整理为我的结论</button>
           {thread.data?.threadId && messages.length > 0 ? <button type="button" className="btn btn-sm btn-ghost" onClick={() => openMethodEditor({ source: { kind: 'thread', id: thread.data!.threadId! } })} data-testid="discussion-save-method">存为方法</button> : null}
           <span className="spacer" />
-          <span className="meta composer-hint" data-over={tooLong}>{tooLong ? `超出 ${text.length - DISCUSS_MESSAGE_MAX} 字` : 'Ctrl+Enter 发送'}</span>
+          <span className="meta composer-hint" data-over={tooLong}>{tooLong ? `超出 ${text.length - DISCUSS_MESSAGE_MAX} 字` : `${modifier}+Enter 发送`}</span>
           {streaming
             ? <button type="button" className="btn btn-sm" onClick={() => stop(node.id)} data-testid="discussion-stop">停止 <kbd>Esc</kbd></button>
             : <button type="button" className="btn btn-sm btn-primary" onClick={submit} disabled={!text.trim() || tooLong} data-testid="composer-send">发送</button>}

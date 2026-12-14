@@ -11,9 +11,8 @@ export function RecentRuns({ bookId }: { bookId: string }) {
   const names = new Map((lenses.data ?? []).map((lens) => [lens.id, lens.name]));
   const list = [...(runs.data ?? [])].sort((a, b) => ((a.startedAt ?? '') < (b.startedAt ?? '') ? 1 : -1)).slice(0, 4);
   return (
-    <div className="empty-record">
-      <span>分析记录</span>
-      {list.length === 0 ? <p>{runs.isLoading ? '…' : '尚无分析记录。'}</p> : (
+    <div>
+      {list.length === 0 ? <p>{runs.isLoading ? '加载中…' : runs.isError ? '分析记录加载失败。' : '还没拆过这本书。可以先试试分析开篇三章。'}</p> : (
         <ul className="recent-runs">
           {list.map((run) => (
             <li key={run.id}>

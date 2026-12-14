@@ -12,6 +12,7 @@ export type NodeCardData = {
   related: boolean;
   /** Ctrl/Cmd+点击多选中 */
   picked?: boolean;
+  planning?: boolean;
 };
 
 export type NodeCardNode = Node<NodeCardData, 'card'>;
@@ -42,16 +43,18 @@ function NodeCardImpl({ data, selected }: NodeProps<NodeCardNode>) {
       <div className="node-card-top">
         <span className="node-card-type">{node.typeLabel}</span>
         {node.review === 'disputed' ? <span className="node-card-flag" data-value="disputed">△ 有争议</span> : null}
-        <OriginTag origin={node.origin} />
+        {data.planning
+          ? node.chapterOrdinal !== null && <span className="meta">第 {node.chapterOrdinal} 章</span>
+          : <OriginTag origin={node.origin} />}
       </div>
       <div className="node-card-title" title={node.title}>{node.title}</div>
-      <div className="node-card-bottom">
+      {data.planning ? <div className="meta">{node.summary ? `笔记 · ${node.summary.length} 字` : '待补充笔记'}</div> : <div className="node-card-bottom">
         {node.incomplete ? <span className="state-tag" data-axis="incomplete">未完成</span> : <ReviewTag review={node.review} />}
         <ValidityTag validity={node.validity} />
         {node.conclusionCount > 0 ? <span className="state-tag" data-axis="origin" data-value="user" title={`有我的结论 ${node.conclusionCount} 条`} data-testid="card-mine"><StateGlyph kind="dot" />我</span> : null}
         <span className="spacer" />
         {node.incomplete ? null : <EvidenceCount total={evidenceTotal} located={evidenceLocated} />}
-      </div>
+      </div>}
       {stale ? <span className="node-card-fold" aria-hidden="true" /> : null}
       {picked ? <span className="node-card-pick" aria-label="已加入多选">✓</span> : null}
       <Handle id="r" type="source" position={Position.Right} className="node-handle" isConnectable={false} />

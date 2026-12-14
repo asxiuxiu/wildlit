@@ -82,6 +82,24 @@ test('书库与阅读：导入合成书、拆分合并重命名、阅读与位�
   await win.keyboard.press('ArrowLeft');
   await expect(win.getByTestId('chapter-title')).toHaveText('第1章 夜行');
 
+  const chapterSearch = win.getByRole('searchbox', { name: '查找章节' });
+  await chapterSearch.fill('骨笼');
+  await expect(win.getByTestId('tree-chapter-1')).toHaveCount(0);
+  await chapterSearch.fill('３');
+  await chapterSearch.press('Enter');
+  await expect(win.getByTestId('chapter-title')).toHaveText('第3章 铁锈');
+  await expect(win.locator('.reader-page p').first()).toBeVisible();
+  await win.getByRole('button', { name: '返回书库' }).click();
+  await expect(win.locator('.book-position')).toContainText('读到第 3 章');
+  await win.keyboard.press('ControlOrMeta+f');
+  const librarySearch = win.getByRole('searchbox', { name: '搜索书名' });
+  await expect(librarySearch).toBeFocused();
+  await librarySearch.fill('没有这本书');
+  await expect(win.getByText('没有匹配的书')).toBeVisible();
+  await librarySearch.fill('UTF8');
+  await librarySearch.press('Enter');
+  await expect(win.getByTestId('chapter-title')).toHaveText('第3章 铁锈');
+
   // 跳到第 4 章，等待阅读位置写入
   await win.getByTestId('tree-chapter-4').click();
   await expect(win.getByTestId('chapter-title')).toHaveText('第4章 改过的标题');

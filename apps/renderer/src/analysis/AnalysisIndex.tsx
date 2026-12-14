@@ -1,3 +1,5 @@
+import { modifier } from '../lib/shortcut';
+import { Icon } from '../workbench/Icon';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
@@ -44,7 +46,7 @@ export function AnalysisIndex({ onSelect }: { onSelect?: () => void }) {
   if (!bookId) return null;
   return (
     <aside className="sidebar analysis-index" aria-label="分析索引" tabIndex={-1} data-region="sidebar">
-      <div className="panel-head"><span>分析索引</span><button type="button" className="icon-button" onClick={toggle} aria-label="收起分析索引" title="Ctrl+B">‹</button></div>
+      <div className="panel-head"><span>分析索引</span><button type="button" className="icon-button" onClick={toggle} aria-label="收起分析索引" title={`${modifier}+B`}><Icon name="left" /></button></div>
       <div className="index-scroll">
         <section className="index-section">
           <div className="index-book">

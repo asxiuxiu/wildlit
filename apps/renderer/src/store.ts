@@ -2,13 +2,14 @@ import { create } from 'zustand';
 import type { MethodSourceRef, PlanReference } from '@inkframe/shared';
 
 export type View =
+  | { kind: 'home' }
   | { kind: 'library' }
   | { kind: 'import' }
   | { kind: 'reader'; bookId: string; chapterOrdinal?: number }
   | { kind: 'reslice'; bookId: string }
   | { kind: 'analysis'; bookId: string; runId?: string }
   | { kind: 'outline'; bookId: string }
-  | { kind: 'plan'; planId?: string; reference?: PlanReference }
+  | { kind: 'plan'; planId?: string; cardId?: string; reference?: PlanReference }
   | { kind: 'settings' }
   /** 练习：无 exerciseId 时是练习列表；versionId 是回看某个版本（只读）；compare 是两版比较 */
   | { kind: 'practice'; exerciseId?: string; attemptId?: string; versionId?: string; compare?: { left: string; right: string } }
@@ -95,8 +96,12 @@ export const useUi = create<UiState>((set) => ({
   toast: null,
   showToast: (toast) => set({ toast: { ttlMs: 5000, ...toast, id: (toastSeq += 1) } }),
   dismissToast: (id) => set((state) => (id === undefined || state.toast?.id === id ? { toast: null } : {})),
-  view: { kind: 'library' },
-  setView: (view) => set({ view, searchOpen: false }),
+  view: { kind: 'home' },
+  setView: (view) => set((state) => ({
+    view, searchOpen: false, drawer: null,
+    ...(state.view.kind !== view.kind ? { status: { left: '' } } : {}),
+    ...(state.view.kind === 'reader' && view.kind !== 'reader' ? { notice: null } : {}),
+  })),
   sidebarCollapsed: false,
   setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
   toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),

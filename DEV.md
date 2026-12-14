@@ -38,7 +38,7 @@ pnpm start
 
 ## Windows 安装与发布
 
-使用者在 [GitHub Releases](https://github.com/asxiuxiu/inkframe/releases) 下载 `InkFrame-<版本>-windows-x64.exe`。安装包内含桌面应用、后台 Node 和 SQLite。首次使用时在「设置 · 模型来源」配置自己的模型。
+使用者在 [GitHub Releases](https://github.com/asxiuxiu/inkframe/releases) 下载 `InkFrame-<版本>-windows-x64.exe`。安装包内含桌面应用、后台 Node 和 SQLite。创作首页、构思自查、阅读不需要模型。需要 AI 时在「设置 → AI 与模型」配置来源。
 
 本地验证使用 Windows x64 和 Node 24。
 
@@ -49,7 +49,32 @@ pnpm package:windows
 node scripts/smoke-windows.mjs
 ```
 
-GitHub 的 **Checks** 在 PR 和 `main` 校验代码、构建、单元测试和桌面流程。**Windows release** 支持推送 `vMAJOR.MINOR.PATCH` 标签和在 `main` 手动运行并指定版本。构建和安装包冒烟检查通过后，工作流发布安装程序与 SHA-256 校验文件。Windows 安装程序目前未签名。
+### 预览包与签名正式版
+
+**Checks** 校验 PR 和 main，生成未签名预览包，保留图标和资源编辑。预览包及开发环境只提供手动查询和浏览器下载。自动更新仅在带发布者信息和更新配置的 Windows 正式包内启用。
+
+**Windows release** 由稳定版标签 `vMAJOR.MINOR.PATCH` 或默认分支手动指定标签触发。触发会对外发布。请先在仓库限制可推送稳定标签、修改工作流及访问证书的人员。签名证书仅在打包步骤注入，切勿提交证书、密码或访问令牌。
+
+| Actions 配置 | 值 |
+| --- | --- |
+| Secret `WIN_CSC_LINK` | Windows 代码签名 PFX 的 Base64 内容，使用有权签名且可信的证书 |
+| Secret `WIN_CSC_KEY_PASSWORD` | PFX 密码 |
+| Variable `INKFRAME_PUBLISHER` | 与 PowerShell `(Get-AuthenticodeSignature -LiteralPath .\已签名.exe).SignerCertificate.Subject` 完全相同的完整证书主体，包含各字段和空格 |
+
+当前流程针对可导出的 PFX。硬件密钥或托管签名需改接对应签名服务。仅在本地 Windows 验证签名构建时，配置上述同名环境变量，并设置 `INKFRAME_SIGNED_RELEASE=1` 和不带 v 的 `INKFRAME_RELEASE_VERSION`，再执行上面的打包和冒烟命令。脚本的 electron-builder 发布策略为 never，本地打包不上传。
+
+发布作业检查构建、测试、发布者、签名、清单和 SHA-512，分别启动解包版与静默安装后的应用。上传安装程序、SHA-256 文件、同名 .exe.blockmap 和 latest.yml 至 GitHub 草稿，全部成功才转为最新稳定版。失败后检查是否留下草稿和标签，核对提交和资产后再处理。不要用同名文件覆盖已发布版本。
+
+### 更新与验收
+
+默认仅手动检查。「设置 → 关于与更新」可开启自动提醒或后台下载，偏好按设备保存。开启时、启动约 30 秒后及每 6 小时查询一次。使用同一个公开 GitHub 仓库提供官网、手动检查和自动更新。变更仓库前先发布能找到新地址的过渡版本，保留旧版更新入口。更新机制参考 [electron-updater 文档](https://www.electron.build/docs/features/auto-update/) 和 [Windows 签名配置](https://www.electron.build/docs/features/code-signing/code-signing-win/)。
+
+1. 首发前在独立 Windows x64 测试机运行签名包，检查安装目录、开始菜单、任务栏图标、数字签名和「关于与更新」三档偏好。检查未登录访问官网及下载速度，正式版本缺失时应提示发布进度。
+2. 用两个递增的签名版本做升级演练。旧版先写入测试作品、章纲、伏笔和阅读进度。验证只提醒不下载、后台下载不强退、点击稍后、正常退出不安装、断网重试。正式发布前可用独立测试仓库同步替换更新源与打包校验里的仓库名。
+3. 安装前保存本机暂存卡片，等同步和分析结束。备份只含工作区已保存内容，不含首页留言和本机草稿。确认备份失败、签名主体不符、文件损坏均不能安装。成功后核对版本和数据，从备份恢复到新目录抽查。发布者主体变更前要用旧证书发布兼容过渡版。
+4. 发现严重问题时暂停推广，保留原始校验信息，发布更高版本号的修复版。不要直接用旧程序覆盖已经迁移过的工作区。正式放量前还要评估 Electron 版本支持状态、第三方依赖许可和安全更新计划。
+
+图标源文件在 `site/inkframe.svg`。更换后在仓库根目录执行 `pnpm exec electron scripts/build-icons.cjs`，将生成的 PNG 和多尺寸 ICO 一并提交。
 
 官网由 **Website** 工作流部署 `site/`。首次使用时在仓库 **Settings → Pages** 把发布源设为 **GitHub Actions**。
 

@@ -43,7 +43,7 @@ export function SearchPanel({
   });
 
   return (
-    <section className="search-panel" aria-label="书内搜索" style={{ height: 190 }}>
+    <section className="search-panel" aria-label="书内搜索">
       <div className="search-head">
         <input
           className="input"
@@ -52,7 +52,16 @@ export function SearchPanel({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Escape') onClose();
+            if (event.nativeEvent.isComposing) return;
+            if (event.key === 'Escape') { event.preventDefault(); onClose(); }
+            if (event.key === 'Enter') {
+              if (query.trim() !== term) setTerm(query.trim());
+              else if (search.data?.[0]) onSelect(search.data[0]);
+            }
+            if (event.key === 'ArrowDown') {
+              event.preventDefault();
+              document.querySelector<HTMLButtonElement>('.search-hit')?.focus();
+            }
           }}
           aria-label="搜索词"
         />
@@ -63,10 +72,18 @@ export function SearchPanel({
           关闭
         </button>
       </div>
-      <div className="search-results">
+      <div className="search-results" onKeyDown={event => {
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+        const button = (event.target as HTMLElement).closest('.search-hit');
+        if (!button) return;
+        event.preventDefault();
+        const target = event.key === 'ArrowDown' ? button.nextElementSibling
+          : button.previousElementSibling ?? document.querySelector('.search-head input');
+        if (target instanceof HTMLElement) target.focus();
+      }}>
         {term.length === 0 ? (
           <div style={{ padding: 12, fontSize: 12, color: 'var(--text-3)' }}>
-            输入关键词后回车或稍候，结果按段落列出。
+            输入关键词搜索原文，按 ↓ 选择结果，回车跳转。
           </div>
         ) : search.isLoading ? (
           <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -97,7 +114,7 @@ export function SearchPanel({
               onClick={() => onSelect(hit)}
             >
               <div className="hit-meta">
-                第 {hit.chapterOrdinal} 章 · {hit.chapterTitle}
+                {hit.chapterTitle}
               </div>
               <div>
                 <Excerpt text={hit.excerpt} />

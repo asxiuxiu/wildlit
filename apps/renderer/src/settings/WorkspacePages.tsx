@@ -169,7 +169,7 @@ export function BackupPage() {
       <div className="settings-stack">
         <section className="panel settings-section" aria-label="备份当前工作区">
           <h2>备份当前工作区</h2>
-          <p>包含书籍、分析、图谱、证据、讨论、练习、方法与版本；不包含 API Key、源文件路径、日志、临时文件和搜索索引。</p>
+          <p>包含书籍、分析、图谱、证据、讨论、练习、方法与已保存的构思版本。不包含卡片暂存草稿、首页留言、API Key、源文件路径、日志、临时文件和搜索索引。</p>
           <div className="settings-row">
             <button type="button" className="btn btn-primary" disabled={running} onClick={() => void backupNow()} data-testid="backup-now">{running ? '正在备份…' : '立即备份到本机'}</button>
             <span className="badge">{list[0] ? `上次备份 · ${relativeTime(list[0].createdAt)}` : '还没有备份'}</span>

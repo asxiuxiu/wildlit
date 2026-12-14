@@ -1,7 +1,9 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, safeStorage, shell } from 'electron';
+import { registerUpdates } from './updates';
+import { windowsRelease } from './release';
 
 interface Handshake {
   port: number;
@@ -30,6 +32,9 @@ interface SecretResponse {
 }
 
 const repoRoot = resolve(__dirname, '../../..');
+const icon = join(app.isPackaged ? process.resourcesPath : join(__dirname, '../assets'),
+  process.platform === 'win32' ? 'inkframe.ico' : 'inkframe.png');
+if (process.platform === 'win32') app.setAppUserModelId('io.github.asxiuxiu.inkframe');
 
 if (process.env.INKFRAME_USER_DATA) {
   app.setPath('userData', process.env.INKFRAME_USER_DATA);
@@ -285,6 +290,7 @@ function stopCore(): void {
 
 async function createWindow(): Promise<void> {
   const win = new BrowserWindow({
+    icon,
     width: 1280,
     height: 820,
     minWidth: 1024,
@@ -377,6 +383,16 @@ ipcMain.handle('inkframe:show-item', (_event, target: unknown) => {
   return true;
 });
 
+// 仅在用户主动检查时联网。下载和安装留给系统浏览器与安装向导。
+ipcMain.handle('inkframe:check-update', async () => {
+  const response = await net.fetch('https://api.github.com/repos/asxiuxiu/inkframe/releases/latest', {
+    signal: AbortSignal.timeout(8000), cache: 'no-store', credentials: 'omit',
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error('无法读取版本信息');
+  return windowsRelease(await response.json());
+});
+
 // 只打开 GitHub 的页面（同步授权、新建仓库、授权更多仓库），其他地址一律拒绝
 ipcMain.handle('inkframe:open-external', async (_event, target: unknown) => {
   if (typeof target !== 'string') return false;
@@ -402,6 +418,7 @@ ipcMain.on('inkframe:quit', () => {
 });
 
 app.whenReady().then(async () => {
+  if (process.platform === 'darwin' && !background) app.dock.setIcon(icon);
   warmSecretKey();
   // e2e 的 globalSetup：只生成并落盘系统主密钥，然后退出
   if (process.env.INKFRAME_WARM_SECRETS_ONLY === '1') {
@@ -420,6 +437,15 @@ app.whenReady().then(async () => {
     app.quit();
     return;
   }
+  registerUpdates(async () => {
+    const session = handshake;
+    if (!session) throw new Error('工作区不可用');
+    const response = await fetch(`http://127.0.0.1:${session.port}/v1/backup`, {
+      method: 'POST', headers: { 'X-Inkframe-Token': session.token, 'Content-Type': 'application/json' }, redirect: 'error',
+    });
+    if (!response.ok || handshake !== session) throw new Error('备份失败');
+    await response.json();
+  });
   await createWindow();
 
   app.on('activate', () => {

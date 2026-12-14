@@ -1,3 +1,4 @@
+import { modifier } from '../lib/shortcut';
 import { useEffect, useRef, useState } from 'react';
 import { METHOD_FIELD_LABELS, METHOD_NAME_MAX, METHOD_REQUIRED_FIELDS, METHOD_TEXT_MAX, type MethodDraft, type MethodField, type MethodFields, type MethodSourceRef } from '@inkframe/shared';
 import { api, ApiError } from '../lib/api';
@@ -144,7 +145,7 @@ export function MethodEditor({ source, methodId, draftId, back }: { source?: Met
         ) : null}
       </div>
       <div className="attempt-foot">
-        {error ? <span className="field-error" role="alert" data-testid="method-error">{error}</span> : <span className="meta">带 * 的必填；Ctrl+Enter 保存</span>}
+        {error ? <span className="field-error" role="alert" data-testid="method-error">{error}</span> : <span className="meta">带 * 的必填；{modifier}+Enter 保存</span>}
         <span className="spacer" />
         <button type="button" className="btn" onClick={leave} disabled={saving}>取消</button>
         <button type="button" className="btn btn-primary" onClick={() => void save()} disabled={saving} data-testid="method-save">{saving ? '正在保存…' : methodId ? '保存修改' : '保存到方法库'}</button>

@@ -1,3 +1,4 @@
+import { Icon } from '../../workbench/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import type { Conclusion, GraphEvidence, ModelRef, RunGraphResponse } from '@inkframe/shared';
 import { api } from '../../lib/api';
@@ -100,7 +101,7 @@ export function NodeInspector({ graph, model, lensId, scope, loading, onCollapse
   const head = (
     <div className="panel-head">
       <span>卡片详情</span>
-      <button type="button" className="icon-button" onClick={onCollapse} aria-label="收起卡片详情">›</button>
+      <button type="button" className="icon-button" onClick={onCollapse} aria-label="收起卡片详情"><Icon name="right" /></button>
     </div>
   );
 

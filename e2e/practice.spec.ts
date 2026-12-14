@@ -167,8 +167,8 @@ test('练习：从卡片创建练习、空白作答、自动保存与强杀恢�
     // ── 图谱多选：Ctrl+点击两个节点 → 以所选节点组成练习 ──
     await win.getByTestId('practice-sidebar').getByRole('button', { name: '回到来源卡片' }).click();
     await expect(win.getByTestId('node-inspector')).toBeVisible();
-    await card(win, '夜色与铁锈味切入').click({ modifiers: ['Control'] });
-    await card(win, '第一章末的计数未停').dispatchEvent('click', { ctrlKey: true });
+    await card(win, '夜色与铁锈味切入').click({ modifiers: ['ControlOrMeta'] });
+    await card(win, '第一章末的计数未停').dispatchEvent('click', process.platform === 'darwin' ? { metaKey: true } : { ctrlKey: true });
     await expect(win.getByTestId('pick-bar')).toContainText('已选 3 张卡片');
     await win.getByTestId('pick-practice').click();
     await expect(win.getByTestId('create-source')).toContainText('期待 · 被数到的会是谁 / 开篇方式');

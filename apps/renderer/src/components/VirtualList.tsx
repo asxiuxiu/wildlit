@@ -44,7 +44,8 @@ export function VirtualList<T>({
   }, []); // 只在挂载时恢复一次
   const [height, setHeight] = useState(0);
 
-  useEffect(() => {
+  // 首次绘制前就测好高度，避免切换视图时短暂只显示预渲染的几行。
+  useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
     const observer = new ResizeObserver(() => setHeight(element.clientHeight));
