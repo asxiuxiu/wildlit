@@ -78,6 +78,7 @@ test('练习：从卡片创建练习、空白作答、自动保存与强杀恢�
     await expect(win.getByTestId('run-status')).toContainText('已完成', { timeout: 60_000 });
 
     // ── 验收 1：从「期待」节点点「针对此内容练习」，显示来源、目标、产物类型、限制 ──
+    await expect(card(win, '被数到的会是谁')).toBeVisible({ timeout: 60_000 });
     await card(win, '被数到的会是谁').dispatchEvent('click');
     await win.getByTestId('inspector-tab-practice').click();
     await win.getByTestId('practice-from-node').click();

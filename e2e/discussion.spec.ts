@@ -268,7 +268,8 @@ test('讨论与结论：讨论、我的结论、编辑与修订、失效提示�
     await expect(win.getByTestId('node-inspector').locator('.evidence-tag[data-origin="user"]')).toBeVisible();
 
     // ── 11. 标「有争议」后打开设置 · 镜头：对应角度计数增加，节点内容未变 ──
-    await card(win, '想弄清骨笼的声响').click();
+    // 画布可平移，卡片可能暂时落在小地图或缩放控件下方；直接派发点击，不依赖当前遮挡关系。
+    await card(win, '想弄清骨笼的声响').dispatchEvent('click');
     await win.getByTestId('inspector-tab-detail').click();
     await win.getByTestId('review-picker').click();
     await win.getByTestId('review-option-disputed').click();
