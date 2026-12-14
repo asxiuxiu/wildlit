@@ -51,21 +51,26 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
   const inspectorLabel = INSPECTOR_LABEL[layout];
 
   useEffect(() => onCoreStatus((state) => setCoreDown(state === 'down')), []);
-  // 面板收起时焦点若还在里面，移到对应的展开按钮（交互契约 §4.4）
-  const focusLeftPanel = (panelId: string, reveal: HTMLButtonElement | null): void => {
-    const panel = document.querySelector(`[data-panel-id="${panelId}"]`);
-    if (panel?.contains(document.activeElement)) (reveal ?? mainRef.current)?.focus();
+  // inert 会先把面板内焦点移到 body；下一帧只在焦点被面板带走时交给展开按钮（交互契约 §4.4）
+  const focusCollapsedPanel = (panelId: string, reveal: HTMLButtonElement | null): (() => void) => {
+    const frame = window.requestAnimationFrame(() => {
+      const panel = document.querySelector(`[data-panel-id="${panelId}"]`);
+      if (document.activeElement === document.body || panel?.contains(document.activeElement)) {
+        (reveal ?? mainRef.current)?.focus();
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
   };
   useEffect(() => {
     if (sidebarCollapsed) {
       sidebarRef.current?.collapse();
-      focusLeftPanel('sidebar', sidebarRevealRef.current);
+      return focusCollapsedPanel('sidebar', sidebarRevealRef.current);
     } else sidebarRef.current?.expand();
   }, [sidebarCollapsed]);
   useEffect(() => {
     if (inspectorCollapsed) {
       inspectorRef.current?.collapse();
-      focusLeftPanel('inspector', inspectorRevealRef.current);
+      return focusCollapsedPanel('inspector', inspectorRevealRef.current);
     } else inspectorRef.current?.expand();
   }, [inspectorCollapsed]);
 
