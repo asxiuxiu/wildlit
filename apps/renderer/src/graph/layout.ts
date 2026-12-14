@@ -28,6 +28,7 @@ export function estimateHeight(title: string): number {
 let worker: Promise<Worker> | null = null;
 let seq = 0;
 const pending = new Map<number, (positions: Positions) => void>();
+const WORKER_TIMEOUT_MS = 2_000;
 
 /** elkjs 体积较大，首次需要布局时才加载 worker，不拖慢启动 */
 function getWorker(): Promise<Worker> {
@@ -54,9 +55,37 @@ export function layoutInWorker(flow: SceneFlow, titles: Record<string, string>):
     edges: flow.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to })),
   };
   return new Promise((resolve) => {
-    pending.set(id, resolve);
-    void getWorker().then((instance) => instance.postMessage(request));
+    let settled = false;
+    const finish = (positions: Positions): void => {
+      if (settled) return;
+      settled = true;
+      pending.delete(id);
+      clearTimeout(timer);
+      resolve(positions);
+    };
+    const timer = window.setTimeout(() => finish(fallbackPositions(flow, titles)), WORKER_TIMEOUT_MS);
+    pending.set(id, finish);
+    void getWorker().then((instance) => instance.postMessage(request)).catch(() => finish(fallbackPositions(flow, titles)));
   });
+}
+
+/** Worker 不可用或超时时仍给出稳定坐标，分析数据不会因为前台布局失败而消失。 */
+export function fallbackPositions(flow: SceneFlow, titles: Record<string, string>): Positions {
+  const positions: Positions = {};
+  const partitions = new Map<number, Array<{ id: string; order: number }>>();
+  for (const node of columnPartitions(flow)) {
+    const list = partitions.get(node.partition) ?? [];
+    list.push({ id: node.id, order: flow.nodes.find((item) => item.id === node.id)?.order ?? 0 });
+    partitions.set(node.partition, list);
+  }
+  [...partitions.entries()].sort(([a], [b]) => a - b).forEach(([, nodes], column) => {
+    let y = 0;
+    for (const node of nodes.sort((a, b) => a.order - b.order)) {
+      positions[node.id] = [column * (NODE_WIDTH + LAYER_GAP), y];
+      y += estimateHeight(titles[node.id] ?? '') + NODE_GAP;
+    }
+  });
+  return positions;
 }
 
 interface PlaceInput {

@@ -14,7 +14,14 @@ function launch(dataDir: string): Promise<ElectronApplication> {
   return electron.launch({
     executablePath: electronPath,
     args: [mainPath],
-    env: { ...process.env, INKFRAME_DATA_DIR: dataDir, INKFRAME_USER_DATA: join(dataDir, 'profile'), INKFRAME_E2E_FIXTURE: fixture },
+    env: {
+      ...process.env,
+      INKFRAME_DATA_DIR: dataDir,
+      INKFRAME_USER_DATA: join(dataDir, 'profile'),
+      INKFRAME_E2E_FIXTURE: fixture,
+      // 焦点恢复必须在正常前台窗口验证；后台离屏窗口在 Windows 上可能拒绝程序聚焦。
+      INKFRAME_BACKGROUND_WINDOW: '0',
+    },
   });
 }
 

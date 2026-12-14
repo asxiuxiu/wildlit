@@ -56,15 +56,19 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
     window.setTimeout(() => {
       const reveal = which === 'sidebar' ? sidebarRevealRef.current : inspectorRevealRef.current;
       reveal?.focus({ preventScroll: true });
-    }, 0);
+    }, 50);
   };
   useEffect(() => {
-    if (sidebarCollapsed) sidebarRef.current?.collapse();
-    else sidebarRef.current?.expand();
+    if (sidebarCollapsed) {
+      sidebarRef.current?.collapse();
+      focusReveal('sidebar');
+    } else sidebarRef.current?.expand();
   }, [sidebarCollapsed]);
   useEffect(() => {
-    if (inspectorCollapsed) inspectorRef.current?.collapse();
-    else inspectorRef.current?.expand();
+    if (inspectorCollapsed) {
+      inspectorRef.current?.collapse();
+      focusReveal('inspector');
+    } else inspectorRef.current?.expand();
   }, [inspectorCollapsed]);
 
   useEffect(() => {
@@ -155,7 +159,7 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
         <div className="shell-content">
         <PanelGroup direction="horizontal" autoSaveId={`inkframe:workbench:${layout}:v3`} className="workbench-panels">
           {sidebar ? (
-            <Panel id="sidebar" order={1} defaultSize={layout === 'analysis' ? 17 : layout === 'practice' ? 19 : 16} minSize={13} maxSize={25} collapsible collapsedSize={0} ref={sidebarRef} inert={sidebarCollapsed && !compact} onCollapse={() => { setSidebarCollapsed(true); focusReveal('sidebar'); }} onExpand={() => setSidebarCollapsed(false)}>
+            <Panel id="sidebar" order={1} defaultSize={layout === 'analysis' ? 17 : layout === 'practice' ? 19 : 16} minSize={13} maxSize={25} collapsible collapsedSize={0} ref={sidebarRef} inert={sidebarCollapsed && !compact} onCollapse={() => setSidebarCollapsed(true)} onExpand={() => setSidebarCollapsed(false)}>
               {sidebar(() => setDrawer(null))}
             </Panel>
           ) : null}
@@ -175,7 +179,7 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
           </Panel>
           {inspector ? <Resizer /> : null}
           {inspector ? (
-            <Panel id="inspector" order={3} defaultSize={Math.max(inspectorMin, layout === 'analysis' ? 25 : layout === 'practice' ? 27 : 23)} minSize={inspectorMin} maxSize={32} collapsible collapsedSize={0} ref={inspectorRef} inert={inspectorCollapsed && !compact} onCollapse={() => { setInspectorCollapsed(true); focusReveal('inspector'); }} onExpand={() => setInspectorCollapsed(false)}>
+            <Panel id="inspector" order={3} defaultSize={Math.max(inspectorMin, layout === 'analysis' ? 25 : layout === 'practice' ? 27 : 23)} minSize={inspectorMin} maxSize={32} collapsible collapsedSize={0} ref={inspectorRef} inert={inspectorCollapsed && !compact} onCollapse={() => setInspectorCollapsed(true)} onExpand={() => setInspectorCollapsed(false)}>
               <aside className="inspector" aria-label="上下文" tabIndex={-1} data-region="inspector">{inspector}</aside>
             </Panel>
           ) : null}
