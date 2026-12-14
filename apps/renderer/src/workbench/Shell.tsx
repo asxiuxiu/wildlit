@@ -51,27 +51,20 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
   const inspectorLabel = INSPECTOR_LABEL[layout];
 
   useEffect(() => onCoreStatus((state) => setCoreDown(state === 'down')), []);
-  // inert 会先把面板内焦点移到 body；下一帧只在焦点被面板带走时交给展开按钮（交互契约 §4.4）
-  const focusCollapsedPanel = (panelId: string, reveal: HTMLButtonElement | null): (() => void) => {
-    const frame = window.requestAnimationFrame(() => {
-      const panel = document.querySelector(`[data-panel-id="${panelId}"]`);
-      if (document.activeElement === document.body || panel?.contains(document.activeElement)) {
-        (reveal ?? mainRef.current)?.focus();
-      }
-    });
-    return () => window.cancelAnimationFrame(frame);
+  // onCollapse 触发时展开按钮还没挂载；等 React 提交后再明确接管焦点（交互契约 §4.4）。
+  const focusReveal = (which: 'sidebar' | 'inspector'): void => {
+    window.setTimeout(() => {
+      const reveal = which === 'sidebar' ? sidebarRevealRef.current : inspectorRevealRef.current;
+      reveal?.focus({ preventScroll: true });
+    }, 0);
   };
   useEffect(() => {
-    if (sidebarCollapsed) {
-      sidebarRef.current?.collapse();
-      return focusCollapsedPanel('sidebar', sidebarRevealRef.current);
-    } else sidebarRef.current?.expand();
+    if (sidebarCollapsed) sidebarRef.current?.collapse();
+    else sidebarRef.current?.expand();
   }, [sidebarCollapsed]);
   useEffect(() => {
-    if (inspectorCollapsed) {
-      inspectorRef.current?.collapse();
-      return focusCollapsedPanel('inspector', inspectorRevealRef.current);
-    } else inspectorRef.current?.expand();
+    if (inspectorCollapsed) inspectorRef.current?.collapse();
+    else inspectorRef.current?.expand();
   }, [inspectorCollapsed]);
 
   useEffect(() => {
@@ -162,7 +155,7 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
         <div className="shell-content">
         <PanelGroup direction="horizontal" autoSaveId={`inkframe:workbench:${layout}:v3`} className="workbench-panels">
           {sidebar ? (
-            <Panel id="sidebar" order={1} defaultSize={layout === 'analysis' ? 17 : layout === 'practice' ? 19 : 16} minSize={13} maxSize={25} collapsible collapsedSize={0} ref={sidebarRef} inert={sidebarCollapsed && !compact} onCollapse={() => setSidebarCollapsed(true)} onExpand={() => setSidebarCollapsed(false)}>
+            <Panel id="sidebar" order={1} defaultSize={layout === 'analysis' ? 17 : layout === 'practice' ? 19 : 16} minSize={13} maxSize={25} collapsible collapsedSize={0} ref={sidebarRef} inert={sidebarCollapsed && !compact} onCollapse={() => { setSidebarCollapsed(true); focusReveal('sidebar'); }} onExpand={() => setSidebarCollapsed(false)}>
               {sidebar(() => setDrawer(null))}
             </Panel>
           ) : null}
@@ -182,7 +175,7 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
           </Panel>
           {inspector ? <Resizer /> : null}
           {inspector ? (
-            <Panel id="inspector" order={3} defaultSize={Math.max(inspectorMin, layout === 'analysis' ? 25 : layout === 'practice' ? 27 : 23)} minSize={inspectorMin} maxSize={32} collapsible collapsedSize={0} ref={inspectorRef} inert={inspectorCollapsed && !compact} onCollapse={() => setInspectorCollapsed(true)} onExpand={() => setInspectorCollapsed(false)}>
+            <Panel id="inspector" order={3} defaultSize={Math.max(inspectorMin, layout === 'analysis' ? 25 : layout === 'practice' ? 27 : 23)} minSize={inspectorMin} maxSize={32} collapsible collapsedSize={0} ref={inspectorRef} inert={inspectorCollapsed && !compact} onCollapse={() => { setInspectorCollapsed(true); focusReveal('inspector'); }} onExpand={() => setInspectorCollapsed(false)}>
               <aside className="inspector" aria-label="上下文" tabIndex={-1} data-region="inspector">{inspector}</aside>
             </Panel>
           ) : null}
