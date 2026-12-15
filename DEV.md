@@ -1,44 +1,132 @@
 # 墨构 INKFRAME 开发指南
 
-## 快速开始
+日常启动用 `pnpm dev`。首次使用从下方安装步骤开始。交给 Agent 修改项目时，仓库约定见 [AGENTS.md](AGENTS.md)。
 
-### 1. 安装依赖
-```bash
-pnpm install
+[调试](#日常调试) · [VS Code](#vs-code-调试) · [模型配置](#本机模型配置) · [测试](#日常验证) · [真实模型跑测](#真实模型跑测) · [发布](#桌面安装与发布)
+
+## Windows 和 macOS 本地开发
+
+日常开发不需要安装 Release、签名证书或 GitHub 授权。两台机器各自克隆源码、安装依赖，使用 Git 交换代码。不要跨系统复制 `node_modules`、数据库或密钥。建议使用 Node 24 和仓库指定的 pnpm 10.33.0。Apple 芯片 Mac 用原生 arm64 Node，Intel Mac 和常见 Windows 开发机用 x64。
+
+### 首次运行
+
+在仓库根目录打开 PowerShell 或 macOS 终端。已安装 pnpm 时可以跳过第一条命令。
+
+```sh
+npm install -g pnpm@10.33.0
+pnpm install --frozen-lockfile
+pnpm dev:check
+pnpm dev
 ```
 
-### 2. 开发模式
+`pnpm dev:check` 使用临时目录启动背景桌面窗口，验证 SQLite、Vite、Electron 和本地服务能打开同步向导，结束后自动清理。它不访问真实 GitHub 仓库，也不调用模型。拉取代码后，依赖有变化时重新安装，平时直接运行 `pnpm dev`。
 
-#### 方式一：VSCode 任务（推荐）
+### 日常调试
 
-`Ctrl+Shift+P` → `Tasks: Run Task`，选 **`开发：热更新开发环境（渲染进程 + 桌面应用）`**：先构建 Node 端，再并行启动 Vite 与连到它的桌面应用，改界面代码即时生效。全部任务见下文「VSCode 任务」。
+| 操作 | 效果 |
+| --- | --- |
+| `pnpm dev` | 一个终端启动 Vite、TypeScript 监听、Electron 和本地服务。Vite 从 127.0.0.1:5273 开始寻找空闲端口 |
+| 修改 React 或 CSS | Vite 热更新，直接在桌面窗口看结果 |
+| 修改主进程、预加载或后端 TypeScript | 编译通过后自动重启桌面和服务。编译失败时保留原窗口，修正后再重启。重启会中断运行中的任务 |
+| 终端输入 `r` 回车 | 手动重启桌面和服务。适合修改数据库迁移等非 TypeScript 文件后使用 |
+| `F12`（Mac 可用 `fn + F12`） | 打开或关闭桌面开发者工具 |
+| `pnpm dev:debug` | 自动打开开发者工具，主进程监听 127.0.0.1:9229，本地服务监听 127.0.0.1:9230 |
+| 终端输入 `q` 回车、Ctrl+C 或关闭主窗口 | 退出整套开发环境，包括 macOS |
+| `pnpm build` 然后 `pnpm start` | 验证静态构建，不启动热更新。使用原有 Electron 用户目录，与下方开发目录不同 |
 
-`Ctrl+Shift+B` 运行默认构建任务（完整构建）。
+### 本机数据与排错
 
-#### 方式二：命令行
+开发目录默认是 Windows 的 `%USERPROFILE%\.inkframe\dev` 或 macOS 的 `~/.inkframe/dev`。模型配置在 `models.json`，默认工作区在 `data/`，其他文件包括浏览器配置、密钥、备份和 `diag.log`。重启会保留数据。启动时终端打印实际路径。开发模式不自动导入安装版或原先 Electron 目录的配置。
 
-终端 1 启动渲染进程（Vite，`http://localhost:5273`）：
-```bash
-pnpm build:node
-pnpm dev:renderer
+如需额外的空白工作区，在新终端指定独立开发目录。不要让两个进程共用同一目录。
+
+```powershell
+$env:INKFRAME_DEV_HOME = "$HOME\.inkframe\sandbox"
+pnpm dev
 ```
 
-终端 2 启动连到 Vite 的桌面应用（不设 `INKFRAME_RENDERER_URL` 时加载的是 `apps/renderer/dist` 的构建产物，不会热更新）：
-```bash
-INKFRAME_RENDERER_URL=http://localhost:5273 pnpm dev:desktop
+```sh
+INKFRAME_DEV_HOME="$HOME/.inkframe/sandbox" pnpm dev
 ```
 
-### 3. 生产模式
+- 开发版首次启动看不到原来的模型时，按[本机模型配置](#本机模型配置)为这台电脑单独配置。
+- 遇到 SQLite 原生模块错误，先用 `node -p "process.platform + ' ' + process.arch + ' ' + process.version"` 核对架构和 Node 版本，再执行 `pnpm install --frozen-lockfile` 和 `pnpm rebuild better-sqlite3`。需要本地编译时，Windows 安装 Visual Studio 2022 C++ 构建工具和 Python，Mac 运行 `xcode-select --install`。
+- 断点无法连接时检查 9229、9230 是否被占用。渲染界面依赖 Electron 预加载桥接，直接在浏览器打开 Vite 地址不能代替桌面调试。
 
-构建并启动：
-```bash
-pnpm build
-pnpm start
+## VS Code 调试
+
+在「运行和调试」中选择 **墨构：启动并调试桌面应用**，按 F5。任务启动 `pnpm dev:debug`，窗口就绪后连接主进程和本地服务，可以在 TypeScript 源码中设置断点。渲染进程用桌面开发者工具调试。停止附加后，在任务终端输入 `q` 回车退出应用。
+
+若已在终端运行 `pnpm dev:debug`，直接选择「墨构：附加主进程」或「墨构：附加本地服务」，避免重复启动。
+
+Windows 用 `Ctrl+Shift+P`，macOS 用 `Cmd+Shift+P` 打开命令面板，选择 `Tasks: Run Task`。按「开发」「构建」「检查」「测试」「工具」查找任务，完整清单见 [tasks.json](.vscode/tasks.json)，断点配置见 [launch.json](.vscode/launch.json)。
+
+## 本机模型配置
+
+1. 在开发版打开「数据与设置 → AI 与模型 → 模型来源」。手动添加供应商时，应用会使用系统安全存储。
+2. 要让本机 Agent 代配，点击「复制给 Agent 的指令」。可先展开「查看指令及本机路径」，核对 [Skill](skills/inkframe-model-config/SKILL.md) 和目标目录，再粘贴给能访问本机文件的 Agent。
+3. 确认供应商、默认模型和本机密钥来源。完成后点击「重新读取配置」，核对来源和默认模型。若缺少新来源，检查目标目录、预设 key 和密钥是否匹配。
+
+**Skill 会把密钥明文写入本机 `models.json`。** 不要在聊天中发送密钥，也不要提交配置文件。手动配置可参考 [models.example.json](docs/development/fixtures/models.example.json)。旧版 `presets.json` 和 `dev-keys.json` 仍可读取，同名配置以 `models.json` 为准。
+
+在仓库根目录运行 `pnpm models list --dir ~/.inkframe/dev` 查看预设。自定义过开发目录时，把 `--dir` 改成启动日志中的实际路径。自动探测可能选中其他版本的目录。
+
+## 日常验证
+
+| 需要验证 | 在仓库根目录运行 |
+| --- | --- |
+| 开发环境可以启动 | `pnpm dev:check` |
+| 代码规范与 Node 端类型 | `pnpm lint`、`pnpm typecheck` |
+| 单元测试 | `pnpm test`，或按文件运行 `pnpm exec vitest run packages/server/test/sync.test.ts` |
+| 包括渲染层类型检查在内的完整构建 | `pnpm build` |
+| 桌面交互 | 先 `pnpm build`，再 `pnpm test:e2e`，或只跑 `pnpm exec playwright test e2e/sync.spec.ts e2e/sources.spec.ts` |
+
+Playwright 加载构建产物。修改界面后重建再跑，避免测试旧代码。默认窗口位于屏幕外，截图和失败记录见 `e2e/.artifacts/`。需要看窗口时，在 VS Code 运行「测试：e2e（前台可见）」或在启动测试前将 `INKFRAME_BACKGROUND_WINDOW` 设为 `0`。
+
+Windows 第一次保存密钥可能需要约 10 秒。[全局准备](e2e/globalSetup.ts)会预热系统主密钥，[备份测试](e2e/backup.spec.ts)另行验证强制退出后能否解密。
+
+## 真实模型跑测
+
+按[工程约定](docs/development/CONVENTIONS.md)验证提示词、Agent 工具、分析流程或分析界面。真实测试会向供应商发送作品片段并可能产生费用。仅使用允许发送的文本和模型来源。日常单测和普通桌面测试无需真实模型。
+
+1. 准备 `corpus/《极道天魔》作者：滚开.txt`，该目录已被 Git 忽略。确认本机配置文件中有可用密钥。仅在系统安全存储中填写的密钥无法供独立测试直接读取。
+2. 在仓库根目录运行 `pnpm build`。独立终端不会继承 `pnpm dev` 为桌面进程设置的配置目录。下面展示如何在新终端指定默认开发目录，自定义过目录时替换成实际路径。
+3. 运行前核对 [findDevModel](packages/server/src/presets.ts) 的选取逻辑。`INKFRAME_REAL_PRESET` 默认优先选择 `samplegw`，缺少密钥或模型时会继续查找其他可用来源。若只允许使用一家供应商，请确认测试可读取的配置中只有该来源可用。
+
+**Windows PowerShell**（使用独立终端，结束后关闭该终端）
+
+```powershell
+$env:INKFRAME_CONFIG_DIR = "$HOME\.inkframe\dev"
+pnpm test:real
 ```
+
+**macOS**
+
+```sh
+INKFRAME_CONFIG_DIR="$HOME/.inkframe/dev" pnpm test:real
+```
+
+`INKFRAME_REAL_MODEL` 默认取预设的首个模型。[章节分析用例](packages/server/test/golden3.real.test.ts)支持 `INKFRAME_REAL_FROM`、`INKFRAME_REAL_TO`（默认第 1–3 章）和 `INKFRAME_REAL_DEPTH`（默认 `quick`，可选 `deep`）。
+
+先运行服务端用例，再跑[桌面分析流程](e2e/analysis.real.spec.ts)。缺少真实书或模型时检查跳过记录。结合[评审样例](docs/design/lens-rubrics/)核对原文证据和结论，检查讨论、练习、方法草稿及界面截图。截图可能包含原文，分享前检查内容。
+
+## 备份、导出与诊断的位置
+
+桌面应用把它们放在工作区之外的 `userData` 下：`backups/`、`exports/`、`restored/`、`diag.log`；切换过的工作区记在 `userData/workspace.json`。独立运行本地服务时放在工作区目录旁边（`<工作区>-backups` 等），也可以用 `INKFRAME_BACKUP_DIR` / `INKFRAME_EXPORT_DIR` / `INKFRAME_RESTORE_DIR` / `INKFRAME_DIAG_FILE` 指定。
+
+## 官网
+
+`site/` 是产品官网，纯静态页面（`index.html` + `styles.css` + `main.js`），没有构建步骤和依赖。本地预览：
+
+```bash
+python -m http.server 5917 --directory site
+```
+
+示例作品《雾港守灯人》《沙漠驿站的最后一桶水》都是虚构的；官网不得使用真实作品的文本或截图。
 
 ## 桌面安装与发布
 
-使用者在 [GitHub Releases](https://github.com/asxiuxiu/inkframe/releases) 下载 `InkFrame-<版本>-windows-x64.exe` 或 `InkFrame-<版本>-mac-x64.dmg`。官网会按访问者的操作系统选择对应安装包。安装包内含桌面应用、同架构后台 Node 和 SQLite。创作首页、构思自查、阅读不需要模型。需要 AI 时在「设置 → AI 与模型」配置来源。
+当前优先本地开发，旧预览版已撤下。恢复正式发布后，使用者可在 [GitHub Releases](https://github.com/asxiuxiu/inkframe/releases) 下载 `InkFrame-<版本>-windows-x64.exe` 或 `InkFrame-<版本>-mac-x64.dmg`。官网会按访问者的操作系统选择对应安装包。安装包内含桌面应用、同架构后台 Node 和 SQLite。创作首页、构思自查、阅读不需要模型。需要 AI 时在「设置 → AI 与模型」配置来源。
 
 发布构建使用 Node 24。Windows 安装包在 Windows x64 构建，macOS 安装包在同架构 macOS 构建。macOS x64 包可在 Apple 芯片 Mac 上通过 Rosetta 2 运行。
 
@@ -60,7 +148,7 @@ node scripts/smoke-desktop.mjs
 
 **Checks** 校验 PR 和 main，分别在 Windows x64 与 macOS x64 生成未签名预览包。预览包保留完整图标和资源编辑，但只提供手动查询和浏览器下载。未签名包不启用自动更新。
 
-**Desktop release** 由稳定版标签 `vMAJOR.MINOR.PATCH` 或默认分支手动指定标签触发，Windows 与 macOS 都通过检查后才创建草稿，再统一转为最新稳定版。触发会对外发布。请先在仓库限制可推送稳定标签、修改工作流及访问证书的人员。签名证书、密码和 Apple 凭据只在打包步骤注入，切勿提交或写入客户端。
+[Desktop release](.github/workflows/release.yml) 在推送 `v*` 标签或手动调度时触发。发布要求版本符合 `vMAJOR.MINOR.PATCH`。从默认分支手动调度时需指定版本标签，Windows 与 macOS 都通过检查后才创建草稿，再统一转为最新稳定版。触发会对外发布。请先在仓库限制可推送稳定标签、修改工作流及访问证书的人员。签名证书、密码和 Apple 凭据只在打包步骤注入，切勿提交或写入客户端。
 
 | Actions 配置 | 值 |
 | --- | --- |
@@ -90,141 +178,3 @@ Windows 流程针对可导出的 PFX，macOS 流程使用 Developer ID 与 Apple
 图标源文件在 `site/inkframe.svg`。更换后在 macOS 仓库根目录执行 `pnpm exec electron scripts/build-icons.cjs`，将生成的 1024 PNG、多尺寸 ICO 和 ICNS 一并提交。
 
 官网由 **Website** 工作流部署 `site/`，当前公网地址是 [https://asxiuxiu.github.io/inkframe/](https://asxiuxiu.github.io/inkframe/)。发布源在仓库 **Settings → Pages** 中设置为 **GitHub Actions**。
-
-## 真实模型跑测
-
-改动提示词、Agent 工具、harness 或分析界面后，本机有 dev key 时直接用真实模型验证（规范见 `docs/development/CONVENTIONS.md` §一）。
-
-### 1. 本机配置（不进仓库）
-
-放在配置目录，默认是 `%APPDATA%\inkframe\`（打包后的应用是 `%APPDATA%\墨构 INKFRAME\`；macOS / Linux 用 skill 的 `detect` 看实际目录）。数据目录是 `.../data` 时，配置就放在它的上一级，`data` 里的旧文件也能读到。
-
-开发模式用 `electron apps/desktop/dist/main.js` 启动时，Electron 的 userData 是 `%APPDATA%\Electron`；应用会自动读同级的 `%APPDATA%\inkframe` 与 `%APPDATA%\墨构 INKFRAME`，所以按文档放 `%APPDATA%\inkframe` 仍然有效。
-
-推荐用 skill 一次写好（自动探测目录、校验 `/models`、回填真实模型清单）：
-
-```bash
-pnpm models detect
-pnpm models apply --preset deepseek --key sk-...
-```
-
-（等价于 `node skills/inkframe-model-config/scripts/inkframe-models.mjs …`；skill 装到 agent 的 skills 目录后直接用脚本即可。）
-
-也可以手写 `models.json`：
-
-```json
-{
-  "presets": [
-    {
-      "key": "samplegw",
-      "label": "SampleGW (本地测试)",
-      "protocol": "openai-chat",
-      "baseUrl": "https://gateway.example.com/v1",
-      "models": [{ "id": "deepseek-v4.1-flash", "displayName": "DeepSeek v4.1 Flash", "contextWindow": 1048576 }]
-    }
-  ],
-  "keys": { "samplegw": "sk-..." },
-  "default": "samplegw/deepseek-v4.1-flash"
-}
-```
-
-仍兼容旧的 `presets.json` 与 `dev-keys.json`（`{ "samplegw": "..." }`）；同名预设以 `models.json` 为准。格式示例见 `docs/development/fixtures/models.example.json`。应用启动时会把有密钥的预设自动导入「设置 · 模型来源」，没有可用默认模型时自动选第一个，所以打开应用就能直接分析。密钥不写进数据库或系统安全存储，请求时按来源回查配置；改完密钥下一次请求即生效；改预设后打开一次设置页或重启应用同步。
-
-skill 的完整说明在 `skills/inkframe-model-config/SKILL.md`。打包时把整个 skill 目录作为 `extraResources` 带进应用资源（例如 `{ "from": "skills/inkframe-model-config", "to": "skills/inkframe-model-config" }`），终端用户就能用同一个 skill 配模型。
-
-另需把真实书放在 `corpus/《极道天魔》作者：滚开.txt`（已被 `.gitignore` 忽略）。
-
-### 2. 运行
-
-```bash
-pnpm build          # 界面跑测用打包后的桌面应用
-pnpm test:real      # 先跑 harness 级跑测，再跑界面边跑边看
-```
-
-- `packages/server/test/*.real.test.ts`：直接驱动 harness，输出完成状态、角度覆盖、模型轮次、失败调用、token，以及全部节点（含它回答的问题）与关系的文字，供人工对照 `docs/design/lens-rubrics/` 的评审样例判断分析质量；`discussion.real.test.ts` 另外围绕节点讨论三轮（问依据、提异议、补原文）并重新检查一个节点，输出每轮的问答原文与引文定位情况；`practice.real.test.ts` 用真实书原文建一个来源节点，对开篇结构与正文各提交一次，输出三段反馈全文与被丢弃的条目；`method.real.test.ts` 从一条用户结论和一段讨论各请一次 AI 方法建议，输出草稿全文，并确认方法表没被写入；
-
-- `e2e/*.real.spec.ts`：在桌面应用里导入真实书、发起运行，检查节点逐步出现、视图一致、证据跳转与返回、在检查器里和真实模型讨论一个节点、从节点新建练习并等真实反馈出现，截图在 `e2e/.artifacts/shots/real-*.png`。
-
-可选环境变量：`INKFRAME_REAL_PRESET`（默认 `samplegw`）、`INKFRAME_REAL_MODEL`（默认该预设的第一个模型）、`INKFRAME_REAL_FROM` / `INKFRAME_REAL_TO`（默认第 1–3 章）、`INKFRAME_REAL_DEPTH`（`quick` 默认 / `deep`，只作用于 harness 层跑测）。没有 dev key 或真实书时全部跳过；日常 `pnpm test` 与 `pnpm test:e2e` 不调用真实模型。
-
-## e2e 在后台运行
-
-`pnpm test:e2e` 与 `pnpm test:real` 的界面部分默认把桌面应用窗口放在屏幕外、不抢焦点（`INKFRAME_BACKGROUND_WINDOW=1`，见 `playwright.config.ts`），跑测时可以照常用电脑。想在前台看着跑：
-
-```bash
-INKFRAME_BACKGROUND_WINDOW=0 pnpm test:e2e
-```
-
-Windows 上首次保存 API Key 要等系统主密钥写进 `userData/Local State`（约 10 秒，见 `docs/development/CONVENTIONS.md`「已知的坑」）。`e2e/globalSetup.ts` 整轮只预热一次，之后每个用例的新 profile 复制它；`s8-backup.spec.ts` 故意不复制，验证真实的首次保存与强杀后仍可解。
-
-## 备份、导出与诊断的位置
-
-桌面应用把它们放在工作区之外的 `userData` 下：`backups/`、`exports/`、`restored/`、`diag.log`；切换过的工作区记在 `userData/workspace.json`。独立运行本地服务时放在工作区目录旁边（`<工作区>-backups` 等），也可以用 `INKFRAME_BACKUP_DIR` / `INKFRAME_EXPORT_DIR` / `INKFRAME_RESTORE_DIR` / `INKFRAME_DIAG_FILE` 指定。
-
-## VSCode 调试
-
-按 `F5` 选择调试配置：
-
-- **调试桌面应用**：完整构建后调试 Electron 主进程，加载构建产物
-- **调试桌面应用（连接 Vite）**：只构建 Node 端，界面来自 Vite 开发服务器
-- **调试渲染进程**：启动 Vite 并在 Chrome 里调试界面
-- **完整调试环境（主进程 + 渲染进程）**：同时启动后两个
-
-## VSCode 任务
-
-`Ctrl+Shift+P` → `Tasks: Run Task`。标签前缀就是分组；测试类任务在独立面板静默运行，e2e 默认把窗口放在屏幕外。
-
-| 任务 | 对应命令 | 说明 |
-|---|---|---|
-| 开发：热更新开发环境（渲染进程 + 桌面应用） | `pnpm build:node` 后并行两项 | 日常开发用这个 |
-| 开发：渲染进程（Vite） | `pnpm dev:renderer` | 只启动 Vite |
-| 开发：桌面应用（连接 Vite） | `INKFRAME_RENDERER_URL=… pnpm dev:desktop` | 主进程或本地服务改动后重跑 |
-| 开发：启动已构建的桌面应用 | `pnpm build && pnpm start` | 与发布时一致 |
-| 构建：完整构建 | `pnpm build` | 默认构建任务 |
-| 构建：仅 Node 端 | `pnpm build:node` | |
-| 构建：清理构建产物 | `tsc -b --clean` 并删 `apps/renderer/dist` | |
-| 检查：类型检查 / 代码规范 / 代码规范并自动修复 | `pnpm typecheck` / `pnpm lint` / `pnpm lint --fix` | |
-| 检查：提交前全套（规范 + 类型 + 单测） | 三项依次运行 | 任一失败即停 |
-| 测试：单元测试 / 单元测试（监听） | `pnpm test` / `pnpm test:watch` | 默认测试任务 |
-| 测试：当前文件的单元测试 | `vitest run <当前文件>` | |
-| 测试：e2e（后台） / e2e（前台可见） | `pnpm test:e2e`（前台版设 `INKFRAME_BACKGROUND_WINDOW=0`） | 先完整构建 |
-| 测试：当前文件的 e2e（后台） | `playwright test <当前文件>` | |
-| 测试：e2e 交互界面 | `pnpm test:e2e:ui` | |
-| 测试：真实模型跑测 / 当前文件的真实模型跑测 | `pnpm test:real` / `vitest run --config vitest.real.config.ts <当前文件>` | 需要 dev key，会产生费用 |
-| 工具：性能基准 | `pnpm bench` | |
-| 工具：预览官网 | `python -m http.server 5917 --directory site` | |
-
-## 开发提示
-
-1. **改界面**：Vite 热更新，无需重启。
-2. **改主进程或本地服务**：重新运行「开发：桌面应用（连接 Vite）」，它会用最新的 Node 端构建。
-3. **调试界面**：桌面应用里按 `Ctrl+Shift+I` 打开开发者工具。
-
-## 项目结构
-
-```
-inkframe/
-├── apps/
-│   ├── desktop/      # Electron 主进程
-│   └── renderer/     # React 渲染进程
-├── packages/
-│   ├── cli/          # 命令行工具
-│   ├── core/         # 核心业务逻辑
-│   ├── db/           # 数据库层
-│   ├── server/       # 本地服务器
-│   └── shared/       # 共享类型和工具
-├── e2e/              # Playwright e2e 与假模型
-├── bench/            # 性能基准
-├── site/             # 产品官网（静态页面）
-└── docs/             # 需求、路线图、架构与设计
-```
-
-## 官网
-
-`site/` 是产品官网，纯静态页面（`index.html` + `styles.css` + `main.js`），没有构建步骤和依赖。本地预览：
-
-```bash
-cd site && python -m http.server 5917
-```
-
-示例作品《雾港守灯人》《沙漠驿站的最后一桶水》都是虚构的；官网不得使用真实作品的文本或截图。

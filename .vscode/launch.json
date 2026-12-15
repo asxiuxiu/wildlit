@@ -2,45 +2,31 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "调试桌面应用",
+      "name": "墨构：附加主进程",
       "type": "node",
-      "request": "launch",
-      "cwd": "${workspaceFolder}",
-      "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron",
-      "windows": {
-        "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron.cmd"
-      },
-      "args": ["apps/desktop/dist/main.js"],
-      "outputCapture": "std",
-      "preLaunchTask": "构建：完整构建"
+      "request": "attach",
+      "address": "127.0.0.1",
+      "port": 9229,
+      "restart": true,
+      "outFiles": ["${workspaceFolder}/apps/desktop/dist/**/*.js"],
+      "skipFiles": ["<node_internals>/**"]
     },
     {
-      "name": "调试桌面应用（连接 Vite）",
+      "name": "墨构：附加本地服务",
       "type": "node",
-      "request": "launch",
-      "cwd": "${workspaceFolder}",
-      "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron",
-      "windows": {
-        "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron.cmd"
-      },
-      "args": ["apps/desktop/dist/main.js"],
-      "env": { "INKFRAME_RENDERER_URL": "http://localhost:5273" },
-      "outputCapture": "std",
-      "preLaunchTask": "构建：仅 Node 端"
-    },
-    {
-      "name": "调试渲染进程",
-      "type": "chrome",
-      "request": "launch",
-      "url": "http://localhost:5273",
-      "webRoot": "${workspaceFolder}/apps/renderer/src",
-      "preLaunchTask": "开发：渲染进程（Vite）"
+      "request": "attach",
+      "address": "127.0.0.1",
+      "port": 9230,
+      "restart": true,
+      "outFiles": ["${workspaceFolder}/packages/*/dist/**/*.js"],
+      "skipFiles": ["<node_internals>/**"]
     }
   ],
   "compounds": [
     {
-      "name": "完整调试环境（主进程 + 渲染进程）",
-      "configurations": ["调试渲染进程", "调试桌面应用（连接 Vite）"],
+      "name": "墨构：启动并调试桌面应用",
+      "preLaunchTask": "开发：启动调试环境",
+      "configurations": ["墨构：附加主进程", "墨构：附加本地服务"],
       "stopAll": true
     }
   ]

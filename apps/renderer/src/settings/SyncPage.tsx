@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { SYNC_PASSPHRASE_MIN, type SyncBook, type SyncProxy, type SyncStatus } from '@inkframe/shared';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ERROR_MESSAGES, type ErrorCode, SYNC_PASSPHRASE_MIN, type SyncBook, type SyncProxy, type SyncStatus } from '@inkframe/shared';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { api, ApiError, openExternal } from '../lib/api';
 import { relativeTime } from '../lib/format';
@@ -10,7 +10,11 @@ import { relativeTime } from '../lib/format';
  * 开启后是管理页：状态、设置、云端的书、设备、记录、口令与恢复码、断开与重置。
  */
 
-const errorText = (error: unknown): string => (error instanceof ApiError ? error.message : '操作失败，请重试');
+function errorText(error: unknown): string {
+  if (!(error instanceof ApiError)) return '操作失败，请重试';
+  if (error.message !== error.code) return error.message;
+  return ERROR_MESSAGES[error.code as ErrorCode] ?? '操作失败，请重试';
+}
 
 export function useSyncStatus() {
   return useQuery({
@@ -57,25 +61,26 @@ function useRefresh() {
 /* ---------- 向导 ---------- */
 
 function Wizard({ status, onRecovery }: { status: SyncStatus; onRecovery: (code: string) => void }) {
-  const stepIndex = status.phase === 'off' || status.phase === 'authorizing' ? 1 : status.phase === 'choose_repo' ? 2 : 3;
+  const [review, setReview] = useState(false);
+  const stepIndex = review || status.phase === 'off' || status.phase === 'authorizing' ? 1 : status.phase === 'choose_repo' ? 2 : 3;
   return (
-    <section className="panel settings-section" aria-label="开启同步" data-testid="sync-wizard">
+    <section className="panel settings-section sync-wizard" aria-label="开启同步" data-testid="sync-wizard">
       <h2>多设备同步</h2>
       <p>把书、分析、讨论、练习和方法同步到你自己的 GitHub 私有仓库。每个文件都先在本机加密，GitHub 和墨构都看不到内容。模型来源与 API Key 不同步。</p>
       <ol className="sync-steps" aria-label="步骤">
         {['连接 GitHub', '选择仓库', '同步口令'].map((label, index) => <li key={label} data-current={index + 1 === stepIndex} data-done={index + 1 < stepIndex}>{index + 1}. {label}</li>)}
       </ol>
-      {stepIndex === 1 ? <ConnectStep status={status} /> : null}
-      {stepIndex === 2 ? <RepoStep status={status} /> : null}
+      {stepIndex === 1 ? <ConnectStep status={status} onContinue={() => setReview(false)} /> : null}
+      {stepIndex === 2 ? <RepoStep status={status} onBack={() => setReview(true)} /> : null}
       {stepIndex === 3 ? <KeyStep status={status} onRecovery={onRecovery} /> : null}
     </section>
   );
 }
 
-function ConnectStep({ status }: { status: SyncStatus }) {
+function ConnectStep({ status, onContinue }: { status: SyncStatus; onContinue?: () => void }) {
   const refresh = useRefresh();
   const [advanced, setAdvanced] = useState(!status.methods.device);
-  const start = useMutation({ mutationFn: api.syncStartDeviceAuth, onSuccess: refresh });
+  const start = useMutation({ mutationFn: api.syncStartDeviceAuth, onSuccess: (next) => { refresh(next); onContinue?.(); } });
   const cancel = useMutation({ mutationFn: api.syncCancelAuth, onSuccess: refresh });
   if (status.auth) {
     return (
@@ -93,6 +98,13 @@ function ConnectStep({ status }: { status: SyncStatus }) {
   }
   return (
     <div className="sync-stack">
+      {status.phase === 'choose_repo' ? (
+        <div className="settings-row">
+          <span>已连接 @{status.account?.login}</span>
+          <button type="button" className="btn btn-primary" onClick={onContinue}>继续选择仓库</button>
+          <span className="meta">也可以在下方更换授权。</span>
+        </div>
+      ) : null}
       {status.methods.device ? (
         <div className="settings-row">
           <button type="button" className="btn btn-primary" disabled={start.isPending} onClick={() => start.mutate()} data-testid="sync-connect">{start.isPending ? '正在连接…' : '连接 GitHub'}</button>
@@ -100,19 +112,20 @@ function ConnectStep({ status }: { status: SyncStatus }) {
         </div>
       ) : <p className="meta">这个版本没有配置 GitHub App，请使用细粒度个人访问令牌。</p>}
       {start.error ? <p className="field-error" role="alert">{errorText(start.error)}</p> : null}
-      {advanced ? <TokenForm /> : null}
+      {advanced ? <TokenForm onContinue={onContinue} /> : null}
     </div>
   );
 }
 
-function TokenForm() {
+function TokenForm({ onContinue }: { onContinue?: () => void }) {
   const refresh = useRefresh();
   const [token, setToken] = useState('');
-  const submit = useMutation({ mutationFn: () => api.syncUseToken(token), onSuccess: (next) => { setToken(''); refresh(next); } });
+  const submit = useMutation({ mutationFn: () => api.syncUseToken(token), onSuccess: (next) => { setToken(''); refresh(next); onContinue?.(); } });
   return (
     <form className="sync-stack" onSubmit={(event) => { event.preventDefault(); if (token.trim().length >= 20) submit.mutate(); }}>
       <p className="meta">
-        在 GitHub 上新建一个细粒度个人访问令牌：只选同步用的那个仓库，权限给 Contents 读写。
+        先在 GitHub 创建私有仓库，再新建细粒度个人访问令牌，选中该仓库并授予 Contents 读写权限。
+        <button type="button" className="btn-text" onClick={() => void openExternal('https://github.com/new?name=inkframe-sync&visibility=private')}>去 GitHub 建仓</button>
         <button type="button" className="btn-text" onClick={() => void openExternal('https://github.com/settings/personal-access-tokens/new')}>去 GitHub 新建令牌</button>
       </p>
       <label className="form-field">
@@ -127,59 +140,96 @@ function TokenForm() {
     </form>
   );
 }
-function RepoStep({ status }: { status: SyncStatus }) {
+function RepoStep({ status, onBack }: { status: SyncStatus; onBack: () => void }) {
   const refresh = useRefresh();
   const queryClient = useQueryClient();
-  const repos = useQuery({ queryKey: ['sync-repos'], queryFn: api.syncRepos, retry: false });
+  const login = status.account?.login;
+  const repos = useQuery({ queryKey: ['sync-repos', login], queryFn: api.syncRepos, retry: false, gcTime: 0 });
+  const [creating, setCreating] = useState(false);
+  const [existing, setExisting] = useState('inkframe-sync');
   const [name, setName] = useState<string | null>(null);
-  const done = (result: { hasData: boolean }): void => {
-    queryClient.setQueryData(['sync-has-data'], result.hasData);
-    refresh();
-  };
-  const select = useMutation({ mutationFn: api.syncSelectRepo, onSuccess: done });
-  const create = useMutation({ mutationFn: api.syncCreateRepo, onSuccess: done });
+  const available = repos.data?.repos.filter((repo) => repo.private && repo.writable) ?? [];
   const newName = name ?? repos.data?.suggestedName ?? 'inkframe-sync';
-  const error = select.error ?? create.error;
+  const fullName = existing.includes('/') ? existing.trim() : login + '/' + existing.trim();
+  const valid = creating ? /^[A-Za-z0-9._-]{1,100}$/.test(newName) : /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(fullName);
+  const submit = useMutation({
+    mutationFn: (target: string) => creating ? api.syncCreateRepo(target) : api.syncSelectRepo(target),
+    onSuccess: (result) => {
+      queryClient.setQueryData(['sync-has-data', result.repo.fullName], result.hasData);
+      refresh({ ...status, phase: 'needs_key', repo: result.repo });
+    },
+  });
+  const busy = submit.isPending;
+  const accessError = submit.error instanceof ApiError && submit.error.code === 'SYNC_REPO_ACCESS';
   return (
-    <div className="sync-stack" data-testid="sync-repos">
-      <p>同步数据放在一个私有仓库里。推荐新建一个专用仓库；公开仓库不能选。</p>
+    <div className="sync-stack repo-picker" data-testid="sync-repos">
       <div className="settings-row">
-        <input className="input mono" value={newName} onChange={(event) => setName(event.target.value)} aria-label="新仓库名" data-testid="sync-new-repo-name" />
-        <button type="button" className="btn btn-primary" disabled={create.isPending || !/^[A-Za-z0-9._-]{1,100}$/.test(newName)} onClick={() => create.mutate(newName)} data-testid="sync-create-repo">{create.isPending ? '正在新建…' : '新建私有仓库'}</button>
+        <button type="button" className="btn-text" disabled={busy} onClick={onBack}>← 上一步</button>
+        <span className="meta">已连接 @{login}</span>
       </div>
-      <h3>或选择已有仓库</h3>
-      {repos.isLoading ? <><div className="skeleton" style={{ width: '70%' }} /><div className="skeleton" style={{ width: '50%' }} /></> : null}
-      {repos.error ? <p className="field-error" role="alert">读取仓库列表失败：{errorText(repos.error)} <button type="button" className="btn-text" onClick={() => void repos.refetch()}>重试</button></p> : null}
-      {repos.data && repos.data.repos.length === 0 ? <p className="meta">还没有能访问的仓库。</p> : null}
-      {repos.data && repos.data.repos.length > 0 ? (
-        <ul className="backup-list">
-          {repos.data.repos.map((repo) => (
-            <li key={repo.fullName} className="backup-row">
-              <span className="backup-row-name mono">{repo.fullName}</span>
-              {!repo.private ? <span className="meta">公开仓库不能用</span> : !repo.writable ? <span className="meta">没有写入权限</span> : null}
-              <button type="button" className="btn btn-sm" disabled={!repo.private || !repo.writable || select.isPending} onClick={() => select.mutate(repo.fullName)} data-testid={`sync-pick-${repo.fullName}`}>选择</button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {status.installUrl ? <p className="meta">看不到想要的仓库？<button type="button" className="btn-text" onClick={() => void openExternal(status.installUrl!)}>授权墨构访问更多仓库</button></p> : null}
-      {error ? <p className="field-error" role="alert">{errorText(error)}</p> : null}
+      <div className="repo-modes">
+        {['使用已有仓库', '新建私有仓库'].map((label, i) => (
+          <button type="button" key={label} aria-pressed={creating === Boolean(i)} disabled={busy}
+            onClick={() => { setCreating(Boolean(i)); submit.reset(); }}>{label}</button>
+        ))}
+      </div>
+      <form className="sync-stack" onSubmit={(event) => { event.preventDefault(); if (valid && !busy) submit.mutate(creating ? newName : fullName); }}>
+        <label className="form-field">
+          <span>{creating ? '新仓库名' : '私有仓库名，也可填写 用户名/仓库名'}</span>
+          <input className="input mono" disabled={busy} value={creating ? newName : existing}
+            data-testid={creating ? 'sync-new-repo-name' : 'sync-existing-repo-name'}
+            onChange={(event) => { submit.reset(); if (creating) setName(event.target.value); else setExisting(event.target.value); }} />
+        </label>
+        {valid ? <p className="meta">{creating ? '将在 GitHub 新建' : '将检查'} <span className="mono">{creating ? login + '/' + newName : fullName}</span>{creating ? '。已有同步数据请切换到「使用已有仓库」。' : ' 的访问权限和同步数据，不会新建仓库。'}</p>
+          : <p className="field-error">请填写有效的仓库名，仅支持字母、数字、点、下划线和短横线。</p>}
+        <div className="settings-row">
+          <button className="btn btn-primary" disabled={busy || !valid} data-testid={creating ? 'sync-create-repo' : 'sync-use-repo'}>
+            {busy ? (creating ? '正在新建…' : '正在检查…') : creating ? '新建并继续' : '检查并继续'}
+          </button>
+          {creating ? <button type="button" className="btn-text" onClick={() => void openExternal('https://github.com/new?visibility=private&name=' + encodeURIComponent(newName))}>在 GitHub 上新建</button> : null}
+        </div>
+        {submit.error ? <p role="alert" className="field-error">{accessError && creating ? '当前授权无法完成建仓或读取，请在 GitHub 确认仓库是否已创建，并授权访问。' : errorText(submit.error)}{accessError && !creating ? '。请核对仓库名、私有状态和授权范围。' : null}</p> : null}
+      </form>
+      {!creating ? <div className="sync-stack repo-list">
+        <div className="settings-row">
+          <h3>可写的私有仓库</h3>
+          <button type="button" className="btn-text" disabled={repos.isFetching || busy} onClick={() => void repos.refetch()}>{repos.isFetching ? '正在读取…' : '刷新列表'}</button>
+        </div>
+        {repos.error ? <p role="alert" className="field-error">列表读取失败：{errorText(repos.error)}。仍可在上方输入仓库名。</p> : null}
+        {repos.data && !available.length ? <p className="meta">当前授权下没有可用的私有仓库。公开或只读仓库已隐藏。</p> : null}
+        {available.length ? <ul className="backup-list">{available.map((repo) => (
+          <li key={repo.fullName} className="backup-row">
+            <span className="backup-row-name mono">{repo.fullName}</span>
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { setExisting(repo.fullName); submit.mutate(repo.fullName); }} data-testid={`sync-pick-${repo.fullName}`}>使用此仓库</button>
+          </li>
+        ))}</ul> : null}
+        <p className="meta">找不到仓库？{status.installUrl ? '授权墨构访问该仓库后刷新列表。' : '在令牌设置中选中该仓库，授予 Contents 读写权限后刷新。更换令牌请返回上一步。'}
+          <button type="button" className="btn-text" onClick={() => void openExternal(status.installUrl ?? 'https://github.com/settings/personal-access-tokens')}>{status.installUrl ? '管理仓库授权' : '管理 GitHub 令牌'}</button>
+        </p>
+      </div> : <p className="meta">如果令牌仅授权已有仓库，请在 GitHub 上建好私有仓库并更新授权，再切回「使用已有仓库」。</p>}
     </div>
   );
 }
 
 function KeyStep({ status, onRecovery }: { status: SyncStatus; onRecovery: (code: string) => void }) {
-  const queryClient = useQueryClient();
-  const known = queryClient.getQueryData<boolean>(['sync-has-data']);
-  // 页面重开后不知道仓库里有没有数据：再选一次同一个仓库来确认（不改任何东西）
-  const probe = useQuery({ queryKey: ['sync-has-data'], queryFn: async () => (await api.syncSelectRepo(status.repo!.fullName)).hasData, enabled: known === undefined && Boolean(status.repo), retry: false, staleTime: Infinity });
-  const hasData = known ?? probe.data;
+  const refresh = useRefresh();
+  const back = useMutation({ mutationFn: api.syncBackToRepos, onSuccess: refresh });
+  const saving = useIsMutating({ mutationKey: ['sync-key'] }) > 0;
+  const probe = useQuery({
+    queryKey: ['sync-has-data', status.repo?.fullName],
+    queryFn: async () => (await api.syncSelectRepo(status.repo!.fullName)).hasData,
+    enabled: Boolean(status.repo), retry: false, staleTime: Infinity, gcTime: 0,
+  });
   return (
     <div className="sync-stack">
-      <p className="meta">仓库：<span className="mono">{status.repo?.fullName}</span></p>
-      {hasData === undefined ? (probe.error ? <p className="field-error" role="alert">{errorText(probe.error)}</p> : <div className="skeleton" style={{ width: '50%' }} />) : null}
-      {hasData === false ? <SetupForm onRecovery={onRecovery} /> : null}
-      {hasData === true ? <UnlockForm /> : null}
+      <div className="settings-row">
+        <button type="button" className="btn-text" disabled={saving || back.isPending || probe.isFetching} onClick={() => back.mutate()}>← 上一步</button>
+        <span className="meta">仓库：<span className="mono">{status.repo?.fullName}</span></span>
+      </div>
+      {back.error || probe.error ? <p className="field-error" role="alert">{errorText(back.error ?? probe.error)}</p> : null}
+      {probe.isFetching ? <p role="status">正在检查同步数据…</p> : null}
+      {!back.isPending && probe.data === false ? <SetupForm onRecovery={onRecovery} /> : null}
+      {!back.isPending && probe.data === true ? <UnlockForm /> : null}
     </div>
   );
 }
@@ -188,7 +238,7 @@ function SetupForm({ onRecovery }: { onRecovery: (code: string) => void }) {
   const refresh = useRefresh();
   const [first, setFirst] = useState('');
   const [second, setSecond] = useState('');
-  const setup = useMutation({ mutationFn: () => api.syncSetup(first), onSuccess: (result) => { onRecovery(result.recoveryCode); refresh(); } });
+  const setup = useMutation({ mutationKey: ['sync-key'], mutationFn: () => api.syncSetup(first), onSuccess: (result) => { onRecovery(result.recoveryCode); refresh(); } });
   const tooShort = first.length > 0 && first.length < SYNC_PASSPHRASE_MIN;
   const mismatch = second.length > 0 && first !== second;
   return (
@@ -208,7 +258,7 @@ function UnlockForm() {
   const refresh = useRefresh();
   const [mode, setMode] = useState<'passphrase' | 'recovery'>('passphrase');
   const [value, setValue] = useState('');
-  const unlock = useMutation({ mutationFn: () => api.syncUnlock(mode === 'passphrase' ? { passphrase: value } : { recoveryCode: value }), onSuccess: (next) => { setValue(''); refresh(next); } });
+  const unlock = useMutation({ mutationKey: ['sync-key'], mutationFn: () => api.syncUnlock(mode === 'passphrase' ? { passphrase: value } : { recoveryCode: value }), onSuccess: (next) => { setValue(''); refresh(next); } });
   return (
     <form className="sync-stack" onSubmit={(event) => { event.preventDefault(); if (value) unlock.mutate(); }} data-testid="sync-unlock">
       <p>这个仓库里已有墨构数据。输入同步口令或恢复码，验证通过后下载所有书和分析；本机已有的同一本书会自动合并。</p>

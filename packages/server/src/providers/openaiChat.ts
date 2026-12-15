@@ -20,6 +20,7 @@ function callModels(options: ModelsListOptions): Promise<ModelInfo[]> {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${apiKey}`,
+          ...(options.headers ?? {}),
           Accept: 'application/json',
         },
         signal: controller.signal,

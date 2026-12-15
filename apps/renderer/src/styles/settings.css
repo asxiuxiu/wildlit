@@ -94,6 +94,19 @@
 
 /* 同步 */
 .sync-stack { display: flex; flex-direction: column; gap: 8px; }
+.settings-content > .sync-wizard { flex-shrink: 0; }
+.repo-picker { gap: 14px; }
+.repo-modes { display: flex; width: fit-content; padding: 3px; border: 1px solid var(--if-border); border-radius: 9px; }
+.repo-modes button { padding: 6px 14px; border-radius: 6px; color: var(--if-text-2); }
+.repo-modes button[aria-pressed='true'] { background: var(--if-accent-soft); color: var(--if-accent); font-weight: 600; }
+.repo-picker form { max-width: 520px; overflow-wrap: anywhere; }
+.repo-list { border-top: 1px solid var(--if-border); padding-top: 14px; }
+.repo-list h3 { font-size: 13px; }
+.repo-list .backup-list { max-height: 240px; overflow: auto; }
+.model-skill { margin: 0 8px 16px; gap: 6px; }
+.model-skill h2 { margin-right: auto; }
+.model-skill summary { cursor: pointer; color: var(--if-accent); font-size: 12px; }
+.model-skill textarea.input { margin-top: 8px; width: 100%; height: 140px; resize: vertical; line-height: 1.6; user-select: text; }
 .sync-steps { display: flex; gap: 16px; padding: 0; margin: 0; list-style: none; font-size: 12.5px; color: var(--if-text-3); }
 .sync-steps li[data-current="true"] { color: var(--if-accent); font-weight: 600; }
 .sync-steps li[data-done="true"] { color: var(--if-text); }

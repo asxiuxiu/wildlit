@@ -5,6 +5,7 @@
       "label": "示例网关（Anthropic 协议）",
       "protocol": "anthropic-chat",
       "baseUrl": "https://example.com",
+      "headers": { "X-Example-Header": "example" },
       "models": [
         { "id": "example-model", "displayName": "示例模型", "contextWindow": 200000 }
       ]

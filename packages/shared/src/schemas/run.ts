@@ -11,6 +11,9 @@ export const RunStatusSchema = z.enum([
 ]);
 export type RunStatus = z.infer<typeof RunStatusSchema>;
 
+export const DeleteRunResponseSchema = z.object({ runId: z.string() });
+export type DeleteRunResponse = z.infer<typeof DeleteRunResponseSchema>;
+
 export const RunScopeSchema = z.object({
   bookId: z.string(),
   chapterFrom: z.number().int().positive(),

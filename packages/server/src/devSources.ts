@@ -56,7 +56,7 @@ function isUsable(repos: Repos, ref: ModelRef): boolean {
 
 function fingerprint(preset: ProviderPreset, key: string): string {
   return createHash('sha256')
-    .update(JSON.stringify({ key, baseUrl: preset.baseUrl, protocol: preset.protocol, models: preset.models }))
+    .update(JSON.stringify({ key, baseUrl: preset.baseUrl, protocol: preset.protocol, headers: preset.headers ?? {}, models: preset.models }))
     .digest('hex')
     .slice(0, 16);
 }
@@ -72,16 +72,18 @@ function readState(repos: Repos): Record<string, string> {
 
 function syncSource(repos: Repos, preset: ProviderPreset, sourceId: string): void {
   const existing = repos.sources.get(sourceId);
+  const headers = preset.headers ?? {};
   if (!existing) {
-    repos.sources.insert({ id: sourceId, name: preset.label, protocol: preset.protocol, baseUrl: preset.baseUrl, models: preset.models });
+    repos.sources.insert({ id: sourceId, name: preset.label, protocol: preset.protocol, baseUrl: preset.baseUrl, headers, models: preset.models });
     return;
   }
   if (
     existing.protocol === preset.protocol &&
     existing.baseUrl === preset.baseUrl &&
+    JSON.stringify(existing.headers ?? {}) === JSON.stringify(headers) &&
     JSON.stringify(existing.models) === JSON.stringify(preset.models)
   ) return;
-  repos.sources.update(sourceId, { protocol: preset.protocol, baseUrl: preset.baseUrl, models: preset.models });
+  repos.sources.update(sourceId, { protocol: preset.protocol, baseUrl: preset.baseUrl, headers, models: preset.models });
 }
 
 /**

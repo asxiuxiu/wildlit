@@ -81,6 +81,25 @@ async function readSse(base: string, token: string, runId: string, after = 0): P
 }
 
 describe('图谱接口', () => {
+  it('拒绝删除未结束的分析，结束后只清理本次图谱和关联讨论', async () => {
+    const context = await setup();
+    const { get, repos, bookId, runId } = context;
+    const path = `/v1/runs/${runId}`;
+    const remove = () => get(path, { method: 'DELETE' });
+    expect((await remove()).status).toBe(400);
+    await play(context);
+    const node = repos.nodes.listByRun(runId)[0]!;
+    const thread = repos.threads.ensure({ bookId, targetKind: 'node', targetId: node.id });
+    const { lensId, lensVersion, scope, modelRef } = repos.runs.get(runId)!;
+    const other = repos.runs.insert({ bookId, lensId, lensVersion, scope, modelRef });
+    expect(await remove()).toEqual({ status: 200, data: { runId } });
+    expect(repos.threads.get(thread.id)).toBeUndefined();
+    expect(repos.nodes.listByRun(runId)).toEqual([]);
+    expect(repos.runs.listByBook(bookId)).toEqual([other]);
+    expect((await get(path)).status).toBe(404);
+    expect((await remove()).status).toBe(404);
+  });
+
   it('GET graph：三轴、证据锚点、段号，三投影节点集合一致', async () => {
     const context = await setup();
     await play(context);

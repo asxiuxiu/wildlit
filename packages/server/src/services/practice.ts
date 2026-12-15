@@ -336,7 +336,7 @@ function feedbackModel(repos: Repos, exercise: ExerciseRow): ModelRef | null {
 export interface FeedbackDeps {
   complete?: (request: ChatRequest) => Promise<ChatResponse>;
   /** 测试用：跳过密钥解密 */
-  provider?: { baseUrl: string; apiKey: string; protocol: 'openai-chat' | 'anthropic-chat' };
+  provider?: { baseUrl: string; apiKey: string; protocol: 'openai-chat' | 'anthropic-chat'; headers?: Record<string, string> };
 }
 
 /** 正在生成的反馈；测试与关闭时可等待 */
@@ -417,7 +417,7 @@ async function generateFeedback(repos: Repos, feedbackId: string, model: ModelRe
       if (!source) throw new Error('模型来源不存在或已删除');
       let apiKey: string;
       try { apiKey = await decryptApiKey(parsedModel.sourceId); } catch { throw new Error('SECRET_UNAVAILABLE'); }
-      return { baseUrl: source.baseUrl, protocol: source.protocol, apiKey };
+      return { baseUrl: source.baseUrl, protocol: source.protocol, apiKey, headers: source.headers };
     })();
     const prompt = buildFeedbackPrompt({ spec, source: JSON.parse(exercise.sourceSnapshot) as ExerciseSourceSnapshot, kind: spec.artifactKind, content, hard });
     const response = await (deps.complete ?? defaultCompleteChat)({

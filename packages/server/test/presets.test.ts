@@ -118,6 +118,33 @@ describe('本机模型配置', () => {
     expect(repos.sources.get('dev:samplegw')).not.toBeNull();
   });
 
+  it('models.json 的自定义请求头随来源导入，并在配置变化时同步', () => {
+    const { root, dataDir } = workspace('headers');
+    const preset: ProviderPreset = {
+      ...samplegw,
+      key: 'header-provider',
+      label: 'Header Provider',
+      headers: { 'x-opencode-session': 'stable-session', 'user-agent': 'inkframe/0.1.0' },
+    };
+    const repos = openStore(join(dataDir, 'inkframe.db'));
+    cleanups.push(() => repos.db.close());
+
+    const write = (value: ProviderPreset) => writeFileSync(
+      join(root, 'models.json'),
+      JSON.stringify({ presets: [value], keys: { 'header-provider': 'sk-test-key' } }),
+    );
+    write(preset);
+    ensureDevSources(repos, dataDir);
+    expect(repos.sources.get('dev:header-provider')?.headers).toEqual({
+      'x-opencode-session': 'stable-session',
+      'user-agent': 'inkframe/0.1.0',
+    });
+
+    write({ ...preset, headers: { 'x-opencode-session': 'next-session' } });
+    ensureDevSources(repos, dataDir);
+    expect(repos.sources.get('dev:header-provider')?.headers).toEqual({ 'x-opencode-session': 'next-session' });
+  });
+
   it('没有密钥时不导入，已有默认模型不被覆盖', () => {
     const { root, dataDir } = workspace('empty');
     writeFileSync(join(root, 'models.json'), JSON.stringify({ presets: [samplegw] }));

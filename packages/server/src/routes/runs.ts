@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { AppContext } from '../context';
 import { badRequest, notFound } from '../http';
 import type { Router } from '../router';
-import { RunScopeSchema, RunBudgetSchema, RunDepthSchema, ModelRefSchema } from '@inkframe/shared';
+import { RunScopeSchema, RunBudgetSchema, RunDepthSchema, ModelRefSchema, type DeleteRunResponse } from '@inkframe/shared';
 import { startRun, pauseRun, resumeRun, cancelRun, decideRunScope, getRunSnapshot, isRunInProcess } from '../agent/harness/run';
 import { subscribeRunEvents } from '../agent/harness/events';
 
@@ -48,6 +48,17 @@ export function registerRunRoutes(router: Router, ctx: AppContext): void {
       if (error instanceof Error && error.message === 'QUESTION_REQUIRED') throw badRequest('自由提问需要先写下你的问题');
       throw error;
     }
+  });
+
+  router.delete('/v1/runs/:id', (request): DeleteRunResponse => {
+    const runId = request.params.id!;
+    const run = ctx.repos.runs.get(runId);
+    if (!run) throw notFound('分析记录不存在');
+    if (!TERMINAL.has(run.status) || isRunInProcess(runId)) {
+      throw badRequest('分析尚未结束，请等分析结束或取消后再删除。');
+    }
+    ctx.repos.runs.remove(runId);
+    return { runId };
   });
 
   router.get('/v1/runs/:id', (request) => {

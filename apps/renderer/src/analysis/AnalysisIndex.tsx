@@ -1,7 +1,9 @@
 import { modifier } from '../lib/shortcut';
 import { Icon } from '../workbench/Icon';
-import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMemo, useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { emptyFilters } from '@inkframe/shared';
+import { Modal } from '../components/Modal';
 import { api } from '../lib/api';
 import { useUi } from '../store';
 import { useBook, useBookRuns, useChapters, useRunDetail, useRunGraph } from '../graph/data';
@@ -26,9 +28,37 @@ export function AnalysisIndex({ onSelect }: { onSelect?: () => void }) {
   const filters = useGraphUi((state) => state.filters);
   const setFilters = useGraphUi((state) => state.setFilters);
   const [starting, setStarting] = useState(false);
+  const newRun = useRef<HTMLButtonElement>(null);
+  const client = useQueryClient();
+  type RunItem = Awaited<ReturnType<typeof api.listBookRuns>>[number];
+  const [removing, setRemoving] = useState<RunItem | null>(null);
 
   const lensName = useMemo(() => new Map((lenses.data ?? []).map((lens) => [lens.id, lens.name])), [lenses.data]);
   const sortedRuns = useMemo(() => [...(runs.data ?? [])].sort((a, b) => ((a.startedAt ?? '') < (b.startedAt ?? '') ? 1 : -1)), [runs.data]);
+  const describe = (item: RunItem) => `${item.target ? '重新检查 · ' + item.target.title : item.question ?? lensName.get(item.lensId) ?? '拆法'} · ${shortDateTime(item.startedAt)} · ${RUN_STATUS_LABEL[item.status]}`;
+  const remove = useMutation({
+    mutationFn: api.deleteRun,
+    onSuccess: async ({ runId: deleted }) => {
+      const key = ['runs', bookId];
+      await client.cancelQueries({ queryKey: key });
+      client.setQueryData<RunItem[]>(key, (items) => items?.filter((item) => item.id !== deleted));
+      useGraphUi.setState((state) => ({
+        stack: state.stack.filter((token) => token.runId !== deleted),
+        ...(deleted === runId ? { selection: null, picks: [], filters: emptyFilters(), evidenceIndex: 0 } : {}),
+      }));
+      if (deleted === runId && bookId) setView({ kind: 'analysis', bookId });
+      setRemoving(null);
+      // 重新检查的结果仍保留，但不能再跳回已删除的原卡片。
+      if (run.data?.target?.runId === deleted) void client.invalidateQueries({ queryKey: ['run', runId] });
+      for (const queryKey of [key, ['books'], ['records'], ['book-outline', bookId], ['outline-stage', bookId]]) {
+        void client.invalidateQueries({ queryKey });
+      }
+      requestAnimationFrame(() => {
+        const current = newRun.current?.closest('section')?.querySelector<HTMLButtonElement>('[data-current="true"]');
+        (current ?? newRun.current)?.focus();
+      });
+    },
+  });
   const counts = useMemo(() => {
     const map = new Map<number, number>();
     for (const node of graph.data?.nodes ?? []) if (node.chapterOrdinal !== null) map.set(node.chapterOrdinal, (map.get(node.chapterOrdinal) ?? 0) + 1);
@@ -57,11 +87,11 @@ export function AnalysisIndex({ onSelect }: { onSelect?: () => void }) {
         </section>
 
         <section className="index-section">
-          <h3 className="index-label">运行<button type="button" className="index-action" onClick={() => setStarting(true)} data-testid="new-run">新建分析</button></h3>
+          <h3 className="index-label">运行<button ref={newRun} type="button" className="index-action" onClick={() => setStarting(true)} data-testid="new-run">新建分析</button></h3>
           {runs.isLoading ? <div className="skeleton" style={{ width: '70%' }} /> : sortedRuns.length === 0 ? <p className="index-empty">尚无分析记录。</p> : (
             <ul className="index-list">
               {sortedRuns.map((item) => (
-                <li key={item.id}>
+                <li key={item.id} className="index-run">
                   <button
                     type="button"
                     className="index-item"
@@ -75,6 +105,10 @@ export function AnalysisIndex({ onSelect }: { onSelect?: () => void }) {
                     <span className="index-text">{item.target ? <span data-testid="run-recheck" title={`重新检查「${item.target.title}」`}>重新检查 · {item.target.title}</span> : item.question ? <span data-testid="run-question">问 · {item.question}</span> : lensName.get(item.lensId) ?? '拆法'}{item.depth === 'deep' ? <span className="index-sub" data-testid="run-depth">·深入</span> : null}<span className="sr-only"> · {RUN_STATUS_LABEL[item.status]}</span></span>
                     <span className="meta mono">{shortDateTime(item.startedAt)}</span>
                   </button>
+                  {['done', 'failed', 'cancelled'].includes(item.status) ? (
+                    <button type="button" className="index-delete" aria-label={`删除分析 · ${describe(item)}`}
+                      onClick={() => { remove.reset(); setRemoving(item); }}>删除</button>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -113,6 +147,21 @@ export function AnalysisIndex({ onSelect }: { onSelect?: () => void }) {
           </section>
         ) : null}
       </div>
+      {removing ? (
+        <Modal title="删除这条分析记录？" width={440} onClose={() => { if (!remove.isPending) setRemoving(null); }}>
+          <div className="modal-body">
+            <p style={{ overflowWrap: 'anywhere' }}>{describe(removing)}</p>
+            <p>本次分析的卡片、关系、证据、讨论和你的结论都会删除，无法撤销。原文、其他分析和已创建的练习会保留。</p>
+            {remove.error ? <p className="field-error" role="alert">{remove.error.message} 请重试或取消。</p> : null}
+          </div>
+          <div className="modal-actions">
+            <button type="button" className="btn" disabled={remove.isPending} onClick={() => setRemoving(null)}>取消</button>
+            <button type="button" className="btn btn-danger" disabled={remove.isPending} onClick={() => remove.mutate(removing.id)}>
+              {remove.isPending ? '正在删除…' : '确认删除'}
+            </button>
+          </div>
+        </Modal>
+      ) : null}
       {starting ? <StartRunDialog bookId={bookId} onCancel={() => setStarting(false)} onStarted={(id) => { setStarting(false); setView({ kind: 'analysis', bookId, runId: id }); useGraphUi.setState({ selection: null }); }} /> : null}
     </aside>
   );

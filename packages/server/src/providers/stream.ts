@@ -16,6 +16,7 @@ export interface StreamChatRequest {
   maxTokens: number;
   idleTimeoutMs?: number;
   signal?: AbortSignal;
+  headers?: Record<string, string>;
   fetchImpl?: typeof fetch;
 }
 
@@ -35,8 +36,8 @@ export const streamChat: StreamChat = async (request, onDelta, onThinking) => {
   const anthropic = request.protocol === 'anthropic-chat';
   const url = chatUrl(request.baseUrl, anthropic ? '/v1/messages' : '/v1/chat/completions');
   const headers: Record<string, string> = anthropic
-    ? { 'x-api-key': request.apiKey, 'anthropic-version': '2023-06-01' }
-    : { Authorization: `Bearer ${request.apiKey}` };
+    ? { 'x-api-key': request.apiKey, 'anthropic-version': '2023-06-01', ...(request.headers ?? {}) }
+    : { Authorization: `Bearer ${request.apiKey}`, ...(request.headers ?? {}) };
   const body = anthropic
     ? { model: request.model, max_tokens: request.maxTokens, system: request.system, messages: request.messages, stream: true }
     : { model: request.model, max_tokens: request.maxTokens, messages: [{ role: 'system', content: request.system }, ...request.messages], stream: true, stream_options: { include_usage: true } };

@@ -36,6 +36,7 @@ export interface HarnessOptions {
     baseUrl: string;
     apiKey: string;
     protocol: 'openai-chat' | 'anthropic-chat';
+    headers?: Record<string, string>;
   };
   chat?: (request: Parameters<typeof completeChat>[0]) => Promise<ChatResponse>;
   onEvent?: (event: RunEvent) => void;
@@ -281,7 +282,7 @@ export async function runHarness(options: HarnessOptions): Promise<void> {
     const provider = options.provider ?? await (async () => {
       const source = repos.sources.get(model.sourceId);
       if (!source) throw new Error('模型来源不存在');
-      return { baseUrl: source.baseUrl, protocol: source.protocol, apiKey: await decryptApiKey(model.sourceId) };
+      return { baseUrl: source.baseUrl, protocol: source.protocol, apiKey: await decryptApiKey(model.sourceId), headers: source.headers };
     })();
     const chat = options.chat ?? completeChat;
     let concluded = false;

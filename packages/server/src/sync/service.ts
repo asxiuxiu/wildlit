@@ -326,16 +326,23 @@ export class SyncService {
     return this.selectRepo(repo.fullName);
   }
 
+  backToRepos(): SyncStatus {
+    if (this.phase() !== 'needs_key') throw step('当前不在同步口令设置步骤');
+    this.store.set('repo', null);
+    return this.status();
+  }
+
   async selectRepo(fullName: string): Promise<SyncSelectRepoResponse> {
     this.requireToken();
     const info = await this.wrapNetwork(() => this.gh.repo(fullName));
     if (!info.private) throw new HttpError(400, 'SYNC_REPO_PUBLIC');
     if (!info.writable) throw new HttpError(400, 'SYNC_REPO_ACCESS', '对这个仓库没有写入权限');
     const ref: SyncRepoRef = { fullName: info.fullName, private: true, branch: info.defaultBranch, url: info.url };
+    // 读取成功后才保存选择，权限不足或网络失败时留在仓库页。
+    const view = await this.wrapNetwork(() => new Remote(this.gh, ref, null).view());
     if (this.repoRef()?.fullName !== ref.fullName) this.forgetRepo();
     else { this.store.set('keyId', null); this.dek = null; }
     this.store.set('repo', ref);
-    const view = await this.wrapNetwork(() => this.remote(null).view());
     return { repo: ref, hasData: view.files.has(PATHS.key) };
   }
 

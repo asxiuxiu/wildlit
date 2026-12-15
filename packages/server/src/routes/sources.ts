@@ -21,10 +21,10 @@ import { probeChat } from '../providers/chat';
 import { decryptApiKey, deleteApiKey, encryptApiKey, hasApiKey } from '../secrets';
 import type { SourceRow } from '@inkframe/db';
 
-function listModelsFor(protocol: ProviderProtocol, baseUrl: string, apiKey: string): Promise<ModelInfo[]> {
+function listModelsFor(protocol: ProviderProtocol, baseUrl: string, apiKey: string, headers: Record<string, string>): Promise<ModelInfo[]> {
   return protocol === 'anthropic-chat'
-    ? listAnthropicModels({ baseUrl, apiKey })
-    : listOpenAiModels({ baseUrl, apiKey });
+    ? listAnthropicModels({ baseUrl, apiKey, headers })
+    : listOpenAiModels({ baseUrl, apiKey, headers });
 }
 
 function maskDevKey(key: string): string {
@@ -159,7 +159,7 @@ export function registerSourceRoutes(router: Router, ctx: AppContext): void {
     let models: ModelInfo[] | null = null;
     try {
       try {
-        models = await listModelsFor(row.protocol, row.baseUrl, apiKey);
+        models = await listModelsFor(row.protocol, row.baseUrl, apiKey, row.headers);
       } catch (error) {
         // 智谱、豆包、千帆等兼容端点没有 /models：退回配置里的模型，直接探一次对话
         if (!(error instanceof ProviderError) || error.code !== 'MODEL_404' || row.models.length === 0) throw error;
@@ -170,7 +170,7 @@ export function registerSourceRoutes(router: Router, ctx: AppContext): void {
         : models
           ? row.models.find((candidate) => models?.some((modelInfo) => modelInfo.id === candidate.id))
           : row.models[0];
-      if (model) await probeChat({ protocol: row.protocol, baseUrl: row.baseUrl, apiKey, model: model.id });
+      if (model) await probeChat({ protocol: row.protocol, baseUrl: row.baseUrl, apiKey, model: model.id, headers: row.headers });
       result = { ok: true, models: models ?? row.models };
     } catch (error) {
       if (error instanceof ProviderError) {

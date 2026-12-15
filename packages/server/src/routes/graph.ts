@@ -32,6 +32,9 @@ export function registerGraphRoutes(router: Router, ctx: AppContext): void {
   router.put('/v1/view-state/:key', (request) => {
     const key = request.params.key!;
     if (!KEY_PATTERN.test(key)) throw badRequest('视图状态键不合法');
+    // 画布卸载时可能仍有延迟保存，避免重新写入已删除的布局。
+    const [, scope, id] = key.split(':');
+    if (scope === 'run' && !ctx.repos.runs.get(id!)) throw notFound('运行不存在');
     const parsed = ViewStateSchema.safeParse(request.body);
     if (!parsed.success) throw badRequest('视图状态不合法', parsed.error.issues);
     const row = ctx.repos.viewStates.put({

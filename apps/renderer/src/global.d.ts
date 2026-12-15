@@ -11,6 +11,7 @@ export interface AppBridge {
   restartCore?: () => Promise<{ ok: boolean }>;
   quit?: () => void;
   switchWorkspace?: (dir: string) => Promise<{ ok: boolean; message?: string }>;
+  modelSkill?: () => Promise<{ path: string | null; configDir: string }>;
   showItem?: (path: string) => Promise<boolean>;
   pickBackup?: () => Promise<string | null>;
   pickImport?: () => Promise<string | null>;

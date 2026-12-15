@@ -235,6 +235,24 @@ test('拆书结果：实时看图、三视图同一套节点、证据跳转与�
     await expect(win.locator('.react-flow__node').first()).toBeVisible();
     expect(await win.locator('.react-flow__viewport').getAttribute('style')).toBe(savedViewport);
     expect(await win.locator('.react-flow__node').first().getAttribute('style')).toBe(savedCard);
+
+    const remove = win.getByRole('button', { name: /^删除分析 ·/ });
+    await remove.click();
+    const dialog = win.getByRole('dialog', { name: '删除这条分析记录？' });
+    await expect(dialog.getByRole('button', { name: '取消' })).toBeFocused();
+    await win.keyboard.press('Escape');
+    await expect(remove).toBeFocused();
+    await remove.click();
+    await win.screenshot({ path: join(shots, 's3-10-delete.png'), animations: 'disabled' });
+    await win.route('**/v1/runs/*', (route) => route.request().method() === 'DELETE' ? route.abort() : route.continue());
+    await dialog.getByText('确认删除').click();
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await win.unroute('**/v1/runs/*');
+    await dialog.getByText('确认删除').click();
+    await expect(win.getByTestId('analysis-empty')).toBeVisible();
+    await expect(remove).toHaveCount(0);
+    await expect(win.getByRole('heading', { name: '范围' })).toHaveCount(0);
+    await expect(win.getByTestId('new-run')).toBeFocused();
   } finally {
     await app.close().catch(() => undefined);
     await model.close();

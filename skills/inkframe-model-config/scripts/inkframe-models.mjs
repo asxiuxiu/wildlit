@@ -231,9 +231,10 @@ async function fetchWithRetry(url, headers, attempts = 2) {
 
 async function fetchModels(preset, key) {
   const url = modelsUrl(preset);
-  const headers = preset.protocol === 'anthropic-chat'
-    ? { 'x-api-key': key, 'anthropic-version': '2023-06-01', Accept: 'application/json' }
-    : { Authorization: `Bearer ${key}`, Accept: 'application/json' };
+  const baseHeaders = preset.protocol === 'anthropic-chat'
+    ? { 'x-api-key': key, 'anthropic-version': '2023-06-01' }
+    : { Authorization: `Bearer ${key}` };
+  const headers = { ...baseHeaders, ...presetHeaders(preset.headers), Accept: 'application/json' };
   const response = await fetchWithRetry(url, headers);
   if (response.status === 401 || response.status === 403) {
     throw new Error('密钥被拒绝（401/403）：检查 API Key 是否有效、是否有该供应商的权限');
@@ -276,6 +277,33 @@ function parseModelSpecs(value) {
       const [id, displayName, context] = item.split(',').map((part) => part.trim());
       return { id, displayName: displayName || id, contextWindow: context && /^\d+$/.test(context) ? Number(context) : null };
     });
+}
+
+const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+
+function presetHeaders(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const headers = {};
+  for (const [name, headerValue] of Object.entries(value)) {
+    if (typeof headerValue === 'string') headers[name] = headerValue;
+  }
+  return headers;
+}
+
+function parseHeaderSpecs(value) {
+  const headers = {};
+  for (const part of String(value).split(';')) {
+    const item = part.trim();
+    if (!item) continue;
+    const eq = item.indexOf('=');
+    if (eq <= 0) throw new Error(`请求头格式应为 名称=值：${item}`);
+    const name = item.slice(0, eq).trim();
+    const headerValue = item.slice(eq + 1).trim();
+    if (!HEADER_NAME.test(name)) throw new Error(`请求头名称不合法：${name}`);
+    if (/[\r\n]/.test(headerValue)) throw new Error(`请求头内容不能包含换行：${name}`);
+    headers[name] = headerValue;
+  }
+  return headers;
 }
 
 async function commandDetect() {
@@ -324,12 +352,14 @@ async function commandApply() {
     : null;
   const existing = config.presets.find((item) => item.key === presetKey) ?? readLegacyPresets(configDir).find((item) => item.key === presetKey) ?? base ?? fallback;
   if (!existing) throw new Error(`没有这个预设：${presetKey}（自定义来源请同时给 --base-url）`);
+  const headers = args.headers !== undefined ? parseHeaderSpecs(args.headers) : presetHeaders(existing.headers);
 
   const preset = {
     key: presetKey,
     label: args.label ?? existing.label,
     protocol: args.protocol ?? existing.protocol,
     baseUrl: args['base-url'] ?? existing.baseUrl,
+    ...(Object.keys(headers).length > 0 ? { headers } : {}),
     models: args.models ? parseModelSpecs(args.models) : existing.models,
   };
   if (!/^https?:\/\//.test(preset.baseUrl)) throw new Error(`地址不像 http(s) URL：${preset.baseUrl}`);
@@ -366,6 +396,7 @@ async function commandApply() {
 
   console.log(`已写入：${file}`);
   console.log(`供应商：${preset.label}（${preset.key}）· ${preset.protocol} · ${preset.baseUrl}`);
+  if (preset.headers) console.log(`请求头：${Object.keys(preset.headers).join(', ')}（只显示名称）`);
   console.log(`密钥：${mask(key)}（不写入日志和仓库）`);
   console.log(`默认模型：${config.default ?? '（未设置）'}`);
   if (chosen && !verified) console.log(`模型清单：${preset.models.length} 个，起点 ${preset.models[0].id}`);
@@ -467,13 +498,14 @@ function help() {
 命令：
   detect  [--json]                         探测墨构的数据目录与配置文件
   list                                     列出内置供应商预设
-  apply   --preset <key> [--key <key>]     校验并写入 models.json，可选 --model、--base-url、--protocol、--models、--dir、--no-verify
+  apply   --preset <key> [--key <key>]     校验并写入 models.json，可选 --model、--base-url、--protocol、--models、--headers、--dir、--no-verify
   verify  --preset <key> [--key <key>]     只校验并打印供应商返回的模型；--write 回填到 models.json
   use     --preset <key> --model <id>      只切换默认模型
   remove  --preset <key>                   从 models.json 删除预设与密钥
 
 示例：
   node inkframe-models.mjs apply --preset moonshot --key sk-xxx --model kimi-k3.1-pro
+  node inkframe-models.mjs apply --preset opencode-go --key oc-xxx --headers "x-opencode-session=稳定会话ID;user-agent=inkframe/0.1.0"
   node inkframe-models.mjs verify --preset deepseek --write
   node inkframe-models.mjs apply --preset custom --key sk-xxx --base-url https://gateway.example.com/v1 --models gpt-6.2-astra`);
 }

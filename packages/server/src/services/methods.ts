@@ -320,6 +320,7 @@ async function generate(repos: Repos, draftId: string, model: ModelRef, source: 
     const response = await (deps.complete ?? defaultCompleteChat)({
       baseUrl: provider.baseUrl, protocol: provider.protocol, apiKey, model: parsedModel.modelId,
       system: prompt.system, messages: [{ role: 'user', content: prompt.user }], tools: [], maxTokens: 6000, timeoutMs: 180_000,
+      headers: provider.headers,
     });
     const payload = parseMethodSuggestion(response.text);
     if (!payload) {

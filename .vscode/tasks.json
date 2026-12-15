@@ -4,40 +4,33 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "开发：热更新开发环境（渲染进程 + 桌面应用）",
-      "detail": "先构建 Node 端，再并行启动 Vite 与连到它的桌面应用；改界面代码即时生效",
-      "dependsOrder": "sequence",
-      "dependsOn": ["构建：仅 Node 端", "开发：热更新并行启动"],
-      "problemMatcher": []
-    },
-    {
-      "label": "开发：热更新并行启动",
-      "hide": true,
-      "dependsOrder": "parallel",
-      "dependsOn": ["开发：渲染进程（Vite）", "开发：桌面应用（连接 Vite）"],
-      "problemMatcher": []
-    },
-    {
-      "label": "开发：渲染进程（Vite）",
-      "detail": "http://localhost:5273",
+      "label": "开发：启动墨构",
       "type": "shell",
-      "command": "pnpm dev:renderer",
+      "command": "pnpm dev",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "开发：启动调试环境",
+      "type": "shell",
+      "command": "pnpm dev:debug",
       "isBackground": true,
       "problemMatcher": {
-        "owner": "vite",
-        "pattern": { "regexp": "^x{0}$" },
-        "background": { "activeBegin": "VITE", "activeEnd": "Local:" }
+        "owner": "inkframe",
+        "base": "$tsc",
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Starting compilation in watch mode",
+          "endsPattern": "startup.*window created"
+        }
       },
-      "presentation": { "reveal": "always", "panel": "dedicated", "group": "dev" }
+      "presentation": { "reveal": "always", "panel": "dedicated" }
     },
     {
-      "label": "开发：桌面应用（连接 Vite）",
-      "detail": "桌面应用加载 Vite 开发服务器，主进程或本地服务改动后需重新运行",
+      "label": "开发：本机自检",
       "type": "shell",
-      "command": "pnpm dev:desktop",
-      "options": { "env": { "INKFRAME_RENDERER_URL": "http://localhost:5273" } },
-      "problemMatcher": [],
-      "presentation": { "reveal": "always", "panel": "dedicated", "group": "dev" }
+      "command": "pnpm dev:check",
+      "problemMatcher": ["$tsc"]
     },
     {
       "label": "开发：启动已构建的桌面应用",

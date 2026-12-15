@@ -186,6 +186,48 @@ describe('模型来源', () => {
     expect(list.data).toHaveLength(0);
   });
 
+  it('测试连接：来源配置的自定义请求头用于模型列表和对话探测，且不在列表接口返回', async () => {
+    const harness = await startHarness();
+    const created = await call<{ id: string }>(harness, 'POST', '/v1/sources', {
+      name: '自定义请求头',
+      protocol: 'openai-chat',
+      baseUrl: 'https://headers.local/v1',
+      apiKey: 'sk-headers',
+      models: [{ id: 'header-model', displayName: 'Header Model', contextWindow: 128000 }],
+    });
+    const id = created.data.id;
+    harness.ctx.repos.sources.update(id, {
+      headers: { 'x-opencode-session': 'header-session-1', 'x-provider-token': 'header-secret-value' },
+    });
+
+    const requests: Array<{ url: string; headers: Headers }> = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.startsWith(harness.base)) return originalFetch(input, init);
+      requests.push({ url, headers: new Headers(init?.headers) });
+      if (url.endsWith('/models')) {
+        return Response.json({ data: [{ id: 'header-model', name: 'Header Model' }] });
+      }
+      return Response.json({ choices: [{ message: { content: '连接成功' } }] });
+    }) as typeof fetch;
+
+    try {
+      const result = await call<SourceTestResponse>(harness, 'POST', `/v1/sources/${id}/test`);
+      expect(result.data.ok).toBe(true);
+      expect(requests).toHaveLength(2);
+      expect(requests[0]!.headers.get('x-opencode-session')).toBe('header-session-1');
+      expect(requests[0]!.headers.get('x-provider-token')).toBe('header-secret-value');
+      expect(requests[1]!.headers.get('x-opencode-session')).toBe('header-session-1');
+      expect(requests[1]!.headers.get('authorization')).toBe('Bearer sk-headers');
+
+      const list = await call<SourceSummary[]>(harness, 'GET', '/v1/sources');
+      expect(list.raw).not.toContain('header-secret-value');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it('测试连接：401 返回 AUTH_401 不提示重试', async () => {
     const harness = await startHarness();
     const created = await call<{ id: string }>(harness, 'POST', '/v1/sources', {

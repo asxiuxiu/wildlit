@@ -33,6 +33,7 @@ export async function listModels(options: ModelsListOptions): Promise<ModelInfo[
           headers: {
             'x-api-key': apiKey,
             'anthropic-version': ANTHROPIC_VERSION,
+            ...(options.headers ?? {}),
             Accept: 'application/json',
           },
           signal: controller.signal,

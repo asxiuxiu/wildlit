@@ -36,4 +36,11 @@ describe('core/model/preset', () => {
     expect(getPreset(presets, 'kimi-coding')?.baseUrl).toBe('https://api.kimi.com/coding/v1');
     expect(getPreset(presets, 'no-such-key')).toBeUndefined();
   });
+
+  it('预设可携带自定义请求头，拒绝非法头名称和换行', () => {
+    const withHeaders = { ...kimi, headers: { 'x-opencode-session': 'stable-id', 'user-agent': 'inkframe/0.1.0' } };
+    expect(parsePresets([withHeaders])[0]?.headers).toEqual(withHeaders.headers);
+    expect(parsePresets([{ ...kimi, headers: { 'bad header': 'x' } }])).toEqual([]);
+    expect(parsePresets([{ ...kimi, headers: { 'x-test': 'bad\r\nvalue' } }])).toEqual([]);
+  });
 });

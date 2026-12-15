@@ -11,11 +11,20 @@ export const ModelInfoSchema = z.object({
 });
 export type ModelInfo = z.infer<typeof ModelInfoSchema>;
 
+const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+
+export const ProviderHeadersSchema = z.record(
+  z.string().regex(HEADER_NAME, '请求头名称不合法'),
+  z.string().refine((value) => !/[\r\n]/.test(value), '请求头内容不能包含换行'),
+);
+export type ProviderHeaders = z.infer<typeof ProviderHeadersSchema>;
+
 export const ProviderPresetSchema = z.object({
   key: z.string().min(1),
   label: z.string().min(1),
   protocol: ProviderProtocolSchema,
   baseUrl: z.string().url(),
+  headers: ProviderHeadersSchema.optional(),
   models: z.array(ModelInfoSchema),
 });
 export type ProviderPreset = z.infer<typeof ProviderPresetSchema>;

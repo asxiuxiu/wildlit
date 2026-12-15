@@ -152,6 +152,23 @@ export class RunRepo {
     return rows.map(toRun);
   }
 
+  remove(id: string): void {
+    this.db.transaction(() => {
+      // 讨论和结论使用多态目标，必须在级联删除图谱之前定位。
+      for (const table of ['conclusion', 'thread']) {
+        this.db.prepare(`DELETE FROM ${table} WHERE
+          (target_kind = 'node' AND target_id IN (SELECT id FROM node WHERE run_id = @id))
+          OR (target_kind = 'edge' AND target_id IN (SELECT id FROM edge WHERE run_id = @id))
+          OR (target_kind = 'evidence' AND target_id IN (
+            SELECT id FROM evidence WHERE node_id IN (SELECT id FROM node WHERE run_id = @id)
+              OR edge_id IN (SELECT id FROM edge WHERE run_id = @id)
+          ))`).run({ id });
+      }
+      this.db.prepare('DELETE FROM view_state WHERE key IN (?, ?, ?)').run(`tree:run:${id}`, `flow:run:${id}`, `table:run:${id}`);
+      this.db.prepare('DELETE FROM run WHERE id = ?').run(id);
+    })();
+  }
+
   listByBook(bookId: string): RunRow[] {
     const rows = this.db
       .prepare('SELECT * FROM run WHERE book_id = ? ORDER BY started_at DESC')

@@ -6,6 +6,7 @@ import { type LensSpec } from '@inkframe/core';
 import { bootstrap } from '../src/main';
 import { commitInspection, inspectFile } from '../src/services/library';
 import { completeChat, type ChatRequest } from '../src/providers/chat';
+import { streamChat } from '../src/providers/stream';
 import { runHarness, pauseRun, resumeRun, cancelRun, decideRunScope } from '../src/agent/harness/run';
 import { createInMemoryBackend, setSecretsBackend } from '../src/secrets';
 
@@ -86,6 +87,46 @@ describe('模型协议与 Agent 循环', () => {
     });
     expect(bodies[0]!.messages[2]).toMatchObject({ role: 'tool', tool_call_id: 'call1' });
     expect(response.toolCalls[0]!.rawArguments).toContain('chapter');
+  });
+
+  it('自定义请求头按来源附加到聊天与流式请求', async () => {
+    const chatHeaders: Headers[] = [];
+    const chat = (headers?: Record<string, string>) => completeChat({
+      protocol: 'openai-chat', baseUrl: 'https://example.com/v1', apiKey: 'secret', model: 'deepseek-v4.1-flash', system: 'system',
+      messages: [{ role: 'user', content: 'hi' }], tools: [], maxTokens: 8, headers,
+      fetchImpl: async (_input, init) => {
+        chatHeaders.push(new Headers(init?.headers));
+        return Response.json({ choices: [{ message: { content: 'ok' } }] });
+      },
+    });
+    await chat({ 'x-opencode-session': 'thread-1', 'user-agent': 'inkframe/0.1.0' });
+    await chat();
+
+    expect(chatHeaders[0]!.get('x-opencode-session')).toBe('thread-1');
+    expect(chatHeaders[0]!.get('user-agent')).toBe('inkframe/0.1.0');
+    expect(chatHeaders[0]!.get('authorization')).toBe('Bearer secret');
+    expect(chatHeaders[1]!.get('x-opencode-session')).toBeNull();
+    expect(chatHeaders[1]!.get('user-agent')).toBeNull();
+
+    let streamHeaders: Headers | null = null;
+    const encoder = new TextEncoder();
+    await streamChat({
+      protocol: 'openai-chat', baseUrl: 'https://example.com/v1', apiKey: 'secret', model: 'deepseek-v4.1-flash',
+      system: 'system', messages: [{ role: 'user', content: 'hi' }], maxTokens: 8,
+      headers: { 'x-custom-session': 'thread-3' },
+      fetchImpl: async (_input, init) => {
+        streamHeaders = new Headers(init?.headers);
+        const body = new ReadableStream({
+          start(controller) {
+            controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n'));
+            controller.close();
+          },
+        });
+        return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+      },
+    }, () => undefined);
+    expect(streamHeaders!.get('x-custom-session')).toBe('thread-3');
+    expect(streamHeaders!.get('authorization')).toBe('Bearer secret');
   });
 
   it('真实数据上串行执行 read → node → edge → conclude，失败引文不创建节点', async () => {

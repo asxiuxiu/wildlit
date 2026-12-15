@@ -113,7 +113,7 @@ export function registerOutlineRoutes(router: Router, { repos }: AppContext): vo
     let text: string;
     try {
       text = (await streamChat({
-        model: model.modelId, protocol: source.protocol, baseUrl: source.baseUrl, apiKey: await decryptApiKey(source.id),
+        model: model.modelId, protocol: source.protocol, baseUrl: source.baseUrl, apiKey: await decryptApiKey(source.id), headers: source.headers,
         system: '你在复盘网文的局部剧情阶段。仅根据给出的章纲，找出目标和压力的变化、高潮前的蓄力、承诺的兑现与余波。章节缺失或证据不足时写进 openQuestions。只输出 JSON：title、summary、turningPoints（每条包含 kind、finding、chapters）、openQuestions。kind 只能是 推进、加压、高潮、兑现、余波。每个判断都要列出支撑它的章序号。',
         messages: [{ role: 'user', content: JSON.stringify({ from, to, coveredChapters: input.source }) }],
         maxTokens: 4500, signal: AbortSignal.timeout(90_000),

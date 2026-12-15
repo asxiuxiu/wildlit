@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -51,6 +52,13 @@ test('模型来源：配置 UI 与 samplegw 预设', async () => {
   // 进入设置页
   await win.getByRole('button', { name: '设置' }).click();
   await expect(win.getByRole('heading', { name: '模型来源', exact: true })).toBeVisible();
+  await win.getByText('查看指令及本机路径').click();
+  const prompt = await win.getByLabel('Agent 指令').inputValue();
+  expect(prompt).toContain(join(repoRoot, 'skills', 'inkframe-model-config', 'SKILL.md'));
+  expect(prompt).toContain(`--dir "${dataDir}"`);
+  await win.getByText('查看指令及本机路径').click();
+  await win.getByRole('button', { name: '重新读取配置' }).click();
+  await expect(win.getByText(/已重新读取，当前共/)).toBeVisible();
   await win.screenshot({ path: join(shots, 's1-01-settings.png') });
 
   // 点击 samplegw 预设，应直接打开配置表单
@@ -89,4 +97,25 @@ test('模型来源：配置 UI 与 samplegw 预设', async () => {
   await win.screenshot({ path: join(shots, 's1-06-test-result.png') });
 
   await app.close();
+});
+
+test('内置 Skill 写入本机配置后可直接刷新来源和默认模型', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'inkframe-skill-'));
+  const app = await launch(dataDir);
+  try {
+    const win = await app.firstWindow();
+    await win.getByRole('button', { name: '数据与设置' }).click();
+    await expect(win.getByRole('heading', { name: '还没有模型来源' })).toBeVisible();
+    execFileSync(process.execPath, [
+      join(repoRoot, 'skills', 'inkframe-model-config', 'scripts', 'inkframe-models.mjs'),
+      'apply', '--dir', dataDir, '--preset', 'localtest', '--label', 'Local Test',
+      '--base-url', 'http://127.0.0.1:1234/v1', '--key', 'fake-local-key',
+      '--models', 'local-model,Local Model,128000', '--model', 'local-model', '--no-verify',
+    ]);
+    await win.getByRole('button', { name: '重新读取配置' }).click();
+    await expect(win.locator('.source-name')).toHaveText('Local Test');
+    await expect(win.getByRole('combobox', { name: '来源 / 模型' })).toHaveValue('dev:localtest::local-model');
+  } finally {
+    await app.close();
+  }
 });

@@ -104,8 +104,9 @@ function ModelSettings() {
     },
   });
 
-  const availableSources = (sources.data ?? []).filter((s) => s.lastTest?.ok);
   const current = defaultModel.data;
+  // 本机配置可直接指定默认模型，即使尚未在界面里做连通测试也应显示当前值。
+  const availableSources = (sources.data ?? []).filter((s) => s.lastTest?.ok || (s.hasDevKey && s.id === current?.sourceId));
   const currentValue = current ? `${current.sourceId}::${current.modelId}` : '';
 
   return (

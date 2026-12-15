@@ -13,7 +13,7 @@ description: 给墨构 INKFRAME 配置模型来源。探测应用数据目录、
 
 | 运行方式 | 配置目录 |
 |---|---|
-| 开发（`pnpm dev:desktop`） | `%APPDATA%\inkframe`（macOS/Linux 见下） |
+| 本地开发（`pnpm dev` 或 `pnpm dev:debug`） | 显式指定 `--dir ~/.inkframe/dev`，若设置了 `INKFRAME_DEV_HOME` 则使用该目录。应用内复制的指令包含实际绝对路径 |
 | 打包后的应用 | `%APPDATA%\墨构 INKFRAME` |
 | 切换过工作区 | 数据目录是 `.../data` 时用它的上一级；否则就是数据目录本身 |
 | 显式指定 | `INKFRAME_CONFIG_DIR`，其次是 `INKFRAME_DATA_DIR` |
@@ -41,6 +41,10 @@ node scripts/inkframe-models.mjs apply --preset moonshot --key sk-xxx --model ki
 # 只看供应商现在有哪些模型，并回填
 node scripts/inkframe-models.mjs verify --preset deepseek --write
 
+# 为需要自定义请求头的供应商设置 headers（分号分隔，名称=值；传 --headers 会替换原 headers，不传则保留）
+node scripts/inkframe-models.mjs apply --preset opencode-go --key oc-xxx \
+  --headers "x-opencode-session=stable-session-id;user-agent=inkframe/0.1.0"
+
 # 换默认模型
 node scripts/inkframe-models.mjs use --preset openrouter --model anthropic/claude-opus-5.5
 
@@ -54,6 +58,8 @@ node scripts/inkframe-models.mjs remove --preset custom
 ```
 
 `--models` 用分号分隔多个模型，每项是 `id,显示名,上下文长度`，显示名和上下文可省略。地址必须带对版本段：OpenAI 兼容一般到 `/v1`，智谱到 `/api/paas/v4`，豆包到 `/api/v3`，千帆到 `/v2`，OpenCode Console 到 `/inference/openai/v1`，OpenCode Go 到 `/inference/go/openai/v1`。
+
+`--headers` 用于给某个供应商附加任意自定义请求头（如 `x-opencode-session`、`user-agent`），格式是 `名称=值` 用分号分隔；不传时保留已有 `headers`，传空字符串则清空。请求头会用于聊天、流式回复、模型列表校验和墨构里的连接测试。头名称必须是合法 HTTP 头名称，值不能包含换行；脚本只显示头名称，不打印值。
 
 OpenCode Console 的 `-free` 模型要求使用官方 OpenCode 客户端，`apply` 会自动过滤；Go 订阅用 `opencode-go` 预设。
 
@@ -69,6 +75,7 @@ OpenCode Console 的 `-free` 模型要求使用官方 OpenCode 客户端，`appl
       "label": "Kimi (月之暗面)",
       "protocol": "openai-chat",
       "baseUrl": "https://api.moonshot.cn/v1",
+      "headers": { "X-Request-Source": "inkframe" },
       "models": [{ "id": "kimi-k3.1-pro", "displayName": "Kimi K3.1 Pro", "contextWindow": 1048576 }]
     }
   ],
@@ -80,6 +87,8 @@ OpenCode Console 的 `-free` 模型要求使用官方 OpenCode 客户端，`appl
 也继续支持旧文件：`presets.json`（数组或 `{ presets }`）和 `dev-keys.json`（`{ "预设key": "sk-..." }`）。优先级从低到高：旧 `data` 目录里的文件、主配置目录里的旧文件、`models.json`。同 key 的预设以 `models.json` 为准。
 
 `default` 是 `预设key/模型id`。写了就按它设默认模型；不写则用第一个有密钥的预设的第一个模型。
+
+`headers` 是可选对象，键为请求头名称、值为字符串。它随预设导入到墨构来源，所有聊天、流式、模型列表与连接测试请求都会带上；修改 `models.json` 的 `headers` 后打开设置页或重启应用即可同步。
 
 ## 行为与边界
 

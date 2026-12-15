@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { app, BrowserWindow, dialog, ipcMain, net, safeStorage, shell } from 'electron';
 import { registerUpdates } from './updates';
@@ -30,6 +30,10 @@ interface SecretResponse {
   unreadable?: boolean;
   error?: string;
 }
+
+const localDev = !app.isPackaged && process.env.INKFRAME_DEV === '1';
+const debugDev = localDev && process.env.INKFRAME_DEBUG === '1';
+if (localDev && process.connected) process.once('disconnect', () => app.quit());
 
 const repoRoot = resolve(__dirname, '../../..');
 const icon = join(app.isPackaged ? process.resourcesPath : join(__dirname, '../assets'),
@@ -201,7 +205,8 @@ function startCore(): Promise<Handshake> {
     const nodeBinary = app.isPackaged
       ? join(process.resourcesPath, process.platform === 'win32' ? 'node.exe' : 'node')
       : process.env.INKFRAME_NODE ?? 'node';
-    const child = spawn(nodeBinary, [serverEntry], {
+    const args = debugDev ? ['--inspect=127.0.0.1:9230', serverEntry] : [serverEntry];
+    const child = spawn(nodeBinary, args, {
       cwd: serverRoot,
       windowsHide: true,
       env: { ...process.env, INKFRAME_DATA_DIR: dataDir(), ...(app.isPackaged ? { INKFRAME_APP_VERSION: app.getVersion() } : {}), ...sideDirs(), ...(lastCoreExit === null ? {} : { INKFRAME_LAST_CORE_EXIT: String(lastCoreExit) }) },
@@ -317,9 +322,20 @@ async function createWindow(): Promise<void> {
     if (windowRef === win) windowRef = null;
   });
 
-  const devUrl = process.env.INKFRAME_RENDERER_URL;
+  if (localDev) {
+    win.on('page-title-updated', (event) => event.preventDefault());
+    win.setTitle('墨构 INKFRAME · 本地开发');
+    win.webContents.on('before-input-event', (event, input) => {
+      if (input.type === 'keyDown' && input.key === 'F12') {
+        event.preventDefault();
+        win.webContents.toggleDevTools();
+      }
+    });
+  }
+  const devUrl = !app.isPackaged && process.env.INKFRAME_RENDERER_URL;
   if (devUrl) await win.loadURL(devUrl);
   else await win.loadFile(rendererEntry);
+  if (debugDev) win.webContents.openDevTools({ mode: 'detach' });
 }
 
 ipcMain.on('inkframe:handshake', (event) => {
@@ -374,6 +390,13 @@ ipcMain.handle('inkframe:switch-workspace', async (_event, target: unknown) => {
   } catch (error) {
     return { ok: false, message: (error as Error).message };
   }
+});
+
+ipcMain.handle('inkframe:model-skill', () => {
+  const path = join(app.isPackaged ? process.resourcesPath : repoRoot, 'skills', 'inkframe-model-config', 'SKILL.md');
+  const data = resolve(dataDir());
+  const config = process.env.INKFRAME_CONFIG_DIR?.trim();
+  return { path: existsSync(path) ? path : null, configDir: config ? resolve(config) : basename(data) === 'data' ? dirname(data) : data };
 });
 
 /** 在文件夹中显示：只对备份、导出、恢复目录里的文件有效 */
@@ -463,7 +486,7 @@ app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
+  if (localDev || process.platform !== 'darwin') app.quit();
 });
 
 app.on('before-quit', () => {

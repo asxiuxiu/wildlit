@@ -56,6 +56,7 @@ import type {
   RunGraphResponse,
   RunScope,
   RunStatus,
+  DeleteRunResponse,
   SearchHit,
   Settings,
   SettingsPatch,
@@ -289,6 +290,9 @@ export const api = {
   createRun: (input: { bookId: string; lensKey: string; lensVersion: number; scope: RunScope; model: ModelRef; depth?: RunDepth; budget?: RunBudget; question?: string }) =>
     request<{ runId: string; status: RunStatus }>('/v1/runs', { method: 'POST', body: JSON.stringify(input) }),
 
+  deleteRun: (runId: string) =>
+    request<DeleteRunResponse>(`/v1/runs/${encodeURIComponent(runId)}`, { method: 'DELETE' }),
+
   getRun: (runId: string) =>
     request<{
       id: string;
@@ -508,6 +512,7 @@ export const api = {
   syncUseToken: (token: string) => request<SyncStatus>('/v1/sync/auth/token', json('POST', { token })),
   syncRepos: () => request<SyncRepoList>('/v1/sync/repos'),
   syncCreateRepo: (name: string) => request<SyncSelectRepoResponse>('/v1/sync/repos', json('POST', { name })),
+  syncBackToRepos: () => request<SyncStatus>('/v1/sync/repo/back', json('POST')),
   syncSelectRepo: (fullName: string) => request<SyncSelectRepoResponse>('/v1/sync/repo', json('POST', { fullName })),
   syncSetup: (passphrase: string) => request<SyncRecoveryCodeResponse>('/v1/sync/setup', json('POST', { passphrase })),
   syncUnlock: (input: SyncUnlockRequest) => request<SyncStatus>('/v1/sync/unlock', json('POST', input)),

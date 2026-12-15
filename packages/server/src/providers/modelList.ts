@@ -3,6 +3,7 @@ import type { ModelInfo } from '@inkframe/shared';
 export interface ModelsListOptions {
   baseUrl: string;
   apiKey: string;
+  headers?: Record<string, string>;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
 }

@@ -36,6 +36,7 @@ export function registerSyncRoutes(router: Router, ctx: AppContext): void {
 
   router.get('/v1/sync/repos', async () => (await service()).listRepos());
   router.post('/v1/sync/repos', async (request) => (await service()).createRepo(parse(SyncCreateRepoRequestSchema, request.body, '仓库名不合法').name));
+  router.post('/v1/sync/repo/back', async () => (await service()).backToRepos());
   router.post('/v1/sync/repo', async (request) => (await service()).selectRepo(parse(SyncSelectRepoRequestSchema, request.body, '仓库名不合法').fullName));
 
   router.post('/v1/sync/setup', async (request) => (await service()).setup(parse(SyncSetupRequestSchema, request.body, '同步口令至少 8 位').passphrase));

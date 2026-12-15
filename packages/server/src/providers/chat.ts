@@ -28,6 +28,7 @@ export interface ChatRequest {
   maxTokens: number;
   timeoutMs?: number;
   signal?: AbortSignal;
+  headers?: Record<string, string>;
   fetchImpl?: typeof fetch;
 }
 
@@ -153,6 +154,7 @@ async function completeAnthropic(request: ChatRequest): Promise<ChatResponse> {
   const parsed = await postJson(request, chatUrl(request.baseUrl, '/v1/messages'), {
     'x-api-key': request.apiKey,
     'anthropic-version': '2023-06-01',
+    ...(request.headers ?? {}),
   }, body) as AnthropicResponse;
   if (!parsed || !Array.isArray(parsed.content)) throw providerError('BAD_RESPONSE');
   const text: string[] = [];
@@ -217,6 +219,7 @@ async function completeOpenAi(request: ChatRequest): Promise<ChatResponse> {
   }
   const parsed = await postJson(request, chatUrl(request.baseUrl, '/v1/chat/completions'), {
     Authorization: `Bearer ${request.apiKey}`,
+    ...(request.headers ?? {}),
   }, {
     model: request.model,
     messages,

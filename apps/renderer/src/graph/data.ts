@@ -28,7 +28,7 @@ export function useRunDetail(runId: string | undefined) {
     queryKey: ['run', runId],
     queryFn: () => api.getRun(runId!),
     enabled: runId !== undefined,
-    placeholderData: keepPreviousData,
+    placeholderData: runId ? keepPreviousData : undefined,
     // 暂停、范围确认没有独立事件，运行中低频轮询状态
     refetchInterval: (query) => (query.state.data && ACTIVE.has(query.state.data.status) ? 2500 : false),
   });

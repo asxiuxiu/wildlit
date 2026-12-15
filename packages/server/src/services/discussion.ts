@@ -90,7 +90,7 @@ export interface DiscussOptions {
   emit: (event: DiscussEvent) => void;
   stream?: StreamChat;
   /** 测试用：跳过密钥解密 */
-  provider?: { baseUrl: string; apiKey: string; protocol: 'openai-chat' | 'anthropic-chat' };
+  provider?: { baseUrl: string; apiKey: string; protocol: 'openai-chat' | 'anthropic-chat'; headers?: Record<string, string> };
 }
 
 /** 推理模型先思考再回复，思考也计入输出 token；回复本身一般 300 字以内 */
@@ -126,7 +126,7 @@ export async function discussNode(repos: Repos, nodeId: string, request: Discuss
   try {
     const provider = options.provider ?? await (async () => {
       const source = repos.sources.get(model.sourceId)!;
-      return { baseUrl: source.baseUrl, protocol: source.protocol, apiKey: await decryptApiKey(model.sourceId) };
+      return { baseUrl: source.baseUrl, protocol: source.protocol, apiKey: await decryptApiKey(model.sourceId), headers: source.headers };
     })();
     const result = await (options.stream ?? defaultStreamChat)({
       ...provider, model: model.modelId, system: context.system, messages: context.messages, maxTokens: REPLY_MAX_TOKENS, signal: options.signal,
