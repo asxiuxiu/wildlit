@@ -1,0 +1,38 @@
+{
+  "key": "voice",
+  "version": 1,
+  "name": "细节与视角",
+  "description": "谁在讲，谁被忽略？从一个称呼、意象或停顿读出言外之意。",
+  "questions": [
+    "哪个动作、物象或称呼说出了人物没有明说的话？",
+    "谁能说话，谁的经历被省略？换个人讲，读者会怀疑什么？"
+  ],
+  "scope": "chapter-range",
+  "minChapters": 1,
+  "maxChapters": 5,
+  "nodeTypes": [
+    "subtext",
+    "perspective"
+  ],
+  "relationTypes": [
+    "contrasts",
+    "reinforces",
+    "causes"
+  ],
+  "evidencePolicy": "required",
+  "outputContract": {
+    "minNodes": 2,
+    "requireEachNodeType": true
+  },
+  "exerciseHooks": {
+    "artifactKinds": [
+      "prose",
+      "scene_list"
+    ],
+    "feedbackFocus": [
+      "潜台词",
+      "视角的限制",
+      "读者推断的依据"
+    ]
+  }
+}

@@ -12,6 +12,21 @@ export interface QuickPrompt {
 }
 
 export const QUICK_PROMPTS: Record<QuickAsk, QuickPrompt> = {
+  stance: {
+    key: 'stance', label: '换个位置看',
+    prefill: '换到这段里最少说话的人那边看，原来的判断还成立吗？',
+    hint: '区分原文事实与换位假设。指出谁的利益或经历容易被忽略，追问读者从什么位置看这件事，不揣测用户身份。',
+  },
+  challenge: {
+    key: 'challenge', label: '质疑我的读法',
+    prefill: '我的读法是：\n请找出我可能忽略的前提，提出最有力的反驳，再问我一个具体问题。',
+    hint: '善意准确复述用户的理由，找最难解释的原文或边界，不为反对而反对。不要评判价值观，也不替用户下结论。',
+  },
+  adapt: {
+    key: 'adapt', label: '换题材试试',
+    prefill: '我想换到这样的连载故事里：\n哪些条件值得保留？换了世界规则之后，谁的选择会变？',
+    hint: '从原文区分可迁移的机制与不能照搬的细节，追问新的资源、代价与延迟兑现，不代写情节。',
+  },
   basis: {
     key: 'basis',
     label: '问判断依据',
@@ -45,4 +60,4 @@ export const QUICK_PROMPTS: Record<QuickAsk, QuickPrompt> = {
 };
 
 export const PRIMARY_QUICK: QuickAsk[] = ['basis', 'compare', 'insufficient'];
-export const MORE_QUICK: QuickAsk[] = ['context', 'counter'];
+export const MORE_QUICK: QuickAsk[] = ['stance', 'challenge', 'adapt', 'context', 'counter'];

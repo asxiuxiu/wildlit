@@ -12,6 +12,7 @@ export * from './schemas/method';
 export * from './schemas/workspace';
 export * from './schemas/outline';
 export * from './schemas/plan';
+export * from './schemas/reflection';
 export * from './schemas/sync';
 export * from './discussion/quickPrompts';
 export * from './graph/project';

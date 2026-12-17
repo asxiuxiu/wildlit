@@ -9,7 +9,7 @@ export function registerExerciseRoutes(router: Router, ctx: AppContext): void {
   // 默认练习定义：由镜头与节点类型推导，不调用模型（G7）
   router.get('/v1/exercises/draft', (request) => {
     const params = request.url.searchParams;
-    const parsed = ExerciseDraftQuerySchema.safeParse({ sourceKind: params.get('sourceKind'), sourceId: params.get('sourceId'), ...(params.get('nodeIds') ? { nodeIds: params.get('nodeIds') } : {}) });
+    const parsed = ExerciseDraftQuerySchema.safeParse({ sourceKind: params.get('sourceKind'), sourceId: params.get('sourceId'), ...(params.get('reflectionId') ? { reflectionId: params.get('reflectionId') } : {}), ...(params.get('nodeIds') ? { nodeIds: params.get('nodeIds') } : {}) });
     if (!parsed.success) throw badRequest('需要 sourceKind 与 sourceId', parsed.error.issues);
     return exerciseDraft(ctx.repos, parsed.data);
   });

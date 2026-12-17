@@ -100,7 +100,7 @@ export function CreateExercise({ source, back }: { source: PracticeSource; back?
     setStarting(true);
     setError(null);
     try {
-      const { exerciseId } = await api.createExercise({ sourceKind: data.sourceKind as 'node' | 'conclusion' | 'method', sourceId: data.sourceId, title: data.title, spec });
+      const { exerciseId } = await api.createExercise({ sourceKind: source.sourceKind, sourceId: data.sourceId, title: data.title, spec });
       const { attemptId } = await api.createAttempt(exerciseId);
       invalidatePractice();
       setView({ kind: 'practice', exerciseId, attemptId });
@@ -130,6 +130,7 @@ export function CreateExercise({ source, back }: { source: PracticeSource; back?
               {data.source.evidence.map((item) => <li key={item.id}><span className="meta mono">{item.label}</span><p>{item.quote}</p></li>)}
             </ul>
           ) : null}
+          {spec.reflectionId && <p className="hint-bar">提交反馈时会发送目标和作答。只有允许参考时，才会附上这条积累的摘要和勾选的材料。</p>}
           <p className="meta create-derived">默认值来自{data.derivedFrom}，都可以改。</p>
         </div>
       </section>
@@ -185,8 +186,9 @@ export function CreateExercise({ source, back }: { source: PracticeSource; back?
           </div>
           <label className="choice choice-check">
             <input type="checkbox" checked={spec.allowReference} onChange={(event) => patch({ allowReference: event.target.checked })} />
-            作答时允许查看原书证据
+            {spec.reflectionId ? '允许作答时查看参考，反馈时发送积累摘要与所选材料' : '作答时允许查看原书证据'}
           </label>
+          {spec.reflectionId && spec.allowReference && data.source.evidence.map(item => <label key={item.id} className="choice"><input type="checkbox" checked={spec.sourceEvidenceIds.includes(item.id)} onChange={e => patch({ sourceEvidenceIds: e.target.checked ? [...spec.sourceEvidenceIds, item.id].slice(0, 4) : spec.sourceEvidenceIds.filter(id => id !== item.id) })} disabled={spec.sourceEvidenceIds.length >= 4 && !spec.sourceEvidenceIds.includes(item.id)} />{item.label}（最多 4 条，每条前 120 字）</label>)}
         </div>
       </section>
 

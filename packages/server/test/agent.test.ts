@@ -77,6 +77,8 @@ describe('模型协议与 Agent 循环', () => {
       messages: [
         { role: 'assistant', content: [{ type: 'tool_use', id: 'call1', name: 'read_blocks', input: { chapter: 1 } }] },
         { role: 'user', content: [{ type: 'tool_result', toolUseId: 'call1', content: '{"blocks":[]}', isError: false }] },
+        { role: 'assistant', content: [] },
+        { role: 'assistant', content: [{ type: 'text', text: '已读到这里' }] },
       ],
       tools: [{ name: 'read_blocks', description: 'read', inputSchema: { type: 'object' } }], maxTokens: 100,
       fetchImpl: async (input, init) => {
@@ -85,6 +87,7 @@ describe('模型协议与 Agent 循环', () => {
         return Response.json({ choices: [{ message: { content: null, tool_calls: [{ id: 'call2', type: 'function', function: { name: 'read_blocks', arguments: '{"chapter":1,"from":1,"to":2}' } }] } }] });
       },
     });
+    expect(bodies[0]!.messages[3]).toEqual({ role: 'assistant', content: '已读到这里' });
     expect(bodies[0]!.messages[2]).toMatchObject({ role: 'tool', tool_call_id: 'call1' });
     expect(response.toolCalls[0]!.rawArguments).toContain('chapter');
   });
@@ -127,6 +130,29 @@ describe('模型协议与 Agent 循环', () => {
     }, () => undefined);
     expect(streamHeaders!.get('x-custom-session')).toBe('thread-3');
     expect(streamHeaders!.get('authorization')).toBe('Bearer secret');
+  });
+
+  it('空响应不回传空消息，连续空响应结束运行并保留原因', async () => {
+    const context = setup();
+    let count = 0;
+    await runHarness(harnessOptions(context, async request => {
+      count++;
+      expect(request.messages.some(message => Array.isArray(message.content) && !message.content.length)).toBe(false);
+      return { text: '', toolCalls: [], usage: { tokensIn: 1, tokensOut: 0 } };
+    }));
+    expect(count).toBe(3);
+    expect(context.ctx.repos.runs.get(context.runId)?.error).toContain('连续三轮');
+  });
+
+  it('用尽单轮额度且没有任何可见输出时只放宽下一轮，总预算仍然生效', async () => {
+    const context = setup();
+    const caps: number[] = [];
+    const options = harnessOptions(context, async request => {
+      caps.push(request.maxTokens);
+      return { text: '', toolCalls: [], usage: { tokensIn: 1, tokensOut: caps.length === 1 ? request.maxTokens : 0 } };
+    });
+    await runHarness({ ...options, budget: { ...options.budget, maxTokensOut: 20000 } });
+    expect(caps).toEqual([8192, 11808, 8192]);
   });
 
   it('真实数据上串行执行 read → node → edge → conclude，失败引文不创建节点', async () => {

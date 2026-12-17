@@ -195,17 +195,19 @@ async function completeOpenAi(request: ChatRequest): Promise<ChatResponse> {
       continue;
     }
     if (message.role === 'assistant') {
+      const calls = message.content.filter(part => part.type === 'tool_use');
+      if (!calls.length && !message.content.some(part => part.type === 'text' && part.text.trim())) continue;
       messages.push({
         role: 'assistant',
         content: message.content.filter((part) => part.type === 'text').map((part) => part.type === 'text' ? part.text : '').join('') || null,
-        tool_calls: message.content.filter((part) => part.type === 'tool_use').map((part) => ({
+        tool_calls: calls.length ? calls.map((part) => ({
           id: part.type === 'tool_use' ? part.id : '',
           type: 'function',
           function: {
             name: part.type === 'tool_use' ? part.name : '',
             arguments: part.type === 'tool_use' ? JSON.stringify(part.input ?? {}) : '{}',
           },
-        })),
+        })) : undefined,
       });
       continue;
     }

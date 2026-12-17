@@ -46,7 +46,7 @@ export function DataPage() {
   return (
     <section className="panel settings-section" aria-label="数据">
       <h2>工作区</h2>
-      <p>书、分析、讨论、练习和方法都存在这个目录的本地数据库里。备份、导出、恢复的文件放在工作区之外，删掉工作区它们也还在。</p>
+      <p>书、分析、讨论、练习、个人积累和构思都存在这个目录的本地数据库里。备份、导出、恢复的文件放在工作区之外，删掉工作区它们也还在。</p>
       {status.data ? (
         <dl className="send-facts">
           <dt>工作区</dt><dd className="path-line mono" data-testid="data-dir">{status.data.dataDir}</dd>
@@ -169,7 +169,7 @@ export function BackupPage() {
       <div className="settings-stack">
         <section className="panel settings-section" aria-label="备份当前工作区">
           <h2>备份当前工作区</h2>
-          <p>包含书籍、分析、图谱、证据、讨论、练习、方法与已保存的构思版本。不包含卡片暂存草稿、首页留言、API Key、源文件路径、日志、临时文件和搜索索引。</p>
+          <p>包含书籍、分析、图谱、证据、讨论、练习、个人积累、方法与已保存的构思版本。不包含卡片暂存草稿、首页留言、API Key、源文件路径、日志、临时文件和搜索索引。</p>
           <div className="settings-row">
             <button type="button" className="btn btn-primary" disabled={running} onClick={() => void backupNow()} data-testid="backup-now">{running ? '正在备份…' : '立即备份到本机'}</button>
             <span className="badge">{list[0] ? `上次备份 · ${relativeTime(list[0].createdAt)}` : '还没有备份'}</span>

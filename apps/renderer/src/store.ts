@@ -9,13 +9,14 @@ export type View =
   | { kind: 'reslice'; bookId: string }
   | { kind: 'analysis'; bookId: string; runId?: string }
   | { kind: 'outline'; bookId: string }
-  | { kind: 'plan'; planId?: string; cardId?: string; reference?: PlanReference }
+  | { kind: 'plan'; reflectionId?: string; planId?: string; cardId?: string; reference?: PlanReference }
   | { kind: 'settings' }
   /** 练习：无 exerciseId 时是练习列表；versionId 是回看某个版本（只读）；compare 是两版比较 */
   | { kind: 'practice'; exerciseId?: string; attemptId?: string; versionId?: string; compare?: { left: string; right: string } }
   /** 新建练习：用户确认目标与限制后才创建（PRAC-031）；back 是取消时回到的地方 */
   | { kind: 'practice-new'; source: PracticeSource; back?: View }
   /** 方法库：无 methodId 时是列表 */
+  | { kind: 'collection'; id?: string; back?: View }
   | { kind: 'method'; methodId?: string }
   /** 方法编辑器：新建（带来源，可带采纳的 AI 草稿）或编辑已有方法；back 是取消时回到的地方 */
   | { kind: 'method-edit'; source?: MethodSourceRef; methodId?: string; draftId?: string; back?: View }
@@ -35,7 +36,8 @@ export interface PendingRun {
 }
 
 export interface PracticeSource {
-  sourceKind: 'node' | 'conclusion' | 'method';
+  sourceKind: 'node' | 'conclusion' | 'method' | 'lens';
+  reflectionId?: string;
   sourceId: string;
   /** 图谱多选：全部所选节点（含 sourceId） */
   nodeIds?: string[];

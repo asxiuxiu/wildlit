@@ -53,6 +53,9 @@ const TABLES: readonly TableSpec[] = [
   { table: 'outline_stage', columns: ['book_id', 'chapter_from', 'chapter_to', 'source_hash', 'content'], pk: ['book_id', 'chapter_from', 'chapter_to'], jsonColumns: ['content'], bookWhere: 'book_id = ?' },
   { table: 'method', columns: ['id', 'name', 'claim_md', 'applies_when', 'not_when', 'explanation', 'origin', 'source_kind', 'source_id', 'source_label', 'created_at', 'updated_at', 'deleted_at'], pk: ['id'], globalWhere: '1 = 1' },
   { table: 'method_link', columns: ['method_id', 'kind', 'ref_id', 'label', 'book_id', 'created_at'], pk: ['method_id', 'kind', 'ref_id'], globalWhere: '1 = 1' },
+  { table: 'reflection', columns: ['id', 'revision', 'content', 'updated_at'], pk: ['id'], globalWhere: '1 = 1' },
+  { table: 'reflection_revision', columns: ['reflection_id', 'revision', 'content', 'updated_at'], pk: ['reflection_id', 'revision'], globalWhere: '1 = 1' },
+  { table: 'reflection_dialogue', columns: ['id', 'reflection_id', 'payload', 'at'], pk: ['id'], globalWhere: '1 = 1' },
   { table: 'writing_plan', columns: ['id', 'content', 'revision', 'updated_at'], pk: ['id'], globalWhere: '1 = 1' },
   { table: 'writing_plan_revision', columns: ['plan_id', 'revision', 'content', 'updated_at'], pk: ['plan_id', 'revision'], globalWhere: '1 = 1' },
   { table: 'exercise', columns: ['id', 'book_id', 'source_kind', 'source_id', 'title', 'spec', 'source_snapshot', 'status', 'created_at', 'closed_at'], pk: ['id'], jsonColumns: ['spec', 'source_snapshot'], bookWhere: 'book_id = ?', globalWhere: 'book_id IS NULL' },
@@ -68,6 +71,8 @@ export const CHAPTERS = '_chapters';
 const CHAPTER_COLUMNS = ['id', 'ordinal', 'title', 'start_block', 'end_block', 'source', 'confidence', 'volume'] as const;
 
 export const FOREIGN_KEYS: readonly ForeignKey[] = [
+  { table: 'reflection_revision', column: 'reflection_id', parent: 'reflection' },
+  { table: 'reflection_dialogue', column: 'reflection_id', parent: 'reflection' },
   { table: 'chapter_revision', column: 'book_id', parent: 'book' },
   { table: 'read_position', column: 'book_id', parent: 'book' },
   { table: 'run', column: 'book_id', parent: 'book' },

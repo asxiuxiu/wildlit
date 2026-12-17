@@ -1,0 +1,38 @@
+{
+  "key": "society",
+  "version": 1,
+  "name": "社会与处境",
+  "description": "谁制定规则，谁承担代价？观察一个人如何过日子。",
+  "questions": [
+    "谁决定资源去向，谁从中获益，又是谁在维护规则？",
+    "处境改变后，这个人最先放弃什么，又拼命保留什么？"
+  ],
+  "scope": "chapter-range",
+  "minChapters": 1,
+  "maxChapters": 5,
+  "nodeTypes": [
+    "social_order",
+    "lived_detail"
+  ],
+  "relationTypes": [
+    "contrasts",
+    "reinforces",
+    "causes"
+  ],
+  "evidencePolicy": "required",
+  "outputContract": {
+    "minNodes": 2,
+    "requireEachNodeType": true
+  },
+  "exerciseHooks": {
+    "artifactKinds": [
+      "prose",
+      "scene_list"
+    ],
+    "feedbackFocus": [
+      "利益与代价",
+      "生活细节",
+      "制度如何推动选择"
+    ]
+  }
+}

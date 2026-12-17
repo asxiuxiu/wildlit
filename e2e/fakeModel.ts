@@ -27,6 +27,16 @@ const SCRIPT: Call[] = [
   { name: 'conclude', input: () => ({ summary: '以身体感知切入，用不停的计数把期待推到章末。' }) },
 ];
 
+const HUMANITY: Call[] = [
+  { name: 'list_chapters', input: () => ({}) },
+  { name: 'read_blocks', input: () => ({ chapter: 1, from: 1, to: 40 }) },
+  ...['inner_tension', 'bond'].map((type, i): Call => ({ name: 'create_node', input: () => ({
+    type, title: i ? '远处的声音拉开距离' : '听声时的迟疑', summary: '他先留意远处的动静，迟迟没有开口。',
+    evidence: [{ quote: q(1, 3 + i) }], attrs: { observation: '他听见骨笼轻响。', interpretation: '他也许在等别人。', alternative: '也可能只是在辨认方位。', inquiry: '什么情况下你会先听一会儿？', transfer: '换个处境，沉默能保护谁？' },
+  }) })),
+  { name: 'conclude', input: () => ({ summary: '声音带来不同解读。' }) },
+];
+
 const ATMOSPHERE: Call[] = [
   { name: 'read_blocks', input: () => ({ chapter: 1, from: 1, to: 40 }) },
   { name: 'create_node', input: () => ({ type: 'atmosphere_mechanism', title: '声音勾出夜行场合', summary: '角色听见远处的声响，让读者从行动感知这个地方。', evidence: [{ quote: q(1, 2) }], attrs: { scene: '夜行', signal: '远处有人活动', technique: '通过可辨的声音暗示环境', transfer: '让人物对场所里的声音作出反应' } }) },
@@ -79,6 +89,11 @@ export async function startFakeModel(stepDelayMs = 350, streamDelayMs = 90): Pro
       const parsed = JSON.parse(body || '{}') as { messages?: Array<{ role: string; content?: unknown }>; stream?: boolean };
       const messages = parsed.messages ?? [];
       const system = typeof messages[0]?.content === 'string' ? messages[0].content : '';
+      if (system.includes('与作者细读作品')) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: body.includes('模拟中断') ? '' : '他也可能在保护自己的孩子。如果两人独处，他还会这样称呼对方吗？' } }] }));
+        return;
+      }
       if (system.includes('整理可复用的写作方法')) {
         setTimeout(() => {
           res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -126,7 +141,7 @@ export async function startFakeModel(stepDelayMs = 350, streamDelayMs = 90): Pro
       const range = messages.find((message) => typeof message.content === 'string' && message.content.includes('本次范围'))?.content;
       const chapters = typeof range === 'string' ? /第 (\d+)–(\d+) 章/.exec(range) : null;
       const script = typeof lens === 'string' && lens.startsWith('镜头：章纲速览') && chapters ? outlineScript(Number(chapters[1]), Number(chapters[2]))
-        : typeof lens === 'string' && lens.startsWith('镜头：时代感与语料') ? ATMOSPHERE : SCRIPT;
+        : typeof lens === 'string' && lens.startsWith('镜头：时代感与语料') ? ATMOSPHERE : typeof lens === 'string' && lens.startsWith('镜头：人性与关系') ? HUMANITY : SCRIPT;
       const call = script[Math.min(step, script.length - 1)]!;
       setTimeout(() => {
         res.writeHead(200, { 'Content-Type': 'application/json' });

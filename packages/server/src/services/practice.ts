@@ -1,7 +1,7 @@
 import type { AttemptRow, ExerciseRow, FeedbackRow, Repos } from '@inkframe/db';
 import { ArtifactNotImplementedError, deriveExerciseDraft, emptyReport, getArtifactDef, machineCheck, mergeReport, parseArtifactContent, registeredArtifactKinds } from '@inkframe/core';
 import {
-  ExerciseSpecSchema,
+  ExerciseSpecSchema, EXPERIMENTS,
   ModelRefSchema,
   type ArtifactContent,
   type ArtifactKind,
@@ -94,6 +94,7 @@ interface ResolvedSource {
   nodes: Array<{ id: string; type: string; typeLabel: string; title: string; summary: string; attrs: Record<string, unknown> }>;
   conclusion: string | null;
   snapshot: ExerciseSourceSnapshot;
+  experiment?: { revision: number; task: string; title: string };
   /** 从方法出发：预填目标与反馈关注 */
   method?: { name: string; claim: string; notWhen: string; focus: string[] };
 }
@@ -135,6 +136,24 @@ function resolveMethodSource(repos: Repos, methodId: string): ResolvedSource {
 
 /** 来源（节点、多选节点、结论、方法）→ 节点、镜头、证据与来源快照 */
 function resolveSource(repos: Repos, query: ExerciseDraftQuery): ResolvedSource {
+  if (query.sourceKind === 'lens') {
+    // 练习镜头以稳定的 key 标识，关联的个人材料与版本另存，不依赖本机的镜头 id。
+    if (!Object.hasOwn(EXPERIMENTS, query.sourceId)) throw badRequest('请选择创作实验。');
+    const [name, task, ...feedbackFocus] = EXPERIMENTS[query.sourceId as keyof typeof EXPERIMENTS];
+    const note = query.reflectionId && repos.reflections.get(query.reflectionId);
+    if (!note) throw notFound('没有找到这条积累。');
+    return {
+      bookId: null, runId: null, nodes: [], conclusion: null,
+      lens: { name, exerciseHooks: { artifactKinds: ['prose', 'scene_list'], feedbackFocus } },
+      experiment: { revision: note.revision, task, title: note.title },
+      snapshot: {
+        label: name + ' · ' + note.title, detail: '我的积累 · 第 ' + note.revision + ' 版',
+        summary: [note.body, note.exception, note.application].filter(Boolean).join('\n').slice(0, 2400), nodeIds: [], runId: null,
+        evidence: note.connections.map(link => ({ id: link.kind + ':' + link.id, label: link.attribution + ' · ' + link.title, quote: link.excerpt })),
+      },
+    };
+  }
+  if (query.reflectionId) throw badRequest('仅创作实验可指定个人积累。');
   if (query.sourceKind === 'method') return resolveMethodSource(repos, query.sourceId);
   let nodeIds: string[];
   let conclusion: string | null = null;
@@ -186,6 +205,14 @@ function resolveSource(repos: Repos, query: ExerciseDraftQuery): ResolvedSource 
 export function exerciseDraft(repos: Repos, query: ExerciseDraftQuery): ExerciseDraft {
   const source = resolveSource(repos, query);
   const derived = withMethod(deriveExerciseDraft({ lens: source.lens, nodes: source.nodes, ...(source.conclusion ? { conclusion: source.conclusion } : {}), evidenceIds: source.snapshot.evidence.map((item) => item.id) }), source);
+  if (source.experiment) {
+    derived.title = clip(source.snapshot.label, 60);
+    derived.spec.goal = '从「' + source.experiment.title + '」出发。' + source.experiment.task;
+    derived.spec.reflectionId = query.reflectionId!;
+    derived.spec.reflectionRevision = source.experiment.revision;
+    derived.spec.allowReference = false;
+    derived.spec.sourceEvidenceIds = [];
+  }
   return {
     sourceKind: query.sourceKind,
     sourceId: query.sourceId,
@@ -203,7 +230,8 @@ export function exerciseDraft(repos: Repos, query: ExerciseDraftQuery): Exercise
 /** 用户确认目标与限制后才创建（PRAC-031）；来源快照由服务端重新算，不信任客户端 */
 export function createExercise(repos: Repos, input: CreateExerciseRequest): { exerciseId: string } {
   const kind = kindOrThrow(input.spec.artifactKind);
-  const source = resolveSource(repos, { sourceKind: input.sourceKind, sourceId: input.sourceId, ...(input.spec.sourceNodeIds?.length ? { nodeIds: input.spec.sourceNodeIds.join(',') } : {}) });
+  const source = resolveSource(repos, { sourceKind: input.sourceKind, sourceId: input.sourceId, ...(input.spec.reflectionId ? { reflectionId: input.spec.reflectionId } : {}), ...(input.spec.sourceNodeIds?.length ? { nodeIds: input.spec.sourceNodeIds.join(',') } : {}) });
+  if (source.experiment && source.experiment.revision !== input.spec.reflectionRevision) throw new HttpError(409, 'STALE_WRITE', '积累已有新版本，请返回重新开始。');
   const known = new Set(source.snapshot.evidence.map((item) => item.id));
   const spec: ExerciseSpec = ExerciseSpecSchema.parse({
     ...input.spec,

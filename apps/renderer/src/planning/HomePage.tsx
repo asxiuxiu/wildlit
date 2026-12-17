@@ -1,3 +1,5 @@
+import { Capture } from '../collection/Editor';
+import { RecentThoughts } from '../collection/Collection';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
@@ -101,11 +103,12 @@ export function HomePage() {
   const key = `inkframe:desk:${dir}`;
   const active = list.find(plan => plan.id === (choice || read(key))) ?? list[0];
   const pending = records.data?.recovery ?? [];
-  const recent = (records.data?.recent ?? []).filter(item => !pending.some(point =>
+  const recent = (records.data?.recent ?? []).filter(item => item.kind !== 'reflection' && item.kind !== 'plan' && !pending.some(point =>
     (point.attemptId && point.attemptId === item.attemptId) || (point.runId && point.runId === item.runId)));
   return <div className="page desk" data-testid="home">
     <div className="page-heading">
       <div><h1>创作首页</h1><p>{active ? '从上次停下的卡片继续，或回到练习和阅读。' : '先记下自己的故事，或从一本参考书找灵感。'}</p></div>
+      <Capture className="btn" label="记一笔" />
       <button className="btn" data-testid="import-book" onClick={() => setView({ kind: 'import' })}><Icon name="import" />导入 TXT</button>
       <button className="btn btn-primary" onClick={() => setView({ kind: 'plan' })}>新建作品</button>
     </div>
@@ -126,6 +129,7 @@ export function HomePage() {
           </div>}
       </section>
       <aside className="desk-side">
+        <RecentThoughts />
         {active && dir && <Promises id={active.id} />}
         <section className="panel">
         <div className="panel-head">接着上次<button className="btn-text" onClick={() => setView({ kind: 'records' })}>全部记录</button></div>
@@ -133,7 +137,7 @@ export function HomePage() {
           (pending.length || recent.length ? [...pending, ...recent.slice(0, 6)].map(item =>
             <button className="desk-row" key={item.kind + item.id} onClick={() => setView(viewOf(item))}>
               <span>{item.title}</span><span className="meta">{item.detail} · {relativeTime(item.at)}</span>
-            </button>) : <div className="empty"><h2>从喜欢的开篇练起</h2><p>导入一本书，选几章拆解，回到原文核对。试着换人物和处境，再写一次。</p>
+            </button>) : <div className="empty"><h2>从一段让你在意的文字开始</h2><p>选中原文记下想法，或从人物、处境和写法入手拆书。</p>
             <button className="btn" onClick={() => setView({ kind: 'library' })}>去书库</button></div>)}
         </section>
       </aside>

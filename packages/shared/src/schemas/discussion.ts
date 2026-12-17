@@ -10,7 +10,7 @@ import { RunDepthSchema } from './run';
 export const ThreadTargetKindSchema = z.enum(['node', 'edge', 'evidence', 'exercise']);
 export type ThreadTargetKind = z.infer<typeof ThreadTargetKindSchema>;
 
-export const QuickAskSchema = z.enum(['basis', 'compare', 'insufficient', 'context', 'counter']);
+export const QuickAskSchema = z.enum(['basis', 'compare', 'insufficient', 'context', 'counter', 'stance', 'challenge', 'adapt']);
 export type QuickAsk = z.infer<typeof QuickAskSchema>;
 
 /**

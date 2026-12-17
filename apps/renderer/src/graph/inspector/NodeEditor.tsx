@@ -1,3 +1,4 @@
+import { READING_LABELS } from '@inkframe/shared';
 import { modifier } from '../../lib/shortcut';
 import { useMemo, useState } from 'react';
 import { NODE_SUMMARY_MAX, NODE_TITLE_MAX, NODE_TITLE_MIN, type AttrField, type GraphNode, type LensTypesResponse, type PatchNodeRequest } from '@inkframe/shared';
@@ -120,7 +121,7 @@ export function NodeEditor({ node, types, onDone }: NodeEditorProps) {
           <legend>属性</legend>
           {fields.map((field) => (
             <label key={field.key} className="attr-field">
-              <span className="mono">{field.key}</span>
+              <span className="mono">{READING_LABELS[field.key] ?? field.key}</span>
               {field.kind === 'enum' ? (
                 <select className="select" value={String(attrs[field.key] ?? '')} onChange={(event) => setAttrs({ ...attrs, [field.key]: event.target.value })}>
                   {(field.options ?? []).map((option) => <option key={option} value={option}>{option}</option>)}

@@ -104,6 +104,12 @@ const AtmosphereMechanismAttrsSchema = z.object({
   transfer: z.string().trim().min(1).max(220),
 });
 
+const readingField = z.string().trim().min(1).max(300);
+const ReadingAttrsSchema = z.object({
+  observation: readingField, interpretation: readingField, alternative: readingField, inquiry: readingField, transfer: readingField,
+});
+const readingGuide = ' observation 写看得见的动作或措辞，interpretation 写有条件的推断，alternative 提出有依据的另一种读法或缺失证据，inquiry 用一个具体问题邀请读者联系自身经验，transfer 追问换到其他题材要重设什么条件，不代写。';
+
 export interface NodeTypeDef {
   type: string;
   label: string;
@@ -119,6 +125,46 @@ export interface NodeTypeDef {
 }
 
 export const NODE_TYPE_REGISTRY: Record<string, NodeTypeDef> = {
+  inner_tension: {
+    type: 'inner_tension', label: '心理矛盾', attrsSchema: ReadingAttrsSchema,
+    question: '人物嘴上说的、身体做的、害怕失去的，在哪里不一致？',
+    guide: '从一次受挫或自我辩护追到具体行动。区分自尊、恐惧和现实利益等可能动机，避免给人下诊断。' + readingGuide,
+  },
+  bond: {
+    type: 'bond', label: '关系张力', attrsSchema: ReadingAttrsSchema,
+    question: '双方各自依赖什么，哪件小事改变了谁能对谁说不？',
+    guide: '对照两人的称谓、沉默、照顾和交换。留意亲密与怨恨共存的条件，找关系能维持或断裂的界线。' + readingGuide,
+  },
+  social_order: {
+    type: 'social_order', label: '社会秩序', attrsSchema: ReadingAttrsSchema,
+    question: '谁决定资源去向，谁从中获益，又是谁在维护规则？',
+    guide: '对照明文规则和实际交换，追踪资源、权力、代价与弱者维护制度的可能理由。不要把虚构当史实。' + readingGuide,
+  },
+  lived_detail: {
+    type: 'lived_detail', label: '生活处境', attrsSchema: ReadingAttrsSchema,
+    question: '处境改变后，这个人最先放弃什么，又拼命保留什么？',
+    guide: '找具体开销、身体习惯、职业动作或体面。区分可见细节与社会推论，说明换一种生活条件会怎样。' + readingGuide,
+  },
+  open_question: {
+    type: 'open_question', label: '开放命题', attrsSchema: ReadingAttrsSchema,
+    question: '什么问题有两种都说得通、却难以兼顾的回答？',
+    guide: '从重复的意象、争执或价值取舍提炼可争论的母题。标题写开放问题。分清人物立场和叙述距离，不替作者宣布答案。' + readingGuide,
+  },
+  story_choice: {
+    type: 'story_choice', label: '思想入戏', attrsSchema: ReadingAttrsSchema,
+    question: '哪一次选择把抽象分歧变成了行动，后果落在谁身上？',
+    guide: '沿问题、对立立场、处境、未走的路、行动、代价追索读者可能的反应。未写出的后果要标明未知。' + readingGuide,
+  },
+  subtext: {
+    type: 'subtext', label: '细节与潜台词', attrsSchema: ReadingAttrsSchema,
+    question: '哪个动作、物象或称呼说出了人物没有明说的话？',
+    guide: '对照细节出现前后，找重复、变奏和留白。说明去掉它会少读到什么，不把每个物件强解为象征。' + readingGuide,
+  },
+  perspective: {
+    type: 'perspective', label: '叙事视角', attrsSchema: ReadingAttrsSchema,
+    question: '谁能说话，谁的经历被省略？换个人讲，读者会怀疑什么？',
+    guide: '检查信息边界、时间跳跃、反讽与不可靠叙述。找叙述者判断和行动的缝隙，指出连载中可分次揭露的信息。' + readingGuide,
+  },
   opening_mode: {
     type: 'opening_mode',
     label: '开篇方式',

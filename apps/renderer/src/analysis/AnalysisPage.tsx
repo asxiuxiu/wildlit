@@ -151,7 +151,7 @@ export function AnalysisPage() {
         <h2>这本书还没有分析记录</h2>
         <p>选择 1–5 章和拆法，AI 会读原文、摘出原文依据、写成一张张卡片。每一步读了哪里、写了什么，你都能看到。</p>
         <button type="button" className="btn btn-primary" onClick={() => setStarting(true)}>开始分析</button>
-        <p className="meta">第一次用？不确定从哪拆，可以先选第 1–3 章用「黄金三章」，或者在阅读时选中一段点「就这段提问」。<Term k="card">卡片是什么</Term></p>
+        <p className="meta">想看开篇怎么抓人，试试「黄金三章」。想弄清人物为什么这么做，试试「人性与关系」，也可以选中原文「就这段提问」。<Term k="card">卡片是什么</Term></p>
       </div>
     );
   } else if (graphQuery.isError && !fullGraph) {

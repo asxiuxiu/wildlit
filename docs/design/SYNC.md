@@ -94,8 +94,10 @@ devices/<设备 ID>.enc         设备信息
 |---|---|
 | 每本书 `data.enc` | book（不含 `source_path`）、chapter、chapter_revision、read_position、run、node、edge、evidence、thread、message、conclusion、node_revision、outline_stage，以及这本书的 exercise → attempt → artifact → artifact_version → feedback → feedback_violation |
 | 每本书 `source.enc` | content 正文、block 分段（偏移、长度、类型） |
-| `global.enc` | method、method_link、writing_plan、writing_plan_revision，以及 `book_id` 为空的练习整条链 |
+| `global.enc` | method、method_link、reflection、reflection_revision、reflection_dialogue、writing_plan、writing_plan_revision，以及 `book_id` 为空的练习整条链 |
 | 不同步 | 模型来源与 API Key、设置（外观、排版、默认模型各台设备自己定）、视图状态（图谱坐标与缩放）、运行事件与工具调用日志、AI 方法草稿、诊断日志、搜索索引 |
+
+个人积累、修订和讨论随加密的全局数据同步。引用存有当时的摘录，删除书籍后仍可从个人记录回看快照。单书导出不附带个人积累或构思。
 
 正在进行的分析、正在生成的反馈所在的那本书，本轮跳过，结束后再同步，避免其他设备看到一个永远"运行中"的状态。
 

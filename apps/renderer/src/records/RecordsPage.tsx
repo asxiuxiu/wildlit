@@ -11,11 +11,15 @@ const FILTERS: Array<{ key: RecentWork['kind'] | 'all'; label: string }> = [
   { key: 'all', label: '全部类型' },
   { key: 'run', label: '分析' },
   { key: 'attempt', label: '练习' },
+  { key: 'reflection', label: '积累' },
   { key: 'method', label: '方法' },
+  { key: 'plan', label: '构思' },
   { key: 'reading', label: '阅读' },
 ];
 
 export function viewOf(item: RecentWork | RecoveryPoint): View {
+  if (item.kind === 'reflection') return { kind: 'collection', id: item.id };
+  if (item.kind === 'plan') return { kind: 'plan', planId: item.id };
   if (item.exerciseId) return { kind: 'practice', exerciseId: item.exerciseId, ...(item.attemptId ? { attemptId: item.attemptId } : {}) };
   if ('methodId' in item && item.methodId) return { kind: 'method', methodId: item.methodId };
   if (item.runId && item.bookId) return { kind: 'analysis', bookId: item.bookId, runId: item.runId };

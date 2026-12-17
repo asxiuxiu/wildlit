@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { PlanCardDraftSchema, type PlanCard } from '@inkframe/shared';
 
 function same(a: PlanCard, b: PlanCard) {
-  return a.title === b.title && a.notes === b.notes && a.chapter === b.chapter && a.type === b.type;
+  return a.title === b.title && a.notes === b.notes && a.chapter === b.chapter && a.type === b.type && JSON.stringify(a.materials ?? []) === JSON.stringify(b.materials ?? []);
 }
 
 export function restoreCard(key: string, card: PlanCard) {

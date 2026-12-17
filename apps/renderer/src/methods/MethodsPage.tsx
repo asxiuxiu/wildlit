@@ -1,3 +1,4 @@
+import { Capture } from '../collection/Editor';
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { useQuery } from '@tanstack/react-query';
@@ -80,7 +81,7 @@ function MethodList() {
   return (
     <div className="page method-list-page" data-testid="method-list">
       <div className="page-heading">
-        <div><h1>方法</h1><p>从结论、讨论和练习复盘里沉淀下来的写法，每条都带适用与不适用条件。</p></div>
+        <div><button type="button" className="btn-text" onClick={() => setView({ kind: 'collection' })}>‹ 全部积累</button><h1>方法</h1><p>从结论、讨论和练习复盘里沉淀下来的写法，每条都带适用与不适用条件。</p></div>
         <button type="button" className="btn btn-primary" onClick={() => openMethodEditor({ source: { kind: 'manual' } })} data-testid="method-new">新建方法</button>
       </div>
       {methods.isLoading ? <section className="panel"><div className="list-skeleton">{[80, 60, 70].map((width) => <div key={width} className="skeleton" style={{ width: `${width}%`, height: 48 }} />)}</div></section> : null}
@@ -180,7 +181,7 @@ function MethodDetailView({ methodId }: { methodId: string }) {
         <button type="button" className="btn btn-sm btn-ghost" onClick={() => setRemoving(true)}>删除</button>
       </div>
       <div className="method-detail-body">
-        <section className="method-section"><h3>主张</h3><p data-testid="method-claim">{data.claim}</p></section>
+        <section className="method-section"><h3>主张 <Capture kind="method" id={data.id} label="联系我的经历" /></h3><p data-testid="method-claim">{data.claim}</p></section>
         <section className="method-section" data-tone="applies"><h3>适用条件</h3><p>{data.appliesWhen || <span className="meta">没写</span>}</p></section>
         <section className="method-section" data-tone="not"><h3>不适用条件</h3><p>{data.notWhen}</p></section>
         <section className="method-section"><h3>我的解释</h3><p>{data.explanation}</p></section>

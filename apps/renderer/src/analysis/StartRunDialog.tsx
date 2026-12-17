@@ -8,19 +8,19 @@ import { useChapters } from '../graph/data';
 import { Term } from '../components/Glossary';
 
 const DEPTHS: Array<{ key: RunDepth; label: string; text: string }> = [
-  { key: 'quick', label: '快速', text: '每个角度一个最关键的判断，连 6–10 条主链关系。' },
-  { key: 'deep', label: '深入', text: '同一角度可拆出不同机制，补跨章的铺垫与兑现；需要时会请你同意扩大范围。' },
+  { key: 'quick', label: '快速', text: '抓住关键判断，回原文核对依据。' },
+  { key: 'deep', label: '深入', text: '多看几种解释与跨章联系。扩大范围前会请你确认。' },
 ];
 
 /** 内置镜头在对话框里的顺序与给作者看的一句话说明；自定义镜头排在后面 */
-const LENS_ORDER = ['golden3', 'scenes', 'atmosphere', 'ask'];
+const LENS_ORDER = ['golden3', 'scenes', 'atmosphere', 'outline', 'humanity', 'society', 'theme', 'voice', 'ask'];
 const LENS_BLURB: Record<string, string> = {
   golden3: '开篇为什么让人想追下去：切入、主角、欲望与困境、首个冲突、期待和章末钩子。适合第 1–3 章。',
   scenes: '每章推进了什么、分成哪几场戏：每场戏的目标、阻碍、转折、结果，以及场景怎么衔接。',
   ask: '用你自己的话提一个问题，比如「这段日常为什么不水」，AI 读完原文后用几条带证据的发现回答。',
   atmosphere: '看称谓、器物、对话和动作怎样写出生活秩序。拆完可在「语料」视图搜索原文用例。',
 };
-const ASK_EXAMPLES = ['这段日常为什么不显得水？', '主角的第一次反击为什么爽？', '这几章的节奏是怎么放慢又提上来的？'];
+const ASK_EXAMPLES = ['这段日常为什么不显得水？', '如果由沉默的那个人讲，会有什么不同？', '这条规矩保护了谁？'];
 
 function budgetText(budget: RunBudget): string {
   return `${budget.maxSteps} 步 · 读取 ${budget.maxChars / 10_000} 万字 · 输出 ${budget.maxTokensOut / 10_000} 万 token，任一触顶即停止`;
@@ -61,6 +61,9 @@ export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, default
     const preferred = defaultLens && ordered.some((lens) => `${lens.key}:${lens.version}` === defaultLens) ? defaultLens : null;
     setLensKey(preferred ?? `${ordered[0].key}:${ordered[0].version}`);
   }, [ordered, lensKey, defaultLens]);
+  useEffect(() => {
+    if (chapters.data?.length) setTo(value => Math.min(value, chapters.data!.length));
+  }, [chapters.data]);
   const asking = lensKey?.startsWith('ask:') ?? false;
   const questionOk = !asking || question.trim().length >= 2;
 
@@ -84,7 +87,7 @@ export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, default
   };
 
   return (
-    <Modal title="开始拆书分析" onClose={onCancel} width={520} testId="start-run-dialog">
+    <Modal title="开始拆书分析" onClose={onCancel} width={640} testId="start-run-dialog">
       <div className="modal-body">
         {reason ? <p className="hint-bar hint-info" data-testid="start-run-reason">{reason}：已预选拆法与章节，确认后才开始。</p> : null}
         <div className="form-field">
@@ -96,13 +99,14 @@ export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, default
                 <label key={value} className="depth-option lens-option" data-checked={lensKey === value} data-testid={`lens-${lens.key}`}>
                   <input type="radio" name="run-lens" value={value} checked={lensKey === value} onChange={() => setLensKey(value)} />
                   <span className="depth-option-label">{lens.name}{lens.builtin ? null : <span className="meta"> · v{lens.version}</span>}</span>
-                  <span className="depth-option-text">{LENS_BLURB[lens.key] ?? (lens.spec as { description?: string }).description ?? ''}</span>
                 </label>
               );
             })}
+            {lenses.isError ? <button type="button" className="btn" onClick={() => void lenses.refetch()}>未能加载拆法，重试</button> : null}
             {lenses.isLoading ? <div className="skeleton" style={{ height: 56 }} /> : null}
           </div>
         </div>
+        {ordered.filter(lens => lensKey === `${lens.key}:${lens.version}`).map(lens => <p className="meta lens-description" key={lens.id}>{LENS_BLURB[lens.key] ?? (lens.spec as { description?: string }).description}</p>)}
         {asking ? (
           <label className="form-field">
             <span>你想弄明白什么？</span>

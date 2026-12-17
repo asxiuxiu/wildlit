@@ -22,8 +22,9 @@ function sectionOf(view: View, names: { book?: string | undefined; exercise?: st
     case 'settings': return '数据与设置';
     case 'practice': return view.compare ? `练习 / ${names.exercise ?? '作答'} / 比较版本` : view.exerciseId ? `练习 / ${names.exercise ?? '作答'}` : '练习';
     case 'practice-new': return '练习 / 新建练习';
-    case 'method': return view.methodId ? `方法 / ${names.method ?? '方法详情'}` : '方法';
-    case 'method-edit': return view.methodId ? `方法 / ${names.method ?? '方法'} / 编辑` : '方法 / 保存为我的方法';
+    case 'collection': return view.id ? '积累 / 我的记录' : '我的积累';
+    case 'method': return view.methodId ? `积累 / 方法 / ${names.method ?? '方法详情'}` : '积累 / 方法';
+    case 'method-edit': return view.methodId ? `积累 / 方法 / ${names.method ?? '方法'} / 编辑` : '积累 / 方法 / 保存为我的方法';
     case 'records': return '记录';
   }
 }

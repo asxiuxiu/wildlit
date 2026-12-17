@@ -25,6 +25,7 @@ import { registerAttemptRoutes } from './routes/attempts';
 import { registerMethodRoutes } from './routes/methods';
 import { registerWorkspaceRoutes } from './routes/workspace';
 import { registerOutlineRoutes } from './routes/outline';
+import { registerReflectionRoutes } from './routes/reflections';
 import { registerPlanRoutes } from './routes/plans';
 import { registerSyncRoutes } from './routes/sync';
 import { diag } from './diagnostics';
@@ -111,6 +112,7 @@ function buildRouter(ctx: AppContext): Router {
   registerWorkspaceRoutes(router, ctx);
   registerOutlineRoutes(router, ctx);
   registerPlanRoutes(router, ctx);
+  registerReflectionRoutes(router, ctx);
   registerSyncRoutes(router, ctx);
   return router;
 }

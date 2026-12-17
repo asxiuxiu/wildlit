@@ -38,7 +38,7 @@ export function buildSystemPrompt(lens?: LensSpec): string {
 
 一针见血的标准：
 - 分析节点的标题用一句话回答角度问题。语料节点则用原文词作为标题。
-- 摘要分三步说清：这本书具体怎么做 → 为什么在这里成立（人物处境、信息差、节奏位置等具体条件）→ 读者因此被什么拉住。attrs 每项一句话。
+- 摘要分三步说清：这本书具体怎么做 → 为什么在这里成立（人物处境、信息差、节奏位置等具体条件）→ ${lens && lens.key !== 'golden3' ? '这些细节如何改变读者对问题的理解。区分文本事实、人物立场、叙述者判断和读者推断，不宣称知道作者本意，不替读者决定立场。' : '读者因此被什么拉住。'}attrs 每项一句话。
 - 自检：把书名、人名换掉，这句话仍然成立，就是套话，重写。
 - 作者没做什么（跳过、延迟、隐瞒）往往比做了什么更有信息量。
 - 不确定就写不确定。只覆盖部分情况的判断，好过漂亮但空的总结。不要给出「必备步骤」式的写作模板。
@@ -118,6 +118,10 @@ export function buildTaskPrompt(depth: RunDepth = 'quick', lens?: LensSpec): str
   if (lens?.key === 'outline') return '逐章阅读指定范围，每章建立一个 chapter_outline。写具体的剧情推进、局势改变、章末未解决的事。每章引用本章的证据。全部章纲完成后直接 conclude。';
   if (lens?.key === 'atmosphere') return `读完指定范围，选 ${depth === 'deep' ? '2–3 个写法、5–8 条语料' : '1–2 个写法、3–5 条语料'}。每条语料用原文词作标题，通过 illustrates 连接到它能说明的写法。每次最多建立 3 个节点。最后 conclude。`;
   const rule = angleRule(lens, depth);
+  if (lens && ['humanity', 'society', 'theme', 'voice', 'ask'].includes(lens.key)) {
+    return `先读完指定范围。仅凭范围内的证据回答。${rule}。没有充分证据时交代原文留下的空白，不得编造动机或强行提炼道理。
+摘要${depth === 'deep' ? '100–220 字，检验另一种解释，指出哪条证据最可能改变读法。需要越界先申请扩大范围' : '60–150 字，写清推断成立的条件'}。只连接有直接依据的关系，不凑数。每次最多 2 个 create_node、4 个 create_edge。最后 conclude，留下一个尚可争论的问题。`;
+  }
   if (depth === 'deep') {
     return `本次是深入分析：
 - 先读完范围内全部原文。需要看后文才能判断的（例如某个期待有没有兑现），可以 search_book 检索；证据必须在范围内，确有必要时 request_scope_expand 申请扩大范围，用户不同意就按现有范围分析。

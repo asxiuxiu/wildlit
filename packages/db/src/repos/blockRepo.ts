@@ -77,6 +77,11 @@ export class BlockRepo {
     return rows.map(toBlock);
   }
 
+  atOffset(bookId: string, position: number): BlockRow | undefined {
+    const row = this.db.prepare('SELECT id, book_id, "offset", length, kind FROM block WHERE book_id=? AND "offset"<=? ORDER BY "offset" DESC LIMIT 1').get(bookId, position) as RawBlockRow | undefined;
+    return row && position < row.offset + row.length ? toBlock(row) : undefined;
+  }
+
   byIds(ids: number[]): BlockRow[] {
     if (ids.length === 0) return [];
     const placeholders = ids.map(() => '?').join(',');

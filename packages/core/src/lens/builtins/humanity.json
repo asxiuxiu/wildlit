@@ -1,0 +1,38 @@
+{
+  "key": "humanity",
+  "version": 1,
+  "name": "人性与关系",
+  "description": "一个人想维护什么？他跟最亲近的人，又在争什么？",
+  "questions": [
+    "人物嘴上说的、身体做的、害怕失去的，在哪里不一致？",
+    "双方各自依赖什么，哪件小事改变了谁能对谁说不？"
+  ],
+  "scope": "chapter-range",
+  "minChapters": 1,
+  "maxChapters": 5,
+  "nodeTypes": [
+    "inner_tension",
+    "bond"
+  ],
+  "relationTypes": [
+    "contrasts",
+    "reinforces",
+    "causes"
+  ],
+  "evidencePolicy": "required",
+  "outputContract": {
+    "minNodes": 2,
+    "requireEachNodeType": true
+  },
+  "exerciseHooks": {
+    "artifactKinds": [
+      "prose",
+      "scene_list"
+    ],
+    "feedbackFocus": [
+      "动机与处境",
+      "关系变化",
+      "行为中的矛盾"
+    ]
+  }
+}

@@ -3,6 +3,7 @@ import { AnalysisDock, AnalysisInspector } from './analysis/AnalysisSlots';
 import { AnalysisIndex } from './analysis/AnalysisIndex';
 import { AnalysisPage } from './analysis/AnalysisPage';
 import { OutlinePage } from './analysis/OutlinePage';
+import { Collection } from './collection/Collection';
 import { HomePage } from './planning/HomePage';
 import { PlanPage } from './planning/PlanPage';
 import { EvidencePanel } from './reader/EvidencePanel';
@@ -77,6 +78,7 @@ export function App() {
   return (
     <Shell sidebar={sidebar} inspector={inspector} dock={analysis ? <AnalysisDock /> : undefined} layout={analysis ? 'analysis' : attempt ? 'practice' : methods || methodEdit ? 'method' : 'reader'}>
       <RecoveryBanner />
+      {view.kind === 'collection' && <Collection id={view.id} back={view.back} />}
       {view.kind === 'home' && <HomePage />}
       {view.kind === 'library' ? <LibraryPage /> : null}
       {view.kind === 'import' ? <ImportWizard onDone={(bookId) => { setCurrentChapter(1); setView({ kind: 'reader', bookId }); }} onCancel={() => setView({ kind: 'library' })} /> : null}
@@ -84,7 +86,7 @@ export function App() {
       {view.kind === 'reslice' ? <ReslicePage bookId={view.bookId} /> : null}
       {view.kind === 'analysis' ? <AnalysisPage /> : null}
       {view.kind === 'outline' ? <OutlinePage bookId={view.bookId} /> : null}
-      {view.kind === 'plan' ? <PlanPage key={view.planId ?? 'plans'} planId={view.planId} cardId={view.cardId} reference={view.reference} /> : null}
+      {view.kind === 'plan' ? <PlanPage key={view.planId ?? 'plans'} planId={view.planId} cardId={view.cardId} reference={view.reference} reflectionId={view.reflectionId} /> : null}
       {view.kind === 'settings' ? <SettingsPage /> : null}
       {view.kind === 'practice' && !attempt ? <PracticeList /> : null}
       {attempt?.compare ? <ComparePage exerciseId={attempt.exerciseId} compare={attempt.compare} /> : null}

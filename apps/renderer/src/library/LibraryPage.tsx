@@ -91,7 +91,7 @@ export function LibraryPage() {
             <div className="panel-head">第一次拆书</div>
             <ol className="first-steps">
               <li><span><b>选一段想学的开篇</b><br />核对目录，先读前三章。</span></li>
-              <li><span><b>试试「黄金三章」</b><br />看主角如何陷入困境，作者怎样留下悬念。</span></li>
+              <li><span><b>选一个想追问的角度</b><br />看开篇如何吸引人，或看人物为什么做出艰难的选择。</span></li>
               <li><span><b>回到原文核对</b><br />点开卡片，找到证据，写下自己的判断。</span></li>
               <li><span><b>换个情境练一遍</b><br />从卡片建练习，写完再对照反馈修改。</span></li>
             </ol>

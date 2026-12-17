@@ -27,9 +27,29 @@ const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 2;
 const ENTER_MS = 200;
 
-// 构思没有原文时间轴。新建时将故事与参考卡放左边，章纲按章号向下排，避免三章模板缩成一条细线。
+// 只安排初始位置。已有的拖动坐标始终优先，布局不写进作品内容。
 function planPositions(graph: SemanticGraph): Positions {
   const positions: Positions = {};
+  const step = NODE_WIDTH + LAYER_GAP;
+  const theme = graph.nodes.find(node => node.type === 'theme');
+  const decision = graph.nodes.find(node => node.type === 'scene' && graph.edges.some(edge => edge.to === node.id && edge.type === 'causes'));
+  if (theme && decision) {
+    // 命题下并列两个人物和规则，汇聚到选择，沿同一列看到后果。
+    const place = (id: string | undefined, col: number, row: number) => {
+      if (id) positions[id] = [col * step, row * 152];
+    };
+    const first = (type: string) => graph.nodes.find(node => node.type === type)?.id;
+    place(first('story'), 0, 0);
+    place(theme.id, 1, 0);
+    place(first('world'), 0, 1);
+    graph.nodes.filter(node => node.type === 'character').slice(0, 2).forEach((node, i) => place(node.id, i + 1, 1));
+    place(decision.id, 1, 2);
+    place(graph.edges.find(edge => edge.from === decision.id && edge.type === 'foreshadows' && !positions[edge.to])?.to, 1, 3);
+    graph.nodes.filter(node => !positions[node.id])
+      .sort((a, b) => (a.chapterOrdinal ?? Infinity) - (b.chapterOrdinal ?? Infinity))
+      .forEach((node, i) => place(node.id, -1, i));
+    return positions;
+  }
   const columns = [
     graph.nodes.filter(node => node.type === 'story' || node.type === 'promise'),
     graph.nodes.filter(node => node.type !== 'story' && node.type !== 'promise')

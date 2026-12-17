@@ -1,3 +1,4 @@
+import { Capture } from '../collection/Editor';
 import { useEffect, useRef, useState } from 'react';
 import { REVIEW_MAX, type ArtifactVersion, type Exercise } from '@inkframe/shared';
 import { api } from '../lib/api';
@@ -99,6 +100,7 @@ export function PracticeSidebar(location: PracticeLocation) {
           <h3>来源</h3>
           <p>{source.label}</p>
           <p className="meta">{source.detail}</p>
+          {spec.reflectionId && <button type="button" className="btn-text" onClick={() => setView({ kind: 'collection', id: spec.reflectionId, back: useUi.getState().view })}>回到我的积累</button>}
           {source.runId ? <button type="button" className="btn-text" onClick={openSource}>回到来源卡片</button> : null}
         </section>
         {evidence.length > 0 ? (
@@ -147,7 +149,7 @@ function ReviewBox({ attemptId, initial }: { attemptId: string; initial: string 
         data-testid="review-input"
       />
       <div className="review-actions">
-        <span className="meta">觉得找到了能复用的写法？</span>
+        {body.trim() && state !== 'error' && state !== 'saving' && saved.current === body && <Capture kind="review" id={attemptId} />}
         <button type="button" className="btn btn-sm" disabled={!body.trim()} onClick={async () => { await save(body); openMethodEditor({ source: { kind: 'review', id: attemptId } }); }} data-testid="review-save-method">存为方法</button>
       </div>
     </details>

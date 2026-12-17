@@ -30,6 +30,14 @@ export interface DerivedDraft {
 }
 
 const GOALS: Record<string, (title: string) => string> = {
+  inner_tension: (title) => `从「${title}」出发，换个身份和资源条件，让角色在一次分配中同时显出两种矛盾的愿望，不解释心理。`,
+  bond: (title) => `从「${title}」出发，改写双方依赖的资源，用一次请求和拒绝让亲密与怨恨同时成立。`,
+  social_order: (title) => `从「${title}」出发，换到连载故事的世界，重设稀缺资源与分配规则，让承担代价的人有理由维护它。`,
+  lived_detail: (title) => `从「${title}」出发，换一个职业和时代，用一笔省掉的开销和一件舍不得丢的物品表现处境变化。`,
+  open_question: (title) => `从「${title}」出发，给同一个问题安排两种有说服力的立场，让双方都为自己的理由付出代价。`,
+  story_choice: (title) => `从「${title}」出发，反过来挑战原判断，改变一条世界规则，写出选择、连载中延迟显现的后果与读者可能的质疑。`,
+  subtext: (title) => `从「${title}」出发，不点破情绪，让一个日常物件在两场戏中的不同用法透露关系变化。`,
+  perspective: (title) => `从「${title}」出发，换成原先沉默的人讲述，分两次揭露一个事实，保留能让读者怀疑叙述者的细节。`,
   opening_mode: (title) => `换一个新主角和新处境，重建「${title}」这种开篇：第一段就把读者按进故事，不先交代背景`,
   protagonist_setup: () => '在新故事里设计主角登场：让读者第一眼知道他最要紧的一点，其余先藏着',
   desire_conflict: () => '给新主角建立一个具体的欲望和挡住它的困境，写清失败会失去什么',
@@ -64,7 +72,7 @@ export function deriveExerciseDraft(input: DraftInput): DerivedDraft {
   const artifactKinds = [...declared, ...implemented.filter((kind) => !declared.includes(kind))];
   const first = input.nodes[0];
   const usesGoldenFinger = input.nodes.some((node) => node.attrs['mode'] === '金手指');
-  const forbidden = usesGoldenFinger ? [] : ['金手指'];
+  const forbidden = usesGoldenFinger || declared[0] !== 'opening' ? [] : ['金手指'];
   const constraintsByKind: DerivedDraft['constraintsByKind'] = {
     opening: { maxChars: 1500, forbidden },
     prose: { chapterCount: 1, maxChars: 3000, forbidden },
@@ -78,7 +86,7 @@ export function deriveExerciseDraft(input: DraftInput): DerivedDraft {
     title = `检验结论 · ${clip(input.conclusion.trim(), 16)}`;
   } else if (input.nodes.length > 1) {
     const sceneLike = input.nodes.every((node) => node.type === 'scene' || node.type === 'chapter_outline');
-    goal = `组合${input.nodes.map((node) => `「${node.typeLabel}」`).join('')}的写法，完成${sceneLike ? '一段连续的场景' : '一个新开篇'}`;
+    goal = declared[0] === 'prose' ? '从这些材料里各选一个有张力的细节，换一个题材，让两种立场在人物的选择与后果中相遇。' : `组合${input.nodes.map((node) => `「${node.typeLabel}」`).join('')}的写法，完成${sceneLike ? '一段连续的场景' : '一个新开篇'}`;
     title = `组合练习 · ${input.nodes.map((node) => node.typeLabel).join(' + ')}`;
   } else if (first) {
     goal = (GOALS[first.type] ?? ((name: string) => `在新情境中重建「${name}」背后的写法`))(first.title);

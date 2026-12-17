@@ -46,6 +46,7 @@ test('方法：从结论保存方法、缺项拒绝、AI 建议只进草稿区�
     await win.screenshot({ path: join(shots, 's7-01-detail.png') });
 
     // 草稿区与已保存区分开；采纳并编辑时表单为空（不预填）
+    await win.getByRole('button', { name: '积累', exact: true }).click();
     await win.getByRole('button', { name: '方法', exact: true }).click();
     await expect(win.getByTestId('method-list')).toContainText('我的方法 · 1');
     await expect(win.getByTestId('drafts-panel').getByTestId('method-draft')).toContainText('计数期待');
@@ -59,6 +60,7 @@ test('方法：从结论保存方法、缺项拒绝、AI 建议只进草稿区�
     await size(app, 1440, 900);
 
     // 验收 4：从方法发起练习——预填目标与关注点，仍需确认
+    await win.getByRole('button', { name: '积累', exact: true }).click();
     await win.getByRole('button', { name: '方法', exact: true }).click();
     await win.locator('.method-card', { hasText: '计数期待' }).click();
     await win.getByTestId('method-practice').click();

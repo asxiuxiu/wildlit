@@ -26,7 +26,9 @@ function stamp(date = new Date()): string {
 }
 
 export function countRows(db: Db): Record<string, number> {
-  return Object.fromEntries(BACKUP_COUNTED.map((table) => [table, (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n]));
+  // 自动升级备份可能来自早于个人积累、构思的旧版本。
+  const existing = new Set((db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]).map(item => item.name));
+  return Object.fromEntries(BACKUP_COUNTED.filter(table => existing.has(table)).map((table) => [table, (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n]));
 }
 
 /** settings.json 白名单：外观与阅读（同一个 ui 键）、默认模型；其余设置不进备份 */

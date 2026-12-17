@@ -106,7 +106,7 @@ pnpm test:real
 INKFRAME_CONFIG_DIR="$HOME/.inkframe/dev" pnpm test:real
 ```
 
-`INKFRAME_REAL_MODEL` 默认取预设的首个模型。[章节分析用例](packages/server/test/golden3.real.test.ts)支持 `INKFRAME_REAL_FROM`、`INKFRAME_REAL_TO`（默认第 1–3 章）和 `INKFRAME_REAL_DEPTH`（默认 `quick`，可选 `deep`）。
+`INKFRAME_REAL_MODEL` 默认取预设的首个模型。[文学细读等拆法](packages/server/test/lenses.real.test.ts)支持用 `INKFRAME_REAL_DEPTH=deep` 验证深入档。[章节分析用例](packages/server/test/golden3.real.test.ts)支持 `INKFRAME_REAL_FROM`、`INKFRAME_REAL_TO`（默认第 1–3 章）和 `INKFRAME_REAL_DEPTH`（默认 `quick`，可选 `deep`）。
 
 先运行服务端用例，再跑[桌面分析流程](e2e/analysis.real.spec.ts)。缺少真实书或模型时检查跳过记录。结合[评审样例](docs/design/lens-rubrics/)核对原文证据和结论，检查讨论、练习、方法草稿及界面截图。截图可能包含原文，分享前检查内容。
 

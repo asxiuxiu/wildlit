@@ -124,6 +124,21 @@ async function pair() {
   return { ...env, a, b, nodeId, recoveryCode };
 }
 describe('多设备同步（假 GitHub）', () => {
+  it('个人积累的观点版本与跨书引用同步，第二台电脑能回到自己的书', async () => {
+    const { a, b, nodeId } = await pair();
+    const material = a.ctx.repos.reflections.material('node', nodeId)!;
+    const input = { kind: 'insight' as const, origin: 'reading' as const, title: '第一次的观点', body: '只属于我的观察', exception: '', application: '', change: '', tags: [], stance: 'open' as const, connections: [{ ...material, relation: 'related' as const }] };
+    const item = a.ctx.repos.reflections.save(input)!;
+    a.ctx.repos.reflections.save({ ...input, title: '第二次的观点' }, item.id, 1);
+    await a.sync();
+    await b.sync();
+    const result = b.ctx.repos.reflections.get(item.id)!;
+    expect(result.title).toBe('第二次的观点');
+    expect(result.connections[0]?.bookId).toBe(onlyBookId(b));
+    expect(b.ctx.repos.reflections.history(item.id).map(r => r.revision)).toEqual([2, 1]);
+    expect(b.ctx.repos.reflections.material('node', nodeId)?.title).toBe(material.title);
+  });
+
   it('首次上传：一个提交写入加密文件；仓库里看不到书名、原文与分析；密钥不在仓库和数据库里', async () => {
     const env = await world();
     const a = await device(env, 'a');

@@ -24,6 +24,7 @@ import { NodeRevisionRepo } from './repos/revisionRepo';
 import { PracticeRepo } from './repos/practiceRepo';
 import { MethodRepo } from './repos/methodRepo';
 import { OutlineRepo } from './repos/outlineRepo';
+import { ReflectionRepo } from './repos/reflectionRepo';
 import { PlanRepo } from './repos/planRepo';
 
 export interface Repos {
@@ -52,6 +53,7 @@ export interface Repos {
   practice: PracticeRepo;
   methods: MethodRepo;
   outlines: OutlineRepo;
+  reflections: ReflectionRepo;
   plans: PlanRepo;
 }
 
@@ -82,6 +84,7 @@ export function createRepos(db: Db): Repos {
     practice: new PracticeRepo(db),
     methods: new MethodRepo(db),
     outlines: new OutlineRepo(db),
+    reflections: new ReflectionRepo(db),
     plans: new PlanRepo(db),
   };
 }

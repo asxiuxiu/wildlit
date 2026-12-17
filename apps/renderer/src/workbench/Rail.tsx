@@ -4,8 +4,8 @@ import { Icon } from './Icon';
 const ITEMS = [
   { key: 'home', name: '首页', icon: 'home' },
   { key: 'library', name: '书库', icon: 'library' },
+  { key: 'collection', name: '积累', icon: 'method' },
   { key: 'practice', name: '练习', icon: 'practice' },
-  { key: 'method', name: '方法', icon: 'method' },
   { key: 'plan', name: '构思', icon: 'plan' },
   { key: 'records', name: '记录', icon: 'records' },
 ] as const;
@@ -23,8 +23,8 @@ export function Rail() {
               ? ['library', 'import', 'reader', 'reslice', 'analysis', 'outline'].includes(view.kind)
               : item.key === 'practice'
                 ? view.kind === 'practice' || view.kind === 'practice-new'
-                : item.key === 'method'
-                  ? view.kind === 'method' || view.kind === 'method-edit'
+                : item.key === 'collection'
+                  ? view.kind === 'collection' || view.kind === 'method' || view.kind === 'method-edit'
                   : view.kind === item.key;
           return (
             <button
@@ -38,7 +38,7 @@ export function Rail() {
               onClick={() => {
                 if (item.key === 'library') setView({ kind: 'library' });
                 else if (item.key === 'practice') setView({ kind: 'practice' });
-                else if (item.key === 'method') setView({ kind: 'method' });
+                else if (item.key === 'collection') setView({ kind: 'collection' });
                 else setView({ kind: item.key });
               }}
             >

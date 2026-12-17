@@ -100,6 +100,8 @@ export const ExerciseSpecSchema = z.object({
   sourceEvidenceIds: z.array(z.string()),
   /** 图谱多选创建时的全部来源节点；单节点来源时为空 */
   sourceNodeIds: z.array(z.string()).optional(),
+  reflectionId: z.string().uuid().optional(),
+  reflectionRevision: z.number().int().positive().optional(),
 });
 export type ExerciseSpec = z.infer<typeof ExerciseSpecSchema>;
 
@@ -130,10 +132,11 @@ export type FeedbackStatus = z.infer<typeof FeedbackStatusSchema>;
 /** 来源 → 默认练习定义（GET，不调用模型） */
 export const ExerciseDraftQuerySchema = z.object({
   /** method：从方法出发，预填目标与反馈关注 */
-  sourceKind: z.enum(['node', 'conclusion', 'method']),
+  sourceKind: z.enum(['node', 'conclusion', 'method', 'lens']),
   sourceId: z.string().min(1),
   /** 图谱多选：逗号分隔的节点 id，sourceId 为其中第一个 */
   nodeIds: z.string().optional(),
+  reflectionId: z.string().uuid().optional(),
 });
 export type ExerciseDraftQuery = z.infer<typeof ExerciseDraftQuerySchema>;
 
@@ -157,7 +160,7 @@ export const ExerciseDraftSchema = z.object({
 export type ExerciseDraft = z.infer<typeof ExerciseDraftSchema>;
 
 export const CreateExerciseRequestSchema = z.object({
-  sourceKind: z.enum(['node', 'conclusion', 'method']),
+  sourceKind: z.enum(['node', 'conclusion', 'method', 'lens']),
   sourceId: z.string().min(1),
   title: z.string().trim().min(1).max(60).optional(),
   spec: ExerciseSpecSchema,

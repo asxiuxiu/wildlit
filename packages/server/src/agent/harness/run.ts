@@ -286,6 +286,8 @@ export async function runHarness(options: HarnessOptions): Promise<void> {
     })();
     const chat = options.chat ?? completeChat;
     let concluded = false;
+    let emptyTurns = 0;
+    let exhaustedTurn = false;
 
     while (!concluded && state.status === 'running') {
       throwIfCancelled(active, abortController.signal);
@@ -297,30 +299,37 @@ export async function runHarness(options: HarnessOptions): Promise<void> {
       await waitForResume(active);
       addStep(budgetState);
       journal.emit({ t: 'step.start', step: budgetState.used.steps });
+      // 推理模型可能在发出工具调用前用尽单轮输出。只在这种情况下放宽下一轮，始终服从运行总预算。
+      const maxTokens = Math.min(exhaustedTurn ? 16384 : 8192, Math.max(1, budget.maxTokensOut - budgetState.used.tokensOut));
       const response = await chat({
         ...provider,
         model: model.modelId,
         system: prompt.system,
         messages,
         tools: toolDefinitions,
-        maxTokens: Math.min(8192, Math.max(1, budget.maxTokensOut - budgetState.used.tokensOut)),
+        maxTokens,
         signal: abortController.signal,
       });
       throwIfCancelled(active, abortController.signal);
       addTokens(budgetState, response.usage.tokensIn, response.usage.tokensOut);
       journal.emit({ t: 'budget', used: getUsage(budgetState) });
       const assistantContent: ChatMessage['content'] = [];
-      if (response.text) {
+      if (response.text.trim()) {
         active.assistantText += response.text;
         journal.emit({ t: 'assistant', delta: response.text });
         assistantContent.push({ type: 'text', text: response.text });
       }
-      for (const call of response.toolCalls) assistantContent.push({ type: 'tool_use', id: call.id, name: call.name, input: call.input });
-      messages.push({ role: 'assistant', content: assistantContent });
-      if (response.toolCalls.length === 0) {
-        messages.push({ role: 'user', content: '你没有调用工具。请继续阅读、创建符合镜头要求的节点，完成后调用 conclude。不要只用文字描述。' });
+      for (const call of response.toolCalls) assistantContent.push({ type: 'tool_use', id: call.id, name: call.name, input: effectiveArgs(call.rawArguments, call.input) });
+      if (assistantContent.length) messages.push({ role: 'assistant', content: assistantContent });
+      exhaustedTurn = !assistantContent.length && response.usage.tokensOut >= maxTokens;
+      if (!response.toolCalls.length) {
+        if (++emptyTurns >= 3) throw new ProviderError('BAD_RESPONSE', false, '模型连续三轮没有执行分析，请重试或切换模型。');
+        messages.push({ role: 'user', content: exhaustedTurn
+          ? '上一轮耗尽了输出额度。请缩小到一个角度，立即调用一次工具。已有证据就先创建一个节点，不要一次规划整张图。'
+          : '你没有调用工具。请继续阅读、创建符合镜头要求的节点，完成后调用 conclude。不要只用文字描述。' });
         continue;
       }
+      emptyTurns = 0;
 
       const results: Extract<ChatMessage['content'], unknown[]>[number][] = [];
       for (const call of response.toolCalls) {

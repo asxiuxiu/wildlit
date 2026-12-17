@@ -1,3 +1,4 @@
+import { Capture } from '../collection/Editor';
 import { useEffect, useState, type RefObject } from 'react';
 import { useUi } from '../store';
 
@@ -17,17 +18,17 @@ export function SelectionAsk({ scrollRef, bookId, chapterOrdinal }: { scrollRef:
     if (!host) return;
     const update = (): void => {
       const selection = window.getSelection();
-      const text = selection?.toString().replace(/\s+/g, ' ').trim() ?? '';
+      const text = selection?.toString().trim() ?? '';
       if (!selection || selection.rangeCount === 0 || text.length < 2 || !host.contains(selection.anchorNode)) { setAnchor(null); return; }
       const rect = selection.getRangeAt(0).getBoundingClientRect();
       const box = host.getBoundingClientRect();
-      setAnchor({ x: rect.left + rect.width / 2 - box.left, y: rect.top - box.top + host.scrollTop, quote: text });
+      setAnchor({ x: Math.max(95, Math.min(box.width - 95, rect.left + rect.width / 2 - box.left)), y: rect.top - box.top + host.scrollTop, quote: text });
     };
-    const onUp = (): void => { window.setTimeout(update, 0); };
+    const onUp = (event?: MouseEvent): void => { if (!(event?.target as HTMLElement | undefined)?.closest('.selection-ask, .modal-overlay')) window.setTimeout(update, 0); };
     const onKey = (event: KeyboardEvent): void => { if (event.key === 'Escape') setAnchor(null); else if (event.shiftKey) onUp(); };
     host.addEventListener('mouseup', onUp);
     host.addEventListener('keyup', onKey);
-    const onDown = (event: MouseEvent): void => { if (!(event.target as HTMLElement).closest('.selection-ask')) setAnchor(null); };
+    const onDown = (event: MouseEvent): void => { if (!(event.target as HTMLElement).closest('.selection-ask, .modal-overlay')) setAnchor(null); };
     document.addEventListener('mousedown', onDown);
     return () => { host.removeEventListener('mouseup', onUp); host.removeEventListener('keyup', onKey); document.removeEventListener('mousedown', onDown); };
   }, [scrollRef]);
@@ -51,6 +52,7 @@ export function SelectionAsk({ scrollRef, bookId, chapterOrdinal }: { scrollRef:
   };
   return (
     <div className="selection-ask" style={{ left: anchor.x, top: anchor.y }}>
+      <Capture passage={{ bookId, chapter: chapterOrdinal, quote: anchor.quote }} className="btn btn-sm" label="摘录" />
       <button type="button" className="btn btn-sm btn-primary" onClick={ask} data-testid="selection-ask" title="用自由提问分析这一段，发送前会让你确认">就这段提问</button>
     </div>
   );

@@ -1,3 +1,5 @@
+import { Capture } from '../../collection/Editor';
+import { READING_LABELS } from '@inkframe/shared';
 import { Icon } from '../../workbench/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import type { Conclusion, GraphEvidence, ModelRef, RunGraphResponse } from '@inkframe/shared';
@@ -160,7 +162,8 @@ export function NodeInspector({ graph, model, lensId, scope, loading, onCollapse
               {tab === 'detail' ? (
                 <>
                   {editing ? <NodeEditor node={node} types={types} onDone={() => setEditing(false)} /> : <p className="inspector-summary">{node.summary || <span className="meta">（摘要为空）</span>}</p>}
-                  {!editing && attrs.length > 0 ? <dl className="attr-list">{attrs.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{formatAttr(value)}</dd></div>)}</dl> : null}
+                  {!editing && attrs.length > 0 ? <dl className="attr-list">{attrs.map(([key, value]) => <div key={key}><dt>{READING_LABELS[key] ?? key}</dt><dd>{formatAttr(value)}</dd></div>)}</dl> : null}
+                  {!editing && <Capture kind="node" id={node.id} className="btn btn-sm" label="记下我的读法" />}
                   <ConclusionList node={node} onWrite={(item) => setWriting({ editing: item })} />
                   <button type="button" className="btn btn-sm" onClick={() => useUi.getState().setView({ kind: 'plan', reference: { bookId: graph.bookId, runId: node.runId, nodeId: node.id, title: node.title } })}>引用到我的构思</button>
                   <section className="inspector-section">

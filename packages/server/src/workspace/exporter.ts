@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Db } from '@inkframe/db';
-import { EXPORT_FORMAT_VERSION, SCENE_FIELDS, type ExportFormat, type ExportResult, type ImportResult } from '@inkframe/shared';
+import { PlanContentSchema, DialogueSchema, ReflectionInputSchema, REFLECTION_KINDS, EXPORT_FORMAT_VERSION, SCENE_FIELDS, type ExportFormat, type ExportResult, type ImportResult } from '@inkframe/shared';
 import { HttpError } from '../http';
 import { diag } from '../diagnostics';
 
@@ -45,6 +45,11 @@ const TABLES: readonly TableExport[] = [
   { table: 'artifact_version', columns: ['id', 'artifact_id', 'seq', 'snapshot', 'frozen', 'label', 'created_at'], transform: (row) => ({ ...row, label: row.frozen ? '定稿' : row.label }) },
   { table: 'feedback', columns: ['id', 'attempt_id', 'version_id', 'report', 'model_ref', 'status', 'error', 'created_at', 'ready_at'], transform: (row) => ({ ...row, model_ref: modelIdOnly(row.model_ref) }) },
   { table: 'method', columns: ['id', 'name', 'claim_md', 'applies_when', 'not_when', 'explanation', 'origin', 'source_kind', 'source_id', 'source_label', 'created_at', 'updated_at'] },
+  { table: 'writing_plan', columns: ['id', 'revision', 'content', 'updated_at'] },
+  { table: 'writing_plan_revision', columns: ['plan_id', 'revision', 'content', 'updated_at'] },
+  { table: 'reflection', columns: ['id', 'revision', 'content', 'updated_at'] },
+  { table: 'reflection_revision', columns: ['reflection_id', 'revision', 'content', 'updated_at'] },
+  { table: 'reflection_dialogue', columns: ['id', 'reflection_id', 'payload', 'at'] },
   { table: 'method_link', columns: ['method_id', 'kind', 'ref_id', 'label', 'book_id', 'created_at'] },
 ];
 
@@ -57,6 +62,7 @@ function scopeWhere(table: string, bookId: string | undefined): { where: string;
   if (table === 'method') return { where: bookId ? 'deleted_at IS NULL AND id IN (SELECT method_id FROM method_link WHERE book_id = ?)' : 'deleted_at IS NULL', args: bookId ? [bookId] : [] };
   if (table === 'method_link') return { where: bookId ? 'method_id IN (SELECT method_id FROM method_link WHERE book_id = ?) AND method_id IN (SELECT id FROM method WHERE deleted_at IS NULL)' : 'method_id IN (SELECT id FROM method WHERE deleted_at IS NULL)', args: bookId ? [bookId] : [] };
   if (!bookId) return { where: '1 = 1', args: [] };
+  if (table.startsWith('reflection') || table.startsWith('writing_plan')) return { where: '0', args: [] };
   const byBook: Record<string, string> = {
     book: 'id = ?', content: 'book_id = ?', block: 'book_id = ?', chapter: 'book_id = ?', run: 'book_id = ?', node: 'book_id = ?', edge: 'book_id = ?', thread: 'book_id = ?', conclusion: 'book_id = ?', exercise: 'book_id = ?',
     evidence: 'COALESCE(node_id IN (SELECT id FROM node WHERE book_id = ?), 0) OR COALESCE(edge_id IN (SELECT id FROM edge WHERE book_id = ?), 0)',
@@ -137,6 +143,26 @@ export function renderMarkdown(doc: ExportDoc): string {
       out.push('');
     }
   }
+  if (t.writing_plan?.length) {
+    out.push('## 我的构思', '');
+    for (const row of t.writing_plan) {
+      const plan = PlanContentSchema.parse(JSON.parse(String(row.content)));
+      out.push('### ' + plan.title, '');
+      for (const card of plan.cards) {
+        out.push('#### ' + card.title, '', card.notes, '');
+        for (const item of card.materials ?? []) out.push('- 参考 · ' + item.attribution + ' · ' + item.title);
+      }
+    }
+  }
+  if (t.reflection?.length) {
+    out.push('## 我的积累', '');
+    for (const row of t.reflection) {
+      const item = ReflectionInputSchema.parse(JSON.parse(String(row.content)));
+      out.push('### ' + item.title, REFLECTION_KINDS[item.kind] + ' · ' + item.tags.join('、'), '', item.body, item.exception, item.application);
+      for (const link of item.connections) out.push('- ' + link.attribution + ' · ' + link.title + '　' + link.excerpt);
+      out.push('');
+    }
+  }
   if ((t.method ?? []).length > 0) {
     out.push('## 方法', '');
     for (const method of t.method ?? []) {
@@ -212,8 +238,13 @@ export function importExport(db: Db, path: string, onImported: (bookIds: string[
   }
   const t = (table: string): Row[] => doc.tables[table] ?? [];
 
+  try {
+    for (const row of [...t('writing_plan'), ...t('writing_plan_revision')]) PlanContentSchema.parse(JSON.parse(String(row.content)));
+    for (const row of [...t('reflection'), ...t('reflection_revision')]) ReflectionInputSchema.parse(JSON.parse(String(row.content)));
+    for (const row of t('reflection_dialogue')) DialogueSchema.parse(JSON.parse(String(row.payload)));
+  } catch { throw invalid('构思、积累或讨论格式错误'); }
   const conflicts: string[] = [];
-  for (const [table, label] of [['book', '书'], ['exercise', '练习'], ['method', '方法']] as const) {
+  for (const [table, label] of [['book', '书'], ['exercise', '练习'], ['method', '方法'], ['reflection', '积累'], ['writing_plan', '构思']] as const) {
     for (const row of t(table)) if (db.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).get(row.id)) conflicts.push(`${label}「${String(row.title ?? row.name ?? row.id)}」`);
   }
   if (conflicts.length > 0) throw new HttpError(409, 'IMPORT_CONFLICT', `这些内容已在当前工作区：${conflicts.slice(0, 5).join('、')}${conflicts.length > 5 ? ' 等' : ''}`);

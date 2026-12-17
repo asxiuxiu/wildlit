@@ -1,4 +1,5 @@
 import type {
+  Reflection, ReflectionInput, ReflectionDetail, Material, MaterialKind, PassageInput, PassageLocation, Dialogue, DialogueInput,
   BackupSummary,
   CreateBackupResponse,
   DiagnosticsSummary,
@@ -204,6 +205,17 @@ export const api = {
   stopBookOutline: (id: string) => request(`/v1/books/${encodeURIComponent(id)}/outline/stop`, { method: 'POST' }),
   getOutlineStage: (id: string, from: number, to: number) => request<{ analysis: import('@inkframe/shared').OutlineStage; stale: boolean } | null>(`/v1/books/${encodeURIComponent(id)}/outline/stage?from=${from}&to=${to}`),
   analyzeOutlineStage: (id: string, from: number, to: number) => request(`/v1/books/${encodeURIComponent(id)}/outline/stage`, { method: 'POST', body: JSON.stringify({ from, to }) }),
+  listReflections: (limit?: number) => request<Reflection[]>('/v1/reflections' + (limit ? '?limit=' + limit : '')),
+  reflection: (id: string) => request<ReflectionDetail>('/v1/reflections/' + encodeURIComponent(id)),
+  saveReflection: (content: ReflectionInput, base?: Reflection) => base
+    ? request<Reflection>('/v1/reflections/' + encodeURIComponent(base.id), json('PUT', { content, revision: base.revision }))
+    : request<Reflection>('/v1/reflections', json('POST', content)),
+  deleteReflection: (note: Reflection) => request<{ ok: true }>(`/v1/reflections/${encodeURIComponent(note.id)}?revision=${note.revision}`, { method: 'DELETE' }),
+  discussReflection: (id: string, input: DialogueInput, signal: AbortSignal) => request<Dialogue>('/v1/reflections/' + encodeURIComponent(id) + '/discuss', { ...json('POST', input), signal }),
+  materials: (q: string, kind?: MaterialKind) => request<Material[]>('/v1/materials?' + new URLSearchParams({ q, ...(kind ? { kind } : {}) })),
+  material: (kind: MaterialKind, id: string) => request<Material>('/v1/materials/' + kind + '/' + encodeURIComponent(id)),
+  resolveMaterials: (items: Material[]) => request<Array<Material | null>>('/v1/materials/resolve', json('POST', items)),
+  passage: (input: PassageInput, saved?: Material) => request<PassageLocation>('/v1/materials/passage', json('POST', { ...saved, ...input })),
   listPlans: () => request<import('@inkframe/shared').PlanListItem[]>('/v1/plans'),
   getPlan: (id: string, revision?: number) => request<import('@inkframe/shared').Plan>(`/v1/plans/${encodeURIComponent(id)}${revision ? `?revision=${revision}` : ''}`),
   createPlan: (content: import('@inkframe/shared').PlanContent) => request<import('@inkframe/shared').Plan>('/v1/plans', { method: 'POST', body: JSON.stringify(content) }),
@@ -421,8 +433,9 @@ export const api = {
 
   deleteConclusion: (id: string) => request<{ ok: boolean; promoted: string | null }>(`/v1/conclusions/${encodeURIComponent(id)}`, json('DELETE')),
 
-  exerciseDraft: (source: { sourceKind: 'node' | 'conclusion' | 'method'; sourceId: string; nodeIds?: string[] }) => {
+  exerciseDraft: (source: { sourceKind: 'node' | 'conclusion' | 'method' | 'lens'; sourceId: string; nodeIds?: string[]; reflectionId?: string }) => {
     const params = new URLSearchParams({ sourceKind: source.sourceKind, sourceId: source.sourceId });
+    if (source.reflectionId) params.set('reflectionId', source.reflectionId);
     if (source.nodeIds && source.nodeIds.length > 1) params.set('nodeIds', source.nodeIds.join(','));
     return request<ExerciseDraft>(`/v1/exercises/draft?${params.toString()}`);
   },

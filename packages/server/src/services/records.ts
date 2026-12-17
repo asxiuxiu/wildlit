@@ -37,6 +37,9 @@ export function getRecords(repos: Repos, limit = 30): RecordsResponse {
   for (const method of methods) {
     recent.push({ kind: 'method', id: String(method.id), title: `方法 · ${String(method.name)}`, detail: '用户方法', at: String(method.updated_at), bookId: null, runId: null, exerciseId: null, attemptId: null, methodId: String(method.id) });
   }
+  const reflections = db.prepare(`SELECT id, revision, json_extract(content, '$.title') title, updated_at FROM reflection ORDER BY updated_at DESC LIMIT ?`).all(limit) as Raw[];
+  for (const item of reflections) recent.push({ kind: 'reflection', id: String(item.id), title: '积累 · ' + String(item.title), detail: '第 ' + Number(item.revision) + ' 版', at: String(item.updated_at), bookId: null, runId: null, exerciseId: null, attemptId: null, methodId: null });
+  for (const plan of repos.plans.list().slice(0, limit)) recent.push({ kind: 'plan', id: plan.id, title: '构思 · ' + plan.title, detail: '第 ' + plan.revision + ' 版', at: plan.updatedAt, bookId: null, runId: null, exerciseId: null, attemptId: null, methodId: null });
   const reading = db.prepare('SELECT p.book_id, p.chapter_ordinal, p.updated_at, b.title FROM read_position p JOIN book b ON b.id = p.book_id ORDER BY p.updated_at DESC LIMIT ?').all(limit) as Raw[];
   for (const item of reading) {
     recent.push({ kind: 'reading', id: String(item.book_id), title: `阅读 · ${String(item.title)}`, detail: `读到第 ${Number(item.chapter_ordinal)} 章`, at: String(item.updated_at), bookId: String(item.book_id), runId: null, exerciseId: null, attemptId: null, methodId: null });

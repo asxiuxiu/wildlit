@@ -196,10 +196,9 @@ describe('备份与恢复', () => {
     const db = openSqlite(join(context.dataDir, 'inkframe.db'));
     db.prepare('DELETE FROM schema_migration WHERE version = ?').run(known);
     db.close();
-    // 最新一个迁移给 source 加 headers 列，重放前先把列移除
+    // 在临时测试库中还原 v14 的表结构，验证旧工作区升级。
     const raw = openSqlite(join(context.dataDir, 'inkframe.db'));
-    const columns = raw.prepare('PRAGMA table_info(source)').all() as Array<{ name: string }>;
-    if (columns.some((column) => column.name === 'headers')) raw.exec('ALTER TABLE source DROP COLUMN headers');
+    raw.exec('DROP INDEX idx_passage_offset; DROP TABLE reflection_dialogue; DROP TABLE reflection_revision; DROP TABLE reflection;');
     raw.close();
     const again = await serve(context.dataDir);
     const auto = readdirSync(backupDir).filter((name) => name.includes(`pre-migrate-v${known - 1}`));
