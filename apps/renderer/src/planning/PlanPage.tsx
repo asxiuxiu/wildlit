@@ -145,6 +145,7 @@ function PlanEditor({ plan, cardId, reference, material }: { material?: Material
 
   return <div className="page plan-page" data-testid="plan-page">
     <div className="page-heading"><div><h1 title={plan.title}>{plan.title}</h1><p>本地构思 · 版本 {plan.revision}</p></div><div className="row-actions">
+      <button type="button" className="btn" onClick={() => setView({ kind: 'studio', purpose: 'plan', planId: plan.id, back: useUi.getState().view })}>讨论这部作品</button>
       <button type="button" className="btn" onClick={() => setView({ kind: 'plan' })}>全部构思</button>
       <label className="plan-history"><span className="meta">版本</span><select className="select" aria-label="回看版本" value={showVersion ?? ''} onChange={(event) => setShowVersion(event.target.value ? Number(event.target.value) : null)}><option value="">当前版</option>{Array.from({ length: Math.min(plan.revision - 1, 100) }, (_, index) => plan.revision - index - 1).map((value) => <option value={value} key={value}>{value}</option>)}</select></label>
       {version.data && viewing ? <button type="button" className="btn" disabled={busy} onClick={async () => { if (await save(version.data!)) setShowVersion(null); }}>设为新版本</button> : null}

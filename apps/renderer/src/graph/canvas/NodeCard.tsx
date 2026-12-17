@@ -48,7 +48,7 @@ function NodeCardImpl({ data, selected }: NodeProps<NodeCardNode>) {
           : <OriginTag origin={node.origin} />}
       </div>
       <div className="node-card-title" title={node.title}>{node.title}</div>
-      {data.planning ? <div className="meta">{node.summary ? `笔记 · ${node.summary.length} 字` : '待补充笔记'}</div> : <div className="node-card-bottom">
+      {data.planning ? <div className="meta">{node.type === 'idea' ? node.summary : node.summary ? `笔记 · ${node.summary.length} 字` : '待补充笔记'}</div> : <div className="node-card-bottom">
         {node.incomplete ? <span className="state-tag" data-axis="incomplete">未完成</span> : <ReviewTag review={node.review} />}
         <ValidityTag validity={node.validity} />
         {node.conclusionCount > 0 ? <span className="state-tag" data-axis="origin" data-value="user" title={`有我的结论 ${node.conclusionCount} 条`} data-testid="card-mine"><StateGlyph kind="dot" />我</span> : null}

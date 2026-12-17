@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Repos } from '@inkframe/db';
 import type { Attempt, Exercise, ExerciseDraft, Feedback, OpeningContent } from '@inkframe/shared';
-import { bootstrap } from '../src/main';
+import { bootstrap } from './legacyServer';
 import { commitInspection, inspectFile } from '../src/services/library';
 import { createInMemoryBackend, setSecretsBackend } from '../src/secrets';
 import { locateInBook } from '../src/services/nodeEdit';

@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { api, noHorizontalOverflow, prepareAnalyzed, shots, size } from './helpers';
 
-test('方法：从结论保存方法、缺项拒绝、AI 建议只进草稿区、采纳时表单为空、从方法发起练习与分析', async () => {
+test('方法：从结论保存方法、缺项拒绝、AI 建议只进草稿区、采纳时表单为空、从方法发起分析', async () => {
   test.setTimeout(120_000);
   const prepared = await prepareAnalyzed('methods');
   const { app, win } = prepared;
@@ -47,6 +47,7 @@ test('方法：从结论保存方法、缺项拒绝、AI 建议只进草稿区�
 
     // 草稿区与已保存区分开；采纳并编辑时表单为空（不预填）
     await win.getByRole('button', { name: '积累', exact: true }).click();
+    await win.getByRole('button', { name: '记录与方法', exact: true }).click();
     await win.getByRole('button', { name: '方法', exact: true }).click();
     await expect(win.getByTestId('method-list')).toContainText('我的方法 · 1');
     await expect(win.getByTestId('drafts-panel').getByTestId('method-draft')).toContainText('计数期待');
@@ -59,15 +60,12 @@ test('方法：从结论保存方法、缺项拒绝、AI 建议只进草稿区�
     await noHorizontalOverflow(win);
     await size(app, 1440, 900);
 
-    // 验收 4：从方法发起练习——预填目标与关注点，仍需确认
+    // 历史方法仍可访问，不能再生成练习。
     await win.getByRole('button', { name: '积累', exact: true }).click();
+    await win.getByRole('button', { name: '记录与方法', exact: true }).click();
     await win.getByRole('button', { name: '方法', exact: true }).click();
     await win.locator('.method-card', { hasText: '计数期待' }).click();
-    await win.getByTestId('method-practice').click();
-    await expect(win.getByTestId('create-source')).toHaveText('方法 · 计数期待');
-    await expect(win.getByTestId('create-goal')).toHaveValue(/计数期待.*计数和主线无关/);
-    expect((await api<unknown[]>(win, 'GET', '/v1/exercises')).data).toHaveLength(0);
-    await win.getByRole('button', { name: '取消' }).click();
+    await expect(win.getByTestId('method-practice')).toHaveCount(0);
 
     // 从方法发起分析：预选镜头与章节，仍走完整确认
     await win.getByTestId('method-analyze').click();

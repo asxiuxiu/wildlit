@@ -6,13 +6,12 @@ import type { MethodDetail, MethodLink, MethodSourceKind } from '@inkframe/share
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { api, ApiError } from '../lib/api';
 import { useGraphUi } from '../graph/state';
-import { openCreateExercise } from '../practice/start';
 import { useUi } from '../store';
 import { Mochi } from '../workbench/Mochi';
 import { DraftCard } from './MethodEditor';
 import { invalidateMethods, openMethodEditor, useMethod, useMethodDrafts, useMethods, type MethodFilter } from './data';
 
-const SOURCE_LABELS: Record<MethodSourceKind, string> = { conclusion: '用户结论', thread: '讨论整理', review: '练习复盘', manual: '直接新建' };
+const SOURCE_LABELS: Record<MethodSourceKind, string> = { conclusion: '用户结论', thread: '讨论整理', review: '历史摘录', manual: '直接新建' };
 
 const useMethodFilter = create<{ filter: MethodFilter; set: (patch: MethodFilter) => void }>((set) => ({
   filter: {},
@@ -38,12 +37,12 @@ export function MethodFilters() {
   return (
     <div className="sidebar method-filters" data-testid="method-filters">
       <div className="panel-head"><span>方法筛选</span></div>
-      <div className="practice-sidebar-scroll">
+      <div className="method-sidebar-scroll">
         <label className="form-field">
           <span>搜索方法</span>
           <input className="input" value={text} placeholder="名称、主张或条件" onChange={(event) => setText(event.target.value)} data-testid="method-search" />
         </label>
-        <section className="practice-block">
+        <section className="method-block">
           <h3>来源</h3>
           <div className="filter-options" role="radiogroup" aria-label="按来源筛选">
             <button type="button" className="filter-option" aria-pressed={!filter.sourceKind} onClick={() => choose({ sourceKind: '' })}>全部<span className="meta mono">{all.data?.length ?? 0}</span></button>
@@ -53,7 +52,7 @@ export function MethodFilters() {
           </div>
         </section>
         {(books.data ?? []).length > 0 ? (
-          <section className="practice-block">
+          <section className="method-block">
             <h3>关联书籍</h3>
             <div className="filter-options" role="radiogroup" aria-label="按书筛选">
               <button type="button" className="filter-option" aria-pressed={!filter.bookId} onClick={() => choose({ bookId: '' })}>全部书</button>
@@ -81,7 +80,7 @@ function MethodList() {
   return (
     <div className="page method-list-page" data-testid="method-list">
       <div className="page-heading">
-        <div><button type="button" className="btn-text" onClick={() => setView({ kind: 'collection' })}>‹ 全部积累</button><h1>方法</h1><p>从结论、讨论和练习复盘里沉淀下来的写法，每条都带适用与不适用条件。</p></div>
+        <div><button type="button" className="btn-text" onClick={() => setView({ kind: 'collection' })}>‹ 全部积累</button><h1>方法</h1><p>从结论和讨论中留下的写法，每条都带适用与不适用条件。</p></div>
         <button type="button" className="btn btn-primary" onClick={() => openMethodEditor({ source: { kind: 'manual' } })} data-testid="method-new">新建方法</button>
       </div>
       {methods.isLoading ? <section className="panel"><div className="list-skeleton">{[80, 60, 70].map((width) => <div key={width} className="skeleton" style={{ width: `${width}%`, height: 48 }} />)}</div></section> : null}
@@ -91,7 +90,7 @@ function MethodList() {
           <Mochi />
           <div>
             <h2>{filtered ? '没有符合筛选的方法' : '还没有方法'}</h2>
-            <p>{filtered ? '换个关键词或来源试试。' : '在卡片的「我的结论」、讨论里或练习的复盘下点「存为方法」，写清主张、不适用条件和你自己的解释，就会出现在这里。'}</p>
+            <p>{filtered ? '换个关键词或来源试试。' : '在卡片的「我的结论」或讨论里点「存为方法」，写清主张、不适用条件和你自己的解释，就会出现在这里。'}</p>
             {!filtered ? <button type="button" className="btn" onClick={() => setView({ kind: 'library' })}>去书库</button> : null}
           </div>
         </section>
@@ -103,7 +102,7 @@ function MethodList() {
             <button key={method.id} type="button" className="method-card" onClick={() => setView({ kind: 'method', methodId: method.id })} data-testid={`method-card-${method.id}`}>
               <span className="method-card-name">{method.name}</span>
               <span className="method-card-claim">{method.claim}</span>
-              <span className="meta">{method.bookCount} 本书 · {method.exerciseCount} 次练习 · {method.caseCount} 个案例</span>
+              <span className="meta">{method.bookCount} 本书 · {method.caseCount} 个案例</span>
               <span className="method-source-tag">{SOURCE_LABELS[method.source.kind]}</span>
             </button>
           ))}
@@ -113,17 +112,16 @@ function MethodList() {
   );
 }
 
-/** 打开一个关联案例：节点回到分析现场并选中，练习打开作答页 */
+/** 打开一个关联案例：节点回到分析现场并选中，旧版摘录只读 */
 function openCase(link: MethodLink): void {
   const { setView } = useUi.getState();
-  if (link.kind === 'exercise') { setView({ kind: 'practice', exerciseId: link.refId }); return; }
   if (link.runId && link.bookId) {
     if (link.nodeId) useGraphUi.setState({ selection: link.nodeId, inspectorTab: 'detail' });
     setView({ kind: 'analysis', bookId: link.bookId, runId: link.runId });
   }
 }
 
-const KIND_LABEL: Record<MethodLink['kind'], string> = { conclusion: '结论', exercise: '练习', node: '卡片', book: '书' };
+const KIND_LABEL: Record<MethodLink['kind'], string> = { conclusion: '结论', exercise: '历史摘录', node: '卡片', book: '书' };
 
 function AnalyzeButton({ method }: { method: MethodDetail }) {
   const [open, setOpen] = useState(false);
@@ -159,7 +157,7 @@ function AnalyzeButton({ method }: { method: MethodDetail }) {
   );
 }
 
-/** 方法详情：主张、条件、我的解释、按书分组的关联案例；从方法发起分析或练习 */
+/** 方法详情：主张、条件、我的解释、按书分组的关联案例；从方法发起分析 */
 function MethodDetailView({ methodId }: { methodId: string }) {
   const method = useMethod(methodId);
   const setView = useUi((state) => state.setView);
@@ -196,7 +194,7 @@ function MethodDetailView({ methodId }: { methodId: string }) {
                     {group.links.map((link) => (
                       <li key={`${link.kind}:${link.refId}`} className="case-row">
                         <span className="case-kind">{KIND_LABEL[link.kind]}</span>
-                        <button type="button" className="case-label" onClick={() => openCase(link)} disabled={link.kind !== 'exercise' && !link.runId} title={link.kind !== 'exercise' && !link.runId ? '来源已删除' : '打开'}>{link.label}</button>
+                        {link.kind === 'exercise' ? <span className="case-label">{link.label}</span> : <button type="button" className="case-label" onClick={() => openCase(link)} disabled={!link.runId} title={!link.runId ? '来源已删除' : '打开'}>{link.label}</button>}
                         <button type="button" className="btn-text" aria-label={`取消关联 ${link.label}`} onClick={() => void unlink(link)}>取消关联</button>
                       </li>
                     ))}
@@ -208,16 +206,15 @@ function MethodDetailView({ methodId }: { methodId: string }) {
         </section>
         <section className="method-section"><h3>来源</h3><p className="meta">{data.source.label}</p></section>
       </div>
-      <div className="attempt-foot">
-        <span className="meta">从方法出发仍要确认范围与练习定义</span>
+      <div className="method-foot">
+        <span className="meta">分析前可以调整范围</span>
         <span className="spacer" />
         <AnalyzeButton method={data} />
-        <button type="button" className="btn btn-primary" onClick={() => openCreateExercise({ sourceKind: 'method', sourceId: data.id })} data-testid="method-practice">用它练习</button>
       </div>
       {removing ? (
         <ConfirmDialog
           title={`删除方法「${data.name}」？`}
-          message="方法会从方法库移除；它关联的结论、练习和书都不受影响。"
+          message="方法会从方法库移除；它关联的结论和书都不受影响。"
           confirmLabel="删除"
           danger
           onCancel={() => setRemoving(false)}

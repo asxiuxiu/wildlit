@@ -1,13 +1,23 @@
 import { z } from 'zod';
 
 export const READING_LABELS: Record<string, string> = {
+  listener: '说给谁听', risk: '不便明说的风险', motif: '细节变化', boundary: '推断边界', leverage: '话语筹码', shift: '主动权变化', promise: '等待的结果', resolution: '回应程度',
+  term: '词语', category: '类别', context: '使用语境', usage: '写作运用',
+  scene: '具体场景', signal: '透露的信息', technique: '表达手法',
+  mode: '切入方式', skipped: '略去的信息', appearsAt: '出场时机', readerKnows: '读者已知', unknown: '尚未揭示',
+  want: '人物欲望', obstacle: '阻碍', stakes: '成败代价', opponent: '对手', trigger: '导火索', escalation: '冲突升级',
+  what: '交代的信息', embeddedIn: '融入方式', disrupted: '是否打断叙事', readerWantsToKnow: '读者疑问',
+  formedAt: '形成时机', strength: '期待强度', chapter: '章节', hookType: '钩子类型', pull: '追读动力',
+  role: '章节作用', beats: '关键情节', endState: '章末局面', time: '时间', place: '地点',
+  goal: '目标', turn: '转折', result: '结果', aftermath: '后续影响', mechanism: '作用机制',
+  condition: '成立条件', uncertainty: '疑点', confidence: '把握程度',
   observation: '文本细节', interpretation: '一种读法', alternative: '另一种可能', inquiry: '问问自己', transfer: '换个故事',
 };
 export const REFLECTION_KINDS = { insight: '认知', question: '命题', material: '素材' } as const;
-export const REFLECTION_ORIGINS = { life: '生活观察', thought: '个人思考', reading: '阅读笔记', review: '练习复盘' } as const;
+export const REFLECTION_ORIGINS = { life: '生活观察', thought: '个人思考', reading: '阅读笔记', review: '历史摘录' } as const;
 export const STANCES = { open: '还在想', agree: '暂时认同', doubt: '有疑问', revise: '改变了看法' } as const;
 export const CONNECTIONS = { related: '联想', supports: '支持', challenges: '反例', contrast: '对照' } as const;
-export const MATERIAL_KINDS = { reflection: '积累', method: '方法', conclusion: '我的结论', node: '拆书卡片', review: '练习复盘', passage: '原文摘录' } as const;
+export const MATERIAL_KINDS = { reflection: '积累', method: '方法', conclusion: '我的结论', node: '拆书卡片', review: '历史摘录', passage: '原文摘录' } as const;
 export const MaterialKindSchema = z.enum(['reflection', 'method', 'conclusion', 'node', 'review', 'passage']);
 export type MaterialKind = z.infer<typeof MaterialKindSchema>;
 export const MaterialSchema = z.object({

@@ -1,3 +1,8 @@
+.studio-home { flex:none; margin:0 8px 16px; }
+.studio-home-entries { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr)); }
+.studio-home-entries > div { display:flex; flex-wrap:wrap; }
+.studio-home-entries .desk-row { flex: 1 1 165px; justify-content:center; border-top:none; }
+.studio-home-entries strong { color:var(--if-accent); }
 .desk { width: 100%; max-width: 1320px; margin-inline: auto; }
 .desk-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(270px, 1fr); align-items: start; gap: 16px; padding: 0 8px 16px; }
 .desk .panel-head .select { max-width: 65%; font-weight: 400; min-height: 28px; }

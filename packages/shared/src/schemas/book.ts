@@ -65,3 +65,16 @@ export const BookSummarySchema = z.object({
   readPosition: ReadPositionSchema.nullable(),
 });
 export type BookSummary = z.infer<typeof BookSummarySchema>;
+
+/** 按书查找已保存的线索。只返回摘要与定位键，不展开其他书或私密对话。 */
+export const BookIndexSchema = z.object({
+  terms: z.array(z.object({
+    nodeId: z.string(), runId: z.string(), term: z.string(), category: z.string(), context: z.string(), usage: z.string(),
+    quote: z.string().nullable(), chapter: z.number().int().nullable(),
+  })),
+  discussions: z.array(z.object({
+    nodeId: z.string(), runId: z.string(), title: z.string(), messages: z.number().int(), at: z.string(),
+  })),
+  notes: z.array(z.object({ topic: z.boolean().optional(), id: z.string(), title: z.string(), updatedAt: z.string() })),
+});
+export type BookIndex = z.infer<typeof BookIndexSchema>;

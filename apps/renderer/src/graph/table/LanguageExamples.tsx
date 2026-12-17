@@ -30,7 +30,8 @@ export function LanguageExamples({ bookId, runId, graph, initialScrollTop, onOpe
   const examplesByNode = useMemo(() => {
     const byNode = new Map<string, string[]>();
     for (const edge of graph.edges) {
-      if (edge.type === 'illustrates') byNode.set(edge.from, [...(byNode.get(edge.from) ?? []), edge.to]);
+      byNode.set(edge.from, [...(byNode.get(edge.from) ?? []), edge.to]);
+      byNode.set(edge.to, [...(byNode.get(edge.to) ?? []), edge.from]);
     }
     return byNode;
   }, [graph.edges]);

@@ -1,4 +1,4 @@
-import { READING_LABELS } from '@inkframe/shared';
+import { attrName, attrValue } from './attributes';
 import { modifier } from '../../lib/shortcut';
 import { useMemo, useState } from 'react';
 import { NODE_SUMMARY_MAX, NODE_TITLE_MAX, NODE_TITLE_MIN, type AttrField, type GraphNode, type LensTypesResponse, type PatchNodeRequest } from '@inkframe/shared';
@@ -119,12 +119,12 @@ export function NodeEditor({ node, types, onDone }: NodeEditorProps) {
       {fields.length > 0 ? (
         <fieldset className="attr-editor">
           <legend>属性</legend>
-          {fields.map((field) => (
+          {fields.map((field, index) => (
             <label key={field.key} className="attr-field">
-              <span className="mono">{READING_LABELS[field.key] ?? field.key}</span>
+              <span>{attrName(field.key, index)}</span>
               {field.kind === 'enum' ? (
                 <select className="select" value={String(attrs[field.key] ?? '')} onChange={(event) => setAttrs({ ...attrs, [field.key]: event.target.value })}>
-                  {(field.options ?? []).map((option) => <option key={option} value={option}>{option}</option>)}
+                  {(field.options ?? []).map((option) => <option key={option} value={option}>{attrValue(field.key, option)}</option>)}
                 </select>
               ) : field.kind === 'boolean' ? (
                 <input type="checkbox" checked={attrs[field.key] === true} onChange={(event) => setAttrs({ ...attrs, [field.key]: event.target.checked })} />

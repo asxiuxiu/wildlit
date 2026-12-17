@@ -33,7 +33,8 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
   const pendingOffset = useRef(0);
   const pendingHighlight = useRef<Omit<Highlight, 'key'> | null>(null);
   const evidenceMode = useGraphUi((state) => state.evidenceFocus !== null);
-  const checkingSource = useGraphUi((state) => state.stack.length > 0);
+  const visiting = useUi(s => s.view.kind === 'reader' && !!s.view.returnTo);
+  const checkingSource = useGraphUi((state) => state.stack.length > 0) || visiting;
   const lastSaved = useRef('');
   const saveTimer = useRef<number | undefined>(undefined);
 

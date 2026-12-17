@@ -232,6 +232,7 @@ export function registerRunRoutes(router: Router, ctx: AppContext): void {
       id: run.id,
       lensId: run.lensId,
       lensVersion: run.lensVersion,
+      scope: RunScopeSchema.parse(JSON.parse(run.scope)),
       depth: run.depth,
       question: run.question,
       target: targetOf(run.targetNodeId),

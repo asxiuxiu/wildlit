@@ -5,7 +5,7 @@ import { queryClient } from './lib/queryClient';
 import './styles/tokens.css';
 import './styles/analysis.css';
 import './styles/discussion.css';
-import './styles/practice.css';
+import './styles/workspace-controls.css';
 import './styles/methods.css';
 import './styles/settings.css';
 

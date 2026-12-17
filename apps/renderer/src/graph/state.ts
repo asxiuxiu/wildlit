@@ -14,7 +14,7 @@ export interface EvidenceFocus {
   index: number;
 }
 
-export type InspectorTab = 'detail' | 'evidence' | 'discuss' | 'revisions' | 'practice';
+export type InspectorTab = 'detail' | 'evidence' | 'discuss' | 'revisions';
 
 interface GraphUiState {
   /** 检查器当前标签：放在这里，跳到原文再返回时能回到同一标签 */
@@ -30,7 +30,7 @@ interface GraphUiState {
   setView: (view: ViewKey) => void;
   selection: string | null;
   select: (id: string | null) => void;
-  /** 图谱多选（Ctrl/Cmd+点击），用来「以所选节点组成练习」 */
+  /** 图谱多选（Ctrl/Cmd+点击），可把所选卡片一起带入积累 */
   picks: string[];
   togglePick: (id: string) => void;
   clearPicks: () => void;

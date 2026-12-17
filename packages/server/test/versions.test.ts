@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ArtifactVersion, ArtifactVersionDetail, Attempt, Comparison, Exercise, ExerciseDraft, Feedback, OpeningContent, ProseContent, RecoveryItem } from '@inkframe/shared';
-import { bootstrap } from '../src/main';
+import { bootstrap } from './legacyServer';
 import { commitInspection, inspectFile } from '../src/services/library';
 import { locateInBook } from '../src/services/nodeEdit';
 import { feedbackInFlight } from '../src/services/practice';

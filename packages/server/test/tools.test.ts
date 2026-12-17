@@ -127,6 +127,27 @@ describe('参数错误说明', () => {
 });
 
 describe('create_edge 每对节点一条', () => {
+  it('按镜头和方向校验语料关系，允许不连，拒绝跨运行、空解释和用例证代替具体解释', async () => {
+    const { createEdge } = await import('../src/agent/tools/createEdge');
+    const lens = (await import('../../core/src/lens/builtins/atmosphere.json')).default;
+    const ctx = setup();
+    const { repos, bookId, scope } = ctx;
+    repos.lens.insert({ key: lens.key, version: lens.version, name: lens.name, spec: JSON.stringify(lens), builtin: true });
+    const outside = repos.nodes.insert({ runId: ctx.runId, bookId, type: 'opening_mode', title: '另一轮', summary: '另一轮的分析', attrs: '{}' });
+    ctx.runId = repos.runs.insert({ bookId, lensId: repos.lens.getByKey(lens.key, lens.version)!.id, lensVersion: lens.version, scope: JSON.stringify(scope), modelRef: '{}' }).id;
+    const add = (type: string, title: string) => repos.nodes.insert({ runId: ctx.runId, bookId, type, title, summary: '接待方式', attrs: '{}' }).id;
+    const from = add('language_example', '给您留着');
+    const to = add('atmosphere_mechanism', '话语暗示待遇');
+    const note = '提前留房暗示客人受到优待';
+    expect(createEdge(ctx, { from, to, type: 'causes', note }).ok).toBe(false);
+    expect(createEdge(ctx, { from: outside.id, to, type: 'contrasts', note }).ok).toBe(false);
+    expect(createEdge(ctx, { from: to, to: from, type: 'illustrates', note }).ok).toBe(false);
+    expect(createEdge(ctx, { from, to, type: 'illustrates', note: '例证' }).ok).toBe(false);
+    expect(parseToolInput('create_edge', JSON.stringify({ from, to, type: 'signals', note: ' ' }), {}).ok).toBe(false);
+    expect(repos.edges.listByRun(ctx.runId)).toHaveLength(0);
+    expect(createEdge(ctx, { from, to, type: 'signals', note }).ok).toBe(true);
+    expect(createEdge(ctx, { from: add('language_example', '甲字号厢房'), to, type: 'illustrates', note: '用房号的顺序示范场所等级' }).ok).toBe(true);
+  });
   it('同一对节点再连另一种关系或反方向时拒绝，并说明已有关系；完全相同的仍返回已有 id', async () => {
     const { createEdge } = await import('../src/agent/tools/createEdge');
     const ctx = setup();

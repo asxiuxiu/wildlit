@@ -1,3 +1,4 @@
+export * from './discussion/topic';
 export * from './domain/book';
 export * from './domain/block';
 export * from './domain/chapter';
@@ -74,7 +75,7 @@ export type {
   ChapterHookAttrs,
 } from './lens/nodeTypes';
 
-export { RELATION_TYPE_REGISTRY, getRelationType, isValidRelationType } from './lens/relationTypes';
+export { RELATION_TYPE_REGISTRY, getRelationType, isValidRelationType, relationIssue } from './lens/relationTypes';
 export type { RelationTypeDef } from './lens/relationTypes';
 
 export { stableHash, contentHash, childrenHash, CHILD_RELATION } from './graph/validity';

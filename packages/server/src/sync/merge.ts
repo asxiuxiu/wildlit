@@ -1,3 +1,5 @@
+import { scrubTopic } from '@inkframe/core';
+import { TopicSchema } from '@inkframe/shared';
 import { createHash } from 'node:crypto';
 
 /**
@@ -98,6 +100,23 @@ export function mergeRows(input: MergeInput): MergeResult {
       if (decision.row) out[key] = decision.row;
     }
     merged[table] = out;
+  }
+  // 墓碑取并集。旧设备上的修改不能复活已清理的内容或引用。
+  if (tables.has('topic_erasure')) {
+    const erased = merged.topic_erasure ??= {};
+    for (const scope of [input.local, input.remote]) for (const [id, marker] of Object.entries(scope.topic_erasure ?? {})) {
+      if (!erased[id] || marker.purge === 1) erased[id] = marker;
+      if (merged.topic) delete merged.topic[id];
+    }
+    for (const [key, row] of Object.entries(merged.topic ?? {})) {
+      const topic = TopicSchema.parse(JSON.parse(String(row.content)));
+      let changed = false;
+      for (const [id, marker] of Object.entries(erased)) if (marker.purge === 1 && scrubTopic(topic, id)) changed = true;
+      if (changed) {
+        topic.revision += 1;
+        merged.topic![key] = { ...row, revision: topic.revision, content: JSON.stringify(topic) };
+      }
+    }
   }
   repairForeignKeys(merged, input.local, input.remote, input.foreignKeys ?? []);
 

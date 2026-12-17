@@ -151,7 +151,7 @@ export function AnalysisIndex({ onSelect }: { onSelect?: () => void }) {
         <Modal title="删除这条分析记录？" width={440} onClose={() => { if (!remove.isPending) setRemoving(null); }}>
           <div className="modal-body">
             <p style={{ overflowWrap: 'anywhere' }}>{describe(removing)}</p>
-            <p>本次分析的卡片、关系、证据、讨论和你的结论都会删除，无法撤销。原文、其他分析和已创建的练习会保留。</p>
+            <p>本次分析的卡片、关系、证据、讨论和你的结论都会删除，无法撤销。原文、其他分析和已保存的引用摘录会保留。</p>
             {remove.error ? <p className="field-error" role="alert">{remove.error.message} 请重试或取消。</p> : null}
           </div>
           <div className="modal-actions">

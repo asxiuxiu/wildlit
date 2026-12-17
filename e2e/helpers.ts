@@ -86,13 +86,3 @@ export async function prepareAnalyzed(prefix: string, env: Record<string, string
   await expect.poll(async () => (await api<{ status: string }>(win, 'GET', `/v1/runs/${run.runId}`)).data.status, { timeout: 60_000 }).toBe('done');
   return { dataDir, model, app, win, sourceId: source.id, runId: run.runId, bookId };
 }
-
-/** 经接口从一个节点建练习并开始第 1 轮（新建练习的界面由 practice.spec.ts 覆盖） */
-export async function exerciseFromNode(win: Page, runId: string, title: string): Promise<string> {
-  const graph = (await api<{ nodes: Array<{ id: string; title: string }> }>(win, 'GET', `/v1/runs/${runId}/graph`)).data;
-  const node = graph.nodes.find((item) => item.title === title)!;
-  const draft = (await api<{ spec: unknown }>(win, 'GET', `/v1/exercises/draft?sourceKind=node&sourceId=${node.id}`)).data;
-  const exerciseId = (await api<{ exerciseId: string }>(win, 'POST', '/v1/exercises', { sourceKind: 'node', sourceId: node.id, spec: draft.spec })).data.exerciseId;
-  await api(win, 'POST', `/v1/exercises/${exerciseId}/attempts`, {});
-  return exerciseId;
-}

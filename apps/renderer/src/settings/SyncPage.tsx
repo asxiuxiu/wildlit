@@ -66,7 +66,7 @@ function Wizard({ status, onRecovery }: { status: SyncStatus; onRecovery: (code:
   return (
     <section className="panel settings-section sync-wizard" aria-label="开启同步" data-testid="sync-wizard">
       <h2>多设备同步</h2>
-      <p>把书、分析、讨论、练习和方法同步到你自己的 GitHub 私有仓库。每个文件都先在本机加密，GitHub 和墨构都看不到内容。模型来源与 API Key 不同步。</p>
+      <p>把书、分析、讨论、积累、构思和方法同步到你自己的 GitHub 私有仓库。每个文件都先在本机加密，GitHub 和墨构都看不到内容。模型来源与 API Key 不同步。</p>
       <ol className="sync-steps" aria-label="步骤">
         {['连接 GitHub', '选择仓库', '同步口令'].map((label, index) => <li key={label} data-current={index + 1 === stepIndex} data-done={index + 1 < stepIndex}>{index + 1}. {label}</li>)}
       </ol>

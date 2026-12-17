@@ -4,7 +4,7 @@ import { METHOD_FIELD_LABELS, METHOD_NAME_MAX, METHOD_REQUIRED_FIELDS, METHOD_TE
 import { api, ApiError } from '../lib/api';
 import { queryClient } from '../lib/queryClient';
 import { useUi, type View } from '../store';
-import { AutoTextarea } from '../practice/artifacts/AutoTextarea';
+import { AutoTextarea } from '../components/AutoTextarea';
 import { invalidateMethods, useMethod, useMethodDrafts, useSourcePreview } from './data';
 
 const EMPTY: MethodFields = { name: '', claim: '', appliesWhen: '', notWhen: '', explanation: '' };
@@ -144,7 +144,7 @@ export function MethodEditor({ source, methodId, draftId, back }: { source?: Met
           </aside>
         ) : null}
       </div>
-      <div className="attempt-foot">
+      <div className="method-foot">
         {error ? <span className="field-error" role="alert" data-testid="method-error">{error}</span> : <span className="meta">带 * 的必填；{modifier}+Enter 保存</span>}
         <span className="spacer" />
         <button type="button" className="btn" onClick={leave} disabled={saving}>取消</button>

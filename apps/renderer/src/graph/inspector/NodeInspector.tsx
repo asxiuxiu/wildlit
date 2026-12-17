@@ -1,5 +1,5 @@
 import { Capture } from '../../collection/Editor';
-import { READING_LABELS } from '@inkframe/shared';
+import { detailAttrs } from './attributes';
 import { Icon } from '../../workbench/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import type { Conclusion, GraphEvidence, ModelRef, RunGraphResponse } from '@inkframe/shared';
@@ -18,7 +18,6 @@ import { DiscussionPanel } from './DiscussionPanel';
 import { EvidenceList } from './EvidenceList';
 import { MismatchDialog } from './MismatchDialog';
 import { NodeEditor } from './NodeEditor';
-import { PracticeTab } from './PracticeTab';
 import { QuickAskBar } from './QuickAskBar';
 import { RelationList } from './RelationList';
 import { ReviewPicker } from './ReviewPicker';
@@ -26,14 +25,6 @@ import { RevisionList } from './RevisionList';
 import { SourceBlock } from './SourceBlock';
 import { StaleBanner } from './StaleBanner';
 import { Term } from '../../components/Glossary';
-
-function formatAttr(value: unknown): string {
-  if (Array.isArray(value)) return value.length === 0 ? '—' : value.join('、');
-  if (typeof value === 'boolean') return value ? '是' : '否';
-  if (value === null || value === undefined || value === '') return '—';
-  if (typeof value === 'object') return JSON.stringify(value);
-  return String(value);
-}
 
 interface NodeInspectorProps {
   graph: RunGraphResponse | undefined;
@@ -122,9 +113,9 @@ export function NodeInspector({ graph, model, lensId, scope, loading, onCollapse
     );
   }
 
-  const attrs = Object.entries(node.attrs);
+  const attrs = detailAttrs(node.attrs, node.title, node.summary);
   const current = Math.min(evidenceIndex, Math.max(0, evidence.length - 1));
-  const tabs: Array<[InspectorTab, string]> = [['detail', '详情'], ['evidence', `证据 ${evidence.length}`], ['discuss', node.messageCount > 0 ? `讨论 ${node.messageCount}` : '讨论'], ['revisions', '修订'], ['practice', '练习']];
+  const tabs: Array<[InspectorTab, string]> = [['detail', '详情'], ['evidence', `证据 ${evidence.length}`], ['discuss', node.messageCount > 0 ? `讨论 ${node.messageCount}` : '讨论'], ['revisions', '修订']];
   const recheckEvidence = [...evidence, ...(node.staleChildren ?? []).flatMap((id) => graph.evidence[id] ?? [])];
   const header = (
     <div className="inspector-node-head">
@@ -162,7 +153,7 @@ export function NodeInspector({ graph, model, lensId, scope, loading, onCollapse
               {tab === 'detail' ? (
                 <>
                   {editing ? <NodeEditor node={node} types={types} onDone={() => setEditing(false)} /> : <p className="inspector-summary">{node.summary || <span className="meta">（摘要为空）</span>}</p>}
-                  {!editing && attrs.length > 0 ? <dl className="attr-list">{attrs.map(([key, value]) => <div key={key}><dt>{READING_LABELS[key] ?? key}</dt><dd>{formatAttr(value)}</dd></div>)}</dl> : null}
+                  {!editing && attrs.length > 0 ? <dl className="attr-list">{attrs.map(({ key, name, text }) => <div key={key}><dt>{name}</dt><dd>{text}</dd></div>)}</dl> : null}
                   {!editing && <Capture kind="node" id={node.id} className="btn btn-sm" label="记下我的读法" />}
                   <ConclusionList node={node} onWrite={(item) => setWriting({ editing: item })} />
                   <button type="button" className="btn btn-sm" onClick={() => useUi.getState().setView({ kind: 'plan', reference: { bookId: graph.bookId, runId: node.runId, nodeId: node.id, title: node.title } })}>引用到我的构思</button>
@@ -187,7 +178,6 @@ export function NodeInspector({ graph, model, lensId, scope, loading, onCollapse
                 </section>
               ) : null}
               {tab === 'revisions' ? <RevisionList node={node} typeLabel={typeLabel} relationLabel={relationLabel} /> : null}
-              {tab === 'practice' ? <PracticeTab node={node} /> : null}
             </div>
           </div>
           {tab === 'detail' && !editing ? <QuickAskBar nodeId={node.id} /> : null}

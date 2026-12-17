@@ -41,7 +41,7 @@ const ATMOSPHERE: Call[] = [
   { name: 'read_blocks', input: () => ({ chapter: 1, from: 1, to: 40 }) },
   { name: 'create_node', input: () => ({ type: 'atmosphere_mechanism', title: '声音勾出夜行场合', summary: '角色听见远处的声响，让读者从行动感知这个地方。', evidence: [{ quote: q(1, 2) }], attrs: { scene: '夜行', signal: '远处有人活动', technique: '通过可辨的声音暗示环境', transfer: '让人物对场所里的声音作出反应' } }) },
   ...['骨笼', '夜色'].map((term): Call => ({ name: 'create_node', input: () => ({ type: 'language_example', title: term, summary: '这处语料帮助读者辨别夜行场合。', evidence: [{ quote: term === '骨笼' ? `远处传来骨笼的轻响，一下，又一下，${q(1, 3)}` : `${q(1, 4)}夜色像一层浸了油的布` }], attrs: { term, category: term === '骨笼' ? '器物' : '场所', context: '角色在夜行途中听见并观察周围', usage: '通过物件和感官写场所' } }) })),
-  { name: 'create_edge', input: ([to, from]) => ({ from, to, type: 'illustrates', note: '物件用声音写出场所', evidence: [] }) },
+  { name: 'create_edge', input: ([to, from]) => ({ from, to, type: 'signals', note: '物件用声音写出场所，骨笼的响动暗示远处有人活动', evidence: [] }) },
   { name: 'conclude', input: () => ({ summary: '环境由角色的感官带出。' }) },
 ];
 
@@ -89,6 +89,18 @@ export async function startFakeModel(stepDelayMs = 350, streamDelayMs = 90): Pro
       const parsed = JSON.parse(body || '{}') as { messages?: Array<{ role: string; content?: unknown }>; stream?: boolean };
       const messages = parsed.messages ?? [];
       const system = typeof messages[0]?.content === 'string' ? messages[0].content : '';
+      if (system.includes('【墨构·')) {
+        const info = JSON.parse(String(messages.at(-1)?.content)) as { message:string };
+        const text = info.message;
+        const content = system.includes('【墨构·整理】') ? JSON.stringify({
+          ideas: text.includes('两种解释') ? [{ kind:'possibility', body:'他在等一个约定', branch:'约定' },{ kind:'possibility',body:'他害怕回去',branch:'逃避' }] :
+            [{ kind:'quote',body:text },{ kind:'question',body:'他想得到什么？' }],
+          ties:[{ from:'1',to:'0',type:text.includes('两种解释') ? 'other':'from',note:'同一个动作允许不同动机' }],
+        }) : text.includes('别分析') ? '好，先陪你坐一会儿。' : '你还记得他先看了一眼。';
+        res.writeHead(200, { 'Content-Type':'application/json' });
+        res.end(JSON.stringify({ choices:[{ message:{ role:'assistant', content } }] }));
+        return;
+      }
       if (system.includes('与作者细读作品')) {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: body.includes('模拟中断') ? '' : '他也可能在保护自己的孩子。如果两人独处，他还会这样称呼对方吗？' } }] }));

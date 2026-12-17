@@ -93,7 +93,7 @@ export function LibraryPage() {
               <li><span><b>选一段想学的开篇</b><br />核对目录，先读前三章。</span></li>
               <li><span><b>选一个想追问的角度</b><br />看开篇如何吸引人，或看人物为什么做出艰难的选择。</span></li>
               <li><span><b>回到原文核对</b><br />点开卡片，找到证据，写下自己的判断。</span></li>
-              <li><span><b>换个情境练一遍</b><br />从卡片建练习，写完再对照反馈修改。</span></li>
+              <li><span><b>留下你的读法</b><br />把触动你的细节放进积累，或带到构思里。</span></li>
             </ol>
             <p className="meta">阅读无需模型。AI 分析会将所选内容发送到你配置的模型。</p>
             <button type="button" className="btn" onClick={() => {

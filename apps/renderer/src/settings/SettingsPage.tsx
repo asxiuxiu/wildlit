@@ -117,7 +117,7 @@ function ModelSettings() {
         <div className="page-heading">
           <div>
             <h1>默认模型</h1>
-            <p>分析、讨论、练习反馈与方法建议默认使用这里选择的来源与模型。</p>
+            <p>分析、讨论与方法建议默认使用这里选择的来源与模型。</p>
           </div>
         </div>
         <section className="panel">

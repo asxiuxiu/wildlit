@@ -1,26 +1,24 @@
 import { create } from 'zustand';
-import type { MethodSourceRef, PlanReference } from '@inkframe/shared';
+import type { MethodSourceRef, PlanReference, TopicSource } from '@inkframe/shared';
 
 export type View =
   | { kind: 'home' }
+  | { kind: 'studio'; purpose: 'collect' | 'plan'; id?: string; branch?: string; target?: string; planId?: string; sources?: TopicSource[]; back?: View; initial?: string }
   | { kind: 'library' }
+  | { kind: 'book'; bookId: string; section: 'overview' | 'runs' | 'terms' | 'notes' | 'discussions'; chapter?: number }
   | { kind: 'import' }
-  | { kind: 'reader'; bookId: string; chapterOrdinal?: number }
+  | { kind: 'reader'; bookId: string; chapterOrdinal?: number; returnTo?: View }
   | { kind: 'reslice'; bookId: string }
-  | { kind: 'analysis'; bookId: string; runId?: string }
+  | { kind: 'analysis'; bookId: string; runId?: string; returnTo?: View }
   | { kind: 'outline'; bookId: string }
   | { kind: 'plan'; reflectionId?: string; planId?: string; cardId?: string; reference?: PlanReference }
   | { kind: 'settings' }
-  /** 练习：无 exerciseId 时是练习列表；versionId 是回看某个版本（只读）；compare 是两版比较 */
-  | { kind: 'practice'; exerciseId?: string; attemptId?: string; versionId?: string; compare?: { left: string; right: string } }
-  /** 新建练习：用户确认目标与限制后才创建（PRAC-031）；back 是取消时回到的地方 */
-  | { kind: 'practice-new'; source: PracticeSource; back?: View }
   /** 方法库：无 methodId 时是列表 */
   | { kind: 'collection'; id?: string; back?: View }
-  | { kind: 'method'; methodId?: string }
+  | { kind: 'method'; methodId?: string; returnTo?: View }
   /** 方法编辑器：新建（带来源，可带采纳的 AI 草稿）或编辑已有方法；back 是取消时回到的地方 */
   | { kind: 'method-edit'; source?: MethodSourceRef; methodId?: string; draftId?: string; back?: View }
-  /** 记录：最近工作、恢复点、延迟复测 */
+  /** 记录：最近工作、恢复点 */
   | { kind: 'records' };
 
 export interface PendingRun {
@@ -33,14 +31,6 @@ export interface PendingRun {
   question?: string;
   /** 说明这次分析从哪来，例如「方法 · 失控开场」 */
   reason: string;
-}
-
-export interface PracticeSource {
-  sourceKind: 'node' | 'conclusion' | 'method' | 'lens';
-  reflectionId?: string;
-  sourceId: string;
-  /** 图谱多选：全部所选节点（含 sourceId） */
-  nodeIds?: string[];
 }
 
 export interface JumpTarget {

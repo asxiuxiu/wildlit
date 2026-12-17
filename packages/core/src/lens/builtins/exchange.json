@@ -1,0 +1,28 @@
+{
+  "key": "exchange",
+  "version": 1,
+  "name": "对话攻防",
+  "description": "谁掌握谈话的方向？观察提问、岔开和不作答怎样改变双方的位置。相邻台词未必相互回应。核对说话者、对方的反应和可选余地。",
+  "questions": [
+    "谁试图用一句话让对方做什么？",
+    "对方怎样接招、转移或拒绝？"
+  ],
+  "scope": "chapter-range",
+  "minChapters": 1,
+  "maxChapters": 5,
+  "nodeTypes": [
+    "speech_move",
+    "speech_response"
+  ],
+  "relationTypes": [
+    "parries",
+    "escalates",
+    "contrasts",
+    "follows"
+  ],
+  "evidencePolicy": "required",
+  "outputContract": {
+    "minNodes": 1,
+    "requireEachNodeType": false
+  }
+}

@@ -1,16 +1,18 @@
+import { startTurn } from '../src/services/topics';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { knownSchemaVersion, openSqlite } from '@inkframe/db';
-import { BACKUP_COUNTED, type CreateBackupResponse, type DiagnosticsSummary, type ExerciseDraft, type ExportResult, type ImportResult, type RecordsResponse, type RestoreReport, type SearchHit, type WorkspaceStatus } from '@inkframe/shared';
+import { BACKUP_COUNTED, type CreateBackupResponse, type DiagnosticsSummary, type ExportResult, type ImportResult, type RecordsResponse, type RestoreReport, type SearchHit, type WorkspaceStatus } from '@inkframe/shared';
 import { bootstrap, bootstrapMaintenance, workspaceDirs, WorkspaceCorruptError } from '../src/main';
 import { commitInspection, inspectFile } from '../src/services/library';
 import { locateInBook } from '../src/services/nodeEdit';
 import { diagEvents } from '../src/diagnostics';
 import { readZip } from '../src/workspace/zip';
 import { createInMemoryBackend, setSecretsBackend } from '../src/secrets';
+import { seedHistory } from './legacyWorkspace';
 import { countRows } from '../src/workspace/backup';
 
 const cleanups: Array<() => void | Promise<void>> = [];
@@ -55,13 +57,7 @@ async function seeded() {
   const thread = repos.threads.ensure({ bookId, targetKind: 'node', targetId: node.id });
   repos.messages.insert({ threadId: thread.id, role: 'user', content: '为什么计数能形成期待？' });
   repos.conclusions.insert({ bookId, threadId: thread.id, targetKind: 'node', targetId: node.id, bodyMd: '不停的计数是一个承诺', review: 'confirmed', primary: true });
-  const draft = (await server.call<ExerciseDraft>('GET', `/v1/exercises/draft?sourceKind=node&sourceId=${node.id}`)).data;
-  const exerciseId = (await server.call<{ exerciseId: string }>('POST', '/v1/exercises', { sourceKind: 'node', sourceId: node.id, spec: draft.spec })).data.exerciseId;
-  const attemptId = (await server.call<{ attemptId: string }>('POST', `/v1/exercises/${exerciseId}/attempts`, {})).data.attemptId;
-  const fields = { opening: '他醒来时嘴里全是铁锈味。', protagonist: '', desire: '', predicament: '', firstConflict: '', infoDelivery: '', expectation: '是谁在数数', hook: '' };
-  await server.call('POST', `/v1/attempts/${attemptId}/submit`, { content: { fields } });
-  await server.call('POST', `/v1/attempts/${attemptId}/freeze`);
-  await server.call('POST', `/v1/exercises/${exerciseId}/rewrite`, {});
+  const exerciseId = seedHistory(repos, bookId, node.id);
   await server.call('POST', '/v1/methods', { name: '计数期待', claim: '持续的声响承担期待', appliesWhen: '', notWhen: '声响和主线无关', explanation: '读者等它停下', source: { kind: 'manual' } });
   repos.viewStates.put({ key: 'scene-flow:x', positions: '{}', viewport: '{"x":0,"y":0,"zoom":1}', collapsed: '[]', filters: '{}' });
   repos.settings.putMany({ ui: JSON.stringify({ theme: 'light', typography: { fontSize: 19, lineHeight: 1.8, widthChars: 40 } }), defaultModelRef: JSON.stringify({ sourceId: 'source', modelId: 'fake-model' }), secretish: 'should-not-be-backed-up' });
@@ -98,6 +94,10 @@ describe('备份与恢复', () => {
 
   it('验收 2、5：恢复到隔离目录——三项校验通过、当前工作区不变；删掉工作区后从备份恢复，全部数据回来', async () => {
     const context = await seeded();
+    const repos = context.server.boot.ctx.repos;
+    const story = startTurn(repos,{ id:crypto.randomUUID(),turnId:crypto.randomUUID(),revision:0,message:'无名故事的第一句话',
+      chat:false,mode:'follow',purpose:'plan',branch:'可能甲',only:false,organize:false,sources:[],exclude:[] });
+    repos.settings.putMany({ topicMemory: JSON.stringify({ enabled:true,home:true,allowed:[story.id],hidden:[] }) });
     const backup = (await context.server.call<CreateBackupResponse>('POST', '/v1/backup')).data;
     // 不得覆盖当前工作区，也不接受非空目录
     for (const targetDir of [context.dataDir, join(context.dataDir, 'nested')]) {
@@ -125,6 +125,8 @@ describe('备份与恢复', () => {
     expect(existsSync(backup.path)).toBe(true);
     const restored = await serve(target);
     expect(countRows(restored.boot.ctx.repos.db)).toEqual(counts);
+    expect(restored.boot.ctx.repos.topics.get(story.id)).toEqual(story);
+    expect(restored.boot.ctx.repos.settings.getAll().topicMemory).toBeUndefined();
     // 搜索索引在恢复时重建；白名单设置写回
     expect((await restored.call<SearchHit[]>('GET', `/v1/books/${context.bookId}/search?q=${encodeURIComponent('数着什么')}`)).data.length).toBeGreaterThan(0);
     expect(((await restored.call<{ theme: string; typography: { fontSize: number } }>('GET', '/v1/settings')).data)).toMatchObject({ theme: 'light', typography: { fontSize: 19 } });
@@ -187,21 +189,21 @@ describe('备份与恢复', () => {
     expect(status).toMatchObject({ state: 'corrupt', problem: { code: 'WORKSPACE_TOO_NEW' } });
   });
 
-  it('升级保护：有待执行的迁移时先自动备份（带 pre-migrate），再迁移；新库不备份', async () => {
+  it.each([14,15])('升级保护：从 v%i 先自动备份，再迁移；新库不备份', async (old) => {
     const context = await seeded();
     context.server.stop();
     const { backupDir } = workspaceDirs(context.dataDir);
     expect(existsSync(backupDir) ? readdirSync(backupDir).filter((name) => name.includes('pre-migrate')) : []).toEqual([]);
-    const known = knownSchemaVersion();
     const db = openSqlite(join(context.dataDir, 'inkframe.db'));
-    db.prepare('DELETE FROM schema_migration WHERE version = ?').run(known);
+    db.prepare('DELETE FROM schema_migration WHERE version > ?').run(old);
     db.close();
-    // 在临时测试库中还原 v14 的表结构，验证旧工作区升级。
+    // 在临时测试库中还原旧版本的表结构，验证旧工作区升级。
     const raw = openSqlite(join(context.dataDir, 'inkframe.db'));
-    raw.exec('DROP INDEX idx_passage_offset; DROP TABLE reflection_dialogue; DROP TABLE reflection_revision; DROP TABLE reflection;');
+    raw.exec('DROP TABLE topic; DROP TABLE topic_erasure;');
+    if (old === 14) raw.exec('DROP INDEX idx_passage_offset; DROP TABLE reflection_dialogue; DROP TABLE reflection_revision; DROP TABLE reflection;');
     raw.close();
     const again = await serve(context.dataDir);
-    const auto = readdirSync(backupDir).filter((name) => name.includes(`pre-migrate-v${known - 1}`));
+    const auto = readdirSync(backupDir).filter((name) => name.includes(`pre-migrate-v${old}`));
     expect(auto).toHaveLength(1);
     const listed = (await again.call<Array<{ name: string }>>('GET', '/v1/backups')).data;
     expect(listed.map((item) => item.name)).toContain(auto[0]);
@@ -244,6 +246,10 @@ describe('导出、导入与诊断', () => {
     expect(markdown).toContain('> 像有人在数着什么。');
     expect(markdown).toContain('**我的结论**：不停的计数是一个承诺');
     expect(markdown).not.toContain(context.dataDir);
+    for (const fragment of ['他醒来时嘴里全是铁锈味。', '没写完的第二稿', '定稿', '开头保留了悬念', '留一点空白', '有人还在数数。']) {
+      expect(markdown).toContain(fragment);
+    }
+    expect(target.practice.listRecoverable()).toHaveLength(1);
   });
 
   it('验收 6：诊断只有事件、码、耗时、计数、版本号，没有正文与路径；导出前能看到将包含什么；可以关掉', async () => {
@@ -269,12 +275,16 @@ describe('导出、导入与诊断', () => {
     await context.server.call('PUT', '/v1/diagnostics', { enabled: true });
   });
 
-  it('记录：最近工作、恢复点、可手动复测的练习只来自真实数据', async () => {
+  it('旧作答可导出，不进入最近工作、恢复点和复测，旧接口无法读写', async () => {
     const context = await seeded();
     const records = (await context.server.call<RecordsResponse>('GET', '/v1/records')).data;
-    expect(records.recent.map((item) => item.kind)).toEqual(expect.arrayContaining(['run', 'attempt', 'method']));
-    // 第 2 轮（重写）正在编辑：不在复测列表里；还没有自动保存，也不是恢复点
-    expect(records.retestable).toEqual([]);
+    expect(records.recent.map((item) => item.kind)).toEqual(expect.arrayContaining(['run', 'method']));
+    expect(records.recent.map(item => item.kind)).not.toContain('attempt');
+    expect(records).not.toHaveProperty('retestable');
+    for (const [verb, path] of [['GET', 'practice/recovery'], ['GET', 'exercises'], ['POST', 'exercises'], ['POST', 'attempts/id/submit'], ['POST', 'exercises/id/rewrite'], ['POST', 'attempts/id/feedback/retry'], ['PUT', 'attempts/id/review']] as const) {
+      expect((await context.server.call(verb, '/v1/' + path)).status).toBe(410);
+    }
+    expect(context.server.boot.ctx.repos.practice.listRecoverable()).toHaveLength(1);
     expect(records.recovery).toEqual([]);
   });
 });

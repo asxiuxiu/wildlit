@@ -1,7 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import type { AppContext } from '../context';
 import type { Router } from '../router';
 import { BUILTIN_LENSES, describeFields, getNodeType, getRelationType, LensSpecSchema, STRUCTURAL_RELATIONS } from '@inkframe/core';
-import { RunDepthSchema, type LensTypesResponse } from '@inkframe/shared';
+import { SaveLensSchema, RunDepthSchema, type LensTypesResponse } from '@inkframe/shared';
 import { badRequest, notFound } from '../http';
 import { reviewStats } from '../services/reviewStats';
 
@@ -59,6 +60,20 @@ export function registerLensRoutes(router: Router, ctx: AppContext): void {
     if (depth && !depth.success) throw badRequest('depth 只能是 quick 或 deep');
     const modelId = request.url.searchParams.get('modelId') || undefined;
     return reviewStats(ctx.repos, lens.id, { ...(depth?.success ? { depth: depth.data } : {}), ...(modelId ? { modelId } : {}) });
+  });
+
+  router.post('/v1/lens/custom', req => {
+    const input = SaveLensSchema.parse(req.body);
+    const source = ctx.repos.lens.get(input.sourceId);
+    if (!source || (source.builtin && input.newVersion)) throw badRequest('请选择要复制的拆法，内置版本不可修改。');
+    const spec = LensSpecSchema.parse(JSON.parse(source.spec));
+    if (spec.nodeTypes.some(type => getNodeType(type)?.askedByReader)) throw badRequest('自由提问请直接填写问题。');
+    const key = input.newVersion ? source.key : 'custom-' + randomUUID();
+    const version = input.newVersion ? source.version + 1 : 1;
+    if (ctx.repos.lens.getByKey(key,version)) throw badRequest('已有更新的版本，请选择最新版再保存。');
+    const updated = { ...spec, baseKey:spec.baseKey ?? spec.key, key, version, name:input.name, questions:[input.question] };
+    ctx.repos.lens.insert({ key, version, name:input.name, spec:JSON.stringify(updated) });
+    return { key, version };
   });
 
   router.post('/v1/lens/seed-builtins', () => {

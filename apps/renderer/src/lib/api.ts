@@ -1,3 +1,4 @@
+import type { SaveLens, Topic, TopicAction, TopicMemory, TopicPreview, TopicRequest, TopicSource, TopicStart } from '@inkframe/shared';
 import type {
   Reflection, ReflectionInput, ReflectionDetail, Material, MaterialKind, PassageInput, PassageLocation, Dialogue, DialogueInput,
   BackupSummary,
@@ -17,16 +18,6 @@ import type {
   MethodFields,
   MethodSourcePreview,
   MethodSourceRef,
-  ArtifactContent,
-  ArtifactVersion,
-  ArtifactVersionDetail,
-  Attempt,
-  Comparison,
-  RecoveryItem,
-  CreateExerciseRequest,
-  Exercise,
-  ExerciseDraft,
-  Feedback,
   AddEdgeRequest,
   AddEvidenceRequest,
   Conclusion,
@@ -44,6 +35,7 @@ import type {
   ThreadMessage,
   ThreadSummary,
   BlockText,
+  BookIndex,
   BookSummary,
   ChapterDraft,
   ChapterRow,
@@ -199,12 +191,22 @@ export const api = {
       body: JSON.stringify({ token, chapters }),
     }),
 
+  bookIndex: (id: string) => request<BookIndex>('/v1/books/' + encodeURIComponent(id) + '/index'),
   listBooks: () => request<BookSummary[]>('/v1/books'),
   getBookOutline: (id: string) => request<import('@inkframe/shared').BookOutline>(`/v1/books/${encodeURIComponent(id)}/outline`),
   startBookOutline: (id: string) => request(`/v1/books/${encodeURIComponent(id)}/outline`, { method: 'POST' }),
   stopBookOutline: (id: string) => request(`/v1/books/${encodeURIComponent(id)}/outline/stop`, { method: 'POST' }),
   getOutlineStage: (id: string, from: number, to: number) => request<{ analysis: import('@inkframe/shared').OutlineStage; stale: boolean } | null>(`/v1/books/${encodeURIComponent(id)}/outline/stage?from=${from}&to=${to}`),
   analyzeOutlineStage: (id: string, from: number, to: number) => request(`/v1/books/${encodeURIComponent(id)}/outline/stage`, { method: 'POST', body: JSON.stringify({ from, to }) }),
+  topics: () => request<Topic[]>('/v1/topics'),
+  startTurn: (input: TopicStart) => request<Topic>('/v1/topics', json('POST', input)),
+  previewTurn: (input: TopicStart) => request<TopicPreview>('/v1/topics/preview', json('POST', input)),
+  resolveTopicSources: (sources: TopicSource[]) => request<Array<TopicSource | null>>('/v1/topics/resolve', json('POST', sources)),
+  changeTopic: (topic: Topic, action: TopicAction) => request<Topic>('/v1/topics/' + topic.id, json('PUT', { revision: topic.revision, action })),
+  runTopic: (id: string, input: TopicRequest, signal: AbortSignal) => request<Topic>('/v1/topics/' + id + '/model', { ...json('POST', input), signal }),
+  deleteTopic: (topic: Topic, purge: boolean) => request<{ ok: true }>('/v1/topics/' + topic.id + '?revision=' + topic.revision + '&purge=' + (purge ? 'yes' : 'no'), { method: 'DELETE' }),
+  topicMemory: () => request<TopicMemory>('/v1/topic-memory'),
+  saveTopicMemory: (memory: TopicMemory) => request<TopicMemory>('/v1/topic-memory', json('PUT', memory)),
   listReflections: (limit?: number) => request<Reflection[]>('/v1/reflections' + (limit ? '?limit=' + limit : '')),
   reflection: (id: string) => request<ReflectionDetail>('/v1/reflections/' + encodeURIComponent(id)),
   saveReflection: (content: ReflectionInput, base?: Reflection) => base
@@ -296,6 +298,7 @@ export const api = {
       `/v1/lens/${encodeURIComponent(key)}/${version}`,
     ),
 
+  saveLens: (input: SaveLens) => request<{ key:string; version:number }>('/v1/lens/custom', json('POST',input)),
   seedBuiltinLens: () =>
     request<{ seeded: boolean; message?: string }>('/v1/lens/seed-builtins', { method: 'POST' }),
 
@@ -378,7 +381,7 @@ export const api = {
     request<{ ok: boolean; updatedAt: string }>(`/v1/view-state/${encodeURIComponent(key)}`, { method: 'PUT', body: JSON.stringify(state) }),
 
   listBookRuns: (bookId: string) =>
-    request<Array<{ id: string; lensId: string; lensVersion: number; depth: RunDepth; question: string | null; target: RunTarget | null; status: RunStatus; startedAt: string | null; endedAt: string | null }>>(
+    request<Array<{ id: string; lensId: string; lensVersion: number; scope: RunScope; depth: RunDepth; question: string | null; target: RunTarget | null; status: RunStatus; startedAt: string | null; endedAt: string | null }>>(
       `/v1/books/${encodeURIComponent(bookId)}/runs`,
     ),
 
@@ -432,57 +435,6 @@ export const api = {
   patchConclusion: (id: string, patch: PatchConclusionRequest) => request<Conclusion>(`/v1/conclusions/${encodeURIComponent(id)}`, json('PATCH', patch)),
 
   deleteConclusion: (id: string) => request<{ ok: boolean; promoted: string | null }>(`/v1/conclusions/${encodeURIComponent(id)}`, json('DELETE')),
-
-  exerciseDraft: (source: { sourceKind: 'node' | 'conclusion' | 'method' | 'lens'; sourceId: string; nodeIds?: string[]; reflectionId?: string }) => {
-    const params = new URLSearchParams({ sourceKind: source.sourceKind, sourceId: source.sourceId });
-    if (source.reflectionId) params.set('reflectionId', source.reflectionId);
-    if (source.nodeIds && source.nodeIds.length > 1) params.set('nodeIds', source.nodeIds.join(','));
-    return request<ExerciseDraft>(`/v1/exercises/draft?${params.toString()}`);
-  },
-
-  listExercises: (filter: { status?: string; sourceKind?: string; sourceId?: string } = {}) => {
-    const params = new URLSearchParams(Object.entries(filter).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
-    const query = params.toString();
-    return request<Exercise[]>(`/v1/exercises${query ? `?${query}` : ''}`);
-  },
-
-  getExercise: (id: string) => request<Exercise>(`/v1/exercises/${encodeURIComponent(id)}`),
-
-  createExercise: (input: CreateExerciseRequest) => request<{ exerciseId: string }>('/v1/exercises', json('POST', input)),
-
-  createAttempt: (exerciseId: string) => request<{ attemptId: string; round: number }>(`/v1/exercises/${encodeURIComponent(exerciseId)}/attempts`, json('POST', {})),
-
-  getAttempt: (id: string) => request<Attempt>(`/v1/attempts/${encodeURIComponent(id)}`),
-
-  autosave: (id: string, content: ArtifactContent) => request<{ savedAt: string }>(`/v1/attempts/${encodeURIComponent(id)}/autosave`, json('POST', { content })),
-
-  submitAttempt: (id: string, content: ArtifactContent) => request<{ feedbackId: string }>(`/v1/attempts/${encodeURIComponent(id)}/submit`, json('POST', { content })),
-
-  getFeedback: (attemptId: string) => request<Feedback | null>(`/v1/attempts/${encodeURIComponent(attemptId)}/feedback`),
-
-  retryFeedback: (attemptId: string) => request<{ feedbackId: string }>(`/v1/attempts/${encodeURIComponent(attemptId)}/feedback/retry`, json('POST')),
-
-  getVersionFeedback: (attemptId: string, versionId: string) => request<Feedback | null>(`/v1/attempts/${encodeURIComponent(attemptId)}/feedback?versionId=${encodeURIComponent(versionId)}`),
-
-  reopenAttempt: (id: string) => request<Attempt>(`/v1/attempts/${encodeURIComponent(id)}/reopen`, json('POST')),
-
-  freezeAttempt: (id: string, content?: ArtifactContent) => request<{ versionId: string }>(`/v1/attempts/${encodeURIComponent(id)}/freeze`, json('POST', content === undefined ? {} : { content })),
-
-  discardAutosave: (id: string) => request<Attempt>(`/v1/attempts/${encodeURIComponent(id)}/autosave`, json('DELETE')),
-
-  writeReview: (id: string, body: string) => request<{ reviewedAt: string | null }>(`/v1/attempts/${encodeURIComponent(id)}/review`, json('PUT', { body })),
-
-  rewriteExercise: (exerciseId: string, fromVersionId?: string) => request<{ attemptId: string; round: number }>(`/v1/exercises/${encodeURIComponent(exerciseId)}/rewrite`, json('POST', fromVersionId ? { fromVersionId } : {})),
-
-  closeExercise: (exerciseId: string) => request<{ ok: true }>(`/v1/exercises/${encodeURIComponent(exerciseId)}/close`, json('POST')),
-
-  listVersions: (exerciseId: string) => request<ArtifactVersion[]>(`/v1/exercises/${encodeURIComponent(exerciseId)}/versions`),
-
-  getVersion: (id: string) => request<ArtifactVersionDetail>(`/v1/versions/${encodeURIComponent(id)}`),
-
-  compareVersions: (left: string, right: string) => request<Comparison>(`/v1/versions/${encodeURIComponent(left)}/diff?against=${encodeURIComponent(right)}`),
-
-  listRecovery: () => request<RecoveryItem[]>('/v1/practice/recovery'),
 
   listMethods: (filter: { q?: string; sourceKind?: string; bookId?: string } = {}) => {
     const params = new URLSearchParams(Object.entries(filter).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1] !== ''));

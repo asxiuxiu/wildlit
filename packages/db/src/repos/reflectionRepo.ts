@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { DialogueSchema, MaterialSchema, REFLECTION_KINDS, REFLECTION_ORIGINS, ReflectionInputSchema, type Dialogue, type Material, type MaterialKind, type Reflection, type ReflectionInput } from '@inkframe/shared';
+import { type BookIndex, BookIndexSchema, DialogueSchema, MaterialSchema, REFLECTION_KINDS, REFLECTION_ORIGINS, ReflectionInputSchema, type Dialogue, type Material, type MaterialKind, type Reflection, type ReflectionInput } from '@inkframe/shared';
 import type { Db } from '../driver';
 
 type Row = { id: string; revision: number; content: string; updated_at: string };
@@ -42,6 +42,28 @@ export class ReflectionRepo {
 
   list(limit = -1): Reflection[] {
     return (this.db.prepare('SELECT * FROM reflection ORDER BY updated_at DESC LIMIT ?').all(limit) as Row[]).map(read);
+  }
+
+  bookIndex(bookId: string): BookIndex {
+    const notes = this.db.prepare(`SELECT id, json_extract(content, '$.title') title, updated_at updatedAt
+      FROM reflection r WHERE EXISTS (SELECT 1 FROM json_each(r.content, '$.connections')
+        WHERE value ->> 'bookId' = ?) ORDER BY updated_at DESC`).all(bookId);
+    const discussions = this.db.prepare(`SELECT n.id nodeId, n.run_id runId, n.title, COUNT(m.id) messages, MAX(m.at) at
+      FROM node n JOIN thread t ON t.book_id=n.book_id AND t.target_kind='node' AND t.target_id=n.id
+      JOIN message m ON m.thread_id=t.id WHERE n.book_id=? GROUP BY n.id ORDER BY at DESC`).all(bookId);
+    // 同词可能有不同语境，保留每个来源节点。只有已定位的原句才作为摘录展示。
+    const terms = this.db.prepare(`SELECT n.id nodeId, n.run_id runId, n.title term,
+      COALESCE(n.attrs ->> 'category', '') category, COALESCE(n.attrs ->> 'context', '') context,
+      COALESCE(n.attrs ->> 'usage', '') usage, e.quote, c.ordinal chapter FROM node n
+      LEFT JOIN evidence e ON e.id=(SELECT id FROM evidence WHERE node_id=n.id AND removed_at IS NULL
+        AND status='resolved' AND block_id IS NOT NULL AND instr(quote,n.title)>0 ORDER BY created_at LIMIT 1)
+      LEFT JOIN chapter c ON c.book_id=n.book_id AND e.block_id BETWEEN c.start_block AND c.end_block
+      WHERE n.book_id=? AND n.type='language_example' ORDER BY c.ordinal, e.block_id, n.created_at`).all(bookId);
+    const topics = this.db.prepare(`SELECT id,json_extract(content,'$.title') title,updated_at updatedAt FROM topic t
+      WHERE json_extract(content,'$.purpose')='collect' AND EXISTS (
+        SELECT 1 FROM json_each(t.content,'$.turns') r,json_each(r.value,'$.sources') s WHERE s.value ->> 'bookId' = ?
+      ) ORDER BY updated_at DESC`).all(bookId) as {id:string;title:string;updatedAt:string}[];
+    return BookIndexSchema.parse({ notes: [...topics.map(t => ({ ...t,topic:true })),...notes], discussions, terms });
   }
 
   related(id: string): Material[] {
@@ -113,7 +135,7 @@ export class ReflectionRepo {
       for (const row of rows) result.push(MaterialSchema.parse(JSON.parse(row.passage)));
     }
     for (const kind of Object.keys(queries) as Array<keyof typeof queries>) {
-      if (filter && filter !== kind) continue;
+      if (kind === 'review' || (filter && filter !== kind)) continue;
       const where = terms.length ? 'WHERE ' + terms.map(() => "instr(lower(title || ' ' || excerpt || ' ' || attribution), ?) > 0").join(' OR ') : '';
       const rows = this.db.prepare(`SELECT * FROM (${queries[kind]}) ${where} ORDER BY stamp DESC LIMIT 40`).all(...terms) as Omit<Material, 'kind'>[];
       for (const item of rows) result.push({ ...item, kind, title: item.title.slice(0, 200), excerpt: item.excerpt.slice(0, 1200), attribution: item.attribution.slice(0, 240) });

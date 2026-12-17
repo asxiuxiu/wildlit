@@ -20,6 +20,7 @@ export type ExerciseHooks = z.infer<typeof ExerciseHooksSchema>;
 
 export const LensSpecSchema = z.object({
   key: z.string().min(1),
+  baseKey: z.string().min(1).optional(),
   version: z.number().int().positive(),
   name: z.string().min(1),
   description: z.string(),

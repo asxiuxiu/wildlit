@@ -1,3 +1,4 @@
+import { attrsText } from './attributes';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { GraphNode, NodeRevision } from '@inkframe/shared';
@@ -9,11 +10,6 @@ import { DiffText } from './DiffText';
 
 const FIELD: Record<string, string> = { title: '标题', summaryMd: '摘要', type: '类型', attrs: '属性', review: '审阅' };
 const ROLE: Record<string, string> = { supports: '支持', contradicts: '反对', illustrates: '例证' };
-
-function attrsText(value: unknown): string {
-  if (!value || typeof value !== 'object') return '';
-  return Object.entries(value as Record<string, unknown>).map(([key, item]) => `${key}：${Array.isArray(item) ? item.join('、') : String(item)}`).join('\n');
-}
 
 function describe(revision: NodeRevision, typeLabel: (type: string) => string): string {
   const patch = revision.patch;

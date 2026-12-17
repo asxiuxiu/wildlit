@@ -9,7 +9,7 @@ export const BACKUP_FORMAT_VERSION = 1;
 export const EXPORT_FORMAT_VERSION = 1;
 
 /** manifest 里比对的计数：恢复后逐项核对 */
-export const BACKUP_COUNTED = ['book', 'chapter', 'block', 'run', 'node', 'edge', 'evidence', 'thread', 'message', 'conclusion', 'exercise', 'attempt', 'artifact', 'artifact_version', 'feedback', 'method', 'method_link', 'reflection', 'reflection_revision', 'reflection_dialogue', 'writing_plan', 'writing_plan_revision'] as const;
+export const BACKUP_COUNTED = ['book', 'chapter', 'block', 'run', 'node', 'edge', 'evidence', 'thread', 'message', 'conclusion', 'exercise', 'attempt', 'artifact', 'artifact_version', 'feedback', 'method', 'method_link', 'reflection', 'reflection_revision', 'reflection_dialogue', 'topic', 'topic_erasure', 'writing_plan', 'writing_plan_revision'] as const;
 export type BackupCounted = (typeof BACKUP_COUNTED)[number];
 
 export const BackupManifestSchema = z.object({
@@ -90,7 +90,7 @@ export const ImportResultSchema = z.object({
 export type ImportResult = z.infer<typeof ImportResultSchema>;
 
 /** 导出与备份前列给用户看的包含项 / 排除项 */
-export const EXPORT_INCLUDES = ['参考原文与章节归属', '分析运行、节点、关系与证据', 'AI 草稿与用户结论', '讨论、方法、练习与定稿版本', '整个工作区包含个人积累、关联摘录与构思，JSON 另含修订历史与积累讨论', '可读文本（Markdown）与结构 JSON'] as const;
+export const EXPORT_INCLUDES = ['参考原文与章节归属', '分析运行、节点、关系与证据', 'AI 草稿与用户结论', '讨论、方法与旧版存档（含草稿、定稿和反馈）', '整个工作区包含个人积累、关联摘录与构思，JSON 另含修订历史与积累讨论', '可读文本（Markdown）与结构 JSON'] as const;
 export const EXPORT_EXCLUDES = ['API Key 与请求头', '源文件与数据库的完整路径', '日志、临时文件与搜索索引', '视图状态（面板、缩放、折叠）', '任何云端凭据'] as const;
 
 export const DiagnosticsSummarySchema = z.object({
@@ -125,7 +125,7 @@ export type MaintenanceResult = z.infer<typeof MaintenanceResultSchema>;
 /* ---------- 记录：最近工作与恢复点 ---------- */
 
 export const RecentWorkSchema = z.object({
-  kind: z.enum(['run', 'attempt', 'method', 'reading', 'reflection', 'plan']),
+  kind: z.enum(['run', 'method', 'reading', 'reflection', 'plan', 'topic', 'story']),
   id: z.string(),
   title: z.string(),
   detail: z.string(),
@@ -133,29 +133,23 @@ export const RecentWorkSchema = z.object({
   /** 回到现场需要的 id */
   bookId: z.string().nullable(),
   runId: z.string().nullable(),
-  exerciseId: z.string().nullable(),
-  attemptId: z.string().nullable(),
   methodId: z.string().nullable(),
 });
 export type RecentWork = z.infer<typeof RecentWorkSchema>;
 
 export const RecoveryPointSchema = z.object({
-  kind: z.enum(['autosave', 'partial_run']),
+  kind: z.literal('partial_run'),
   id: z.string(),
   title: z.string(),
   detail: z.string(),
   at: z.string(),
   bookId: z.string().nullable(),
   runId: z.string().nullable(),
-  exerciseId: z.string().nullable(),
-  attemptId: z.string().nullable(),
 });
 export type RecoveryPoint = z.infer<typeof RecoveryPointSchema>;
 
 export const RecordsResponseSchema = z.object({
   recent: z.array(RecentWorkSchema),
   recovery: z.array(RecoveryPointSchema),
-  /** 可以手动复测的练习：最近一轮已提交或定稿、练习未结束（SET-003，只手动） */
-  retestable: z.array(z.object({ exerciseId: z.string(), title: z.string(), rounds: z.number().int(), lastAt: z.string() })),
 });
 export type RecordsResponse = z.infer<typeof RecordsResponseSchema>;

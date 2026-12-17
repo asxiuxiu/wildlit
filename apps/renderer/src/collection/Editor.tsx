@@ -11,8 +11,8 @@ export function refreshCollection() {
   for (const key of ['reflections', 'reflection', 'materials', 'material-status', 'records', 'inspiration']) void queryClient.invalidateQueries({ queryKey: [key] });
 }
 
-export function Capture({ kind, id, passage, label = '记入积累', className = 'btn-text', initial }: {
-  kind?: MaterialKind; id?: string; passage?: PassageInput; label?: string; className?: string; initial?: Material[];
+export function Capture({ kind, id, passage, label = '记入积累', className = 'btn-text', initial, nodeIds }: {
+  kind?: MaterialKind; id?: string; passage?: PassageInput; label?: string; className?: string; initial?: Material[]; nodeIds?: string[];
 }) {
   const [items, setItems] = useState<Material[]>();
   const [busy, setBusy] = useState(false);
@@ -23,7 +23,8 @@ export function Capture({ kind, id, passage, label = '记入积累', className =
     setError('');
     try {
       if (passage && passage.quote.length > 1200) throw new Error('请选择 1200 字以内的一段原文。');
-      setItems(passage ? [(await api.passage(passage)).material] : kind && id ? [await api.material(kind, id)] : initial ?? []);
+      if (nodeIds && nodeIds.length > 16) throw new Error('一次最多选择 16 张卡片。');
+      setItems(nodeIds ? await Promise.all(nodeIds.map(key => api.material('node', key))) : passage ? [(await api.passage(passage)).material] : kind && id ? [await api.material(kind, id)] : initial ?? []);
     } catch (e) { setError(e instanceof Error ? e.message : '未能读取来源，请重试。'); }
     finally { setBusy(false); }
   }
@@ -81,13 +82,19 @@ export function ReflectionEditor({ base: incoming, initial = [], onClose }: { ba
   return <>
     <Modal title={base ? '重新想一想 · 保留旧版' : '记一笔'} width={680} initialFocus="#note-title" onClose={close}>
       <div className="modal-body ink-flow">
+        {!base && draft.connections.length <= 5 && <div className="ink-actions">
+          {(['collect','plan'] as const).map(purpose => <button type="button" className="btn-text" key={purpose} onClick={() => {
+            onClose();
+            ui.setView({ kind: 'studio', purpose, sources: draft.connections, initial: [draft.title,draft.body].filter(Boolean).join('\n'), back: ui.view });
+          }}>{purpose === 'collect' ? '带着摘录聊聊' : '带入构思讨论'}</button>)}
+        </div>}
         <label className="form-field"><span>{draft.kind === 'question' ? '我想追问的问题' : '一句话记下来'}</span>
           <input id="note-title" className="input" maxLength={80} value={draft.title} onChange={e => patch({ title: e.target.value })} placeholder="可以只写这一句，其余以后再补" /></label>
         <div className="ink-selects">
           <label className="form-field">收在哪里<select className="select" value={draft.kind} onChange={e => patch({ kind: e.target.value as ReflectionInput['kind'] })}>
             {Object.entries(REFLECTION_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
           <label className="form-field">来自<select className="select" value={draft.origin} onChange={e => patch({ origin: e.target.value as ReflectionInput['origin'] })}>
-            {Object.entries(REFLECTION_ORIGINS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+            {Object.entries(REFLECTION_ORIGINS).filter(([key]) => key !== 'review' || base?.origin === 'review').map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
           <label className="form-field">我现在的态度<select className="select" value={draft.stance} onChange={e => patch({ stance: e.target.value as ReflectionInput['stance'] })}>
             {Object.entries(STANCES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         </div>

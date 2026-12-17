@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CONNECTIONS, EXPERIMENTS, REFLECTION_KINDS, REFLECTION_ORIGINS, STANCES, type Material, type Reflection, type ReflectionDetail } from '@inkframe/shared';
+import { CONNECTIONS, REFLECTION_KINDS, REFLECTION_ORIGINS, STANCES, type Material, type Reflection, type ReflectionDetail } from '@inkframe/shared';
 import { Modal } from '../components/Modal';
 import { errorText } from '../graph/edit';
 import { api } from '../lib/api';
 import { relativeTime } from '../lib/format';
-import { openCreateExercise } from '../practice/start';
 import { useUi, type View } from '../store';
 import { Conversation } from './Conversation';
 import { Capture, ReflectionEditor, refreshCollection } from './Editor';
@@ -45,6 +44,7 @@ function Notebook() {
   const writings = filter || stance ? [] : (methods.data ?? []).filter(m => match([m.name, m.claim, m.explanation, m.appliesWhen, m.notWhen]));
   return <div className="page notebook">
     <div className="page-heading"><div><h1>我的积累</h1><p>记录生活里的细节，拿书里的读法和自己的经历相互印证。</p></div>
+      <button className="btn" onClick={() => setView({ kind:'studio', purpose:'collect' })}>回到话题</button>
       <button className="btn" onClick={() => pick(true)}>对照材料</button>
       <Capture label="记一笔" className="btn btn-primary" />
     </div>
@@ -63,7 +63,7 @@ function Notebook() {
       {(notes.isLoading || methods.isLoading) && <div className="skeleton" style={{ height: 90 }} />}
       {notes.data && methods.data && !items.length && !writings.length && <div className="empty">
         {q || filter || stance ? <><h2>没有符合条件的积累</h2><button className="btn" onClick={() => { search(''); choose(''); setStance(''); }}>清除筛选</button></> :
-          <><h2>还没有记录</h2><p>先写一句亲历的事，或选取原文、拆书卡片和练习复盘，写下自己的理解。</p><Capture label="写下第一条观察" className="btn" /></>}
+          <><h2>还没有记录</h2><p>先写一句亲历的事，或选取原文和拆书卡片，写下自己的理解。</p><Capture label="写下第一条观察" className="btn" /></>}
       </div>}
       <div className="ink-grid">
         {items.map(item => <button className="ink-tile" key={item.id} onClick={() => setView({ kind: 'collection', id: item.id })}>
@@ -96,7 +96,6 @@ function Detail({ data, back }: { data: ReflectionDetail; back?: View }) {
   const [editing, edit] = useState(false);
   const [deleting, confirm] = useState(false);
   const [prior, setPrior] = useState<number>();
-  const [experiment, choose] = useState<keyof typeof EXPERIMENTS>(note.kind === 'question' ? 'theme' : note.connections.length > 1 ? 'combine' : 'humanity');
   const [error, setError] = useState('');
   const setView = useUi(state => state.setView);
   const old = history.find(record => record.revision === prior);
@@ -133,14 +132,9 @@ function Detail({ data, back }: { data: ReflectionDetail; back?: View }) {
           </div>
         </section>
         <section className="panel ink-section ink-flow">
-          <div className="ink-search"><h2>创作实验</h2>
-            <select className="select" aria-label="实验方向" value={experiment} onChange={e => choose(e.target.value as keyof typeof EXPERIMENTS)}>
-              {Object.entries(EXPERIMENTS).map(([key, [label]]) => <option key={key} value={key}>{label}</option>)}
-            </select>
-          </div>
-          <p>{EXPERIMENTS[experiment][1]}</p>
+          <h2>和故事放在一起</h2>
+          <p>把这条记录作为参考，保留当时的想法与出处。</p>
           <div className="ink-actions">
-            <button className="btn btn-primary" onClick={() => openCreateExercise({ sourceKind: 'lens', sourceId: experiment, reflectionId: note.id })}>用它练习</button>
             <button className="btn" onClick={() => setView({ kind: 'plan', reflectionId: note.id })}>带入构思</button>
           </div>
         </section>
@@ -149,7 +143,7 @@ function Detail({ data, back }: { data: ReflectionDetail; back?: View }) {
     </div>
     {editing && <ReflectionEditor base={note} onClose={() => edit(false)} />}
     {deleting && <Modal title="删除这条积累？" onClose={() => confirm(false)}>
-      <div className="modal-body"><p>所有旧版与讨论将被删除。其他记录、练习和构思中已引用的摘录仍会保留。</p>{error && <p role="alert">{error}</p>}</div>
+      <div className="modal-body"><p>所有旧版与讨论将被删除。其他记录和构思中已引用的摘录仍会保留。</p>{error && <p role="alert">{error}</p>}</div>
       <div className="modal-actions"><button className="btn" onClick={() => confirm(false)}>取消</button><button className="btn" onClick={() => void remove()}>确认删除</button></div>
     </Modal>}
   </div>;

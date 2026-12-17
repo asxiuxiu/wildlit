@@ -1,3 +1,4 @@
+import { attrsText } from './attributes';
 import { useState } from 'react';
 import type { GraphNode, PatchNodeRequest } from '@inkframe/shared';
 import { Modal } from '../../components/Modal';
@@ -17,7 +18,7 @@ const fieldText = (key: string, value: unknown, typeLabel: (type: string) => str
   if (value === undefined || value === null) return '';
   if (key === 'type') return typeLabel(String(value));
   if (key === 'review') return REVIEW_LABEL[value as keyof typeof REVIEW_LABEL] ?? String(value);
-  if (typeof value === 'object') return Object.entries(value as Record<string, unknown>).map(([k, v]) => `${k}：${Array.isArray(v) ? v.join('、') : String(v)}`).join('\n');
+  if (typeof value === 'object') return attrsText(value);
   return String(value);
 };
 

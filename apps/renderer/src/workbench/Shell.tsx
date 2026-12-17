@@ -1,3 +1,4 @@
+import { BookNavigation } from '../library/BookWorkspace';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { GlossaryDialog, useGlossary } from '../components/Glossary';
 import { Panel, PanelGroup, type ImperativePanelHandle } from 'react-resizable-panels';
@@ -19,11 +20,11 @@ interface ShellProps {
   /** 内容区底部的运行坞 */
   dock?: ReactNode;
   /** 不同工作台的面板宽度分别记忆 */
-  layout?: 'reader' | 'analysis' | 'practice' | 'method';
+  layout?: 'reader' | 'analysis' | 'method';
 }
 
-const SIDEBAR_LABEL = { analysis: '分析索引', practice: '目标与限制', reader: '章节目录', method: '方法筛选' } as const;
-const INSPECTOR_LABEL = { analysis: '卡片详情', practice: '反馈', reader: '阅读排版', method: 'AI 建议' } as const;
+const SIDEBAR_LABEL = { analysis: '分析索引', reader: '章节目录', method: '方法筛选' } as const;
+const INSPECTOR_LABEL = { analysis: '卡片详情', reader: '阅读排版', method: 'AI 建议' } as const;
 
 export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }: ShellProps) {
   const sidebarRef = useRef<ImperativePanelHandle>(null);
@@ -157,9 +158,10 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
       }}>
         <Rail />
         <div className="shell-content">
+        <BookNavigation />
         <PanelGroup direction="horizontal" autoSaveId={`inkframe:workbench:${layout}:v3`} className="workbench-panels">
           {sidebar ? (
-            <Panel id="sidebar" order={1} defaultSize={layout === 'analysis' ? 17 : layout === 'practice' ? 19 : 16} minSize={13} maxSize={25} collapsible collapsedSize={0} ref={sidebarRef} inert={sidebarCollapsed && !compact} onCollapse={() => setSidebarCollapsed(true)} onExpand={() => setSidebarCollapsed(false)}>
+            <Panel id="sidebar" order={1} defaultSize={layout === 'analysis' ? 17 : 16} minSize={13} maxSize={25} collapsible collapsedSize={0} ref={sidebarRef} inert={sidebarCollapsed && !compact} onCollapse={() => setSidebarCollapsed(true)} onExpand={() => setSidebarCollapsed(false)}>
               {sidebar(() => setDrawer(null))}
             </Panel>
           ) : null}
@@ -179,7 +181,7 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
           </Panel>
           {inspector ? <Resizer /> : null}
           {inspector ? (
-            <Panel id="inspector" order={3} defaultSize={Math.max(inspectorMin, layout === 'analysis' ? 25 : layout === 'practice' ? 27 : 23)} minSize={inspectorMin} maxSize={32} collapsible collapsedSize={0} ref={inspectorRef} inert={inspectorCollapsed && !compact} onCollapse={() => setInspectorCollapsed(true)} onExpand={() => setInspectorCollapsed(false)}>
+            <Panel id="inspector" order={3} defaultSize={Math.max(inspectorMin, layout === 'analysis' ? 25 : 23)} minSize={inspectorMin} maxSize={32} collapsible collapsedSize={0} ref={inspectorRef} inert={inspectorCollapsed && !compact} onCollapse={() => setInspectorCollapsed(true)} onExpand={() => setInspectorCollapsed(false)}>
               <aside className="inspector" aria-label="上下文" tabIndex={-1} data-region="inspector">{inspector}</aside>
             </Panel>
           ) : null}

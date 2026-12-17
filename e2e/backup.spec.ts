@@ -1,7 +1,8 @@
+import { checkHistory, importHistory } from './legacy';
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { api, exerciseFromNode, kill, launch, noHorizontalOverflow, open, prepareAnalyzed, shots, size } from './helpers';
+import { api, kill, launch, noHorizontalOverflow, open, prepareAnalyzed, shots, size } from './helpers';
 
 test('数据兜底：强杀后 Key 仍可解、备份、隔离恢复并切换、删工作区后数据回来、导出无敏感信息、诊断、外观、记录、损坏库提示', async () => {
   test.setTimeout(150_000);
@@ -10,11 +11,7 @@ test('数据兜底：强杀后 Key 仍可解、备份、隔离恢复并切换、
   const prepared = await prepareAnalyzed('backup', fresh);
   let { app, win } = prepared;
   try {
-    const exerciseId = await exerciseFromNode(win, prepared.runId, '被数到的会是谁');
-    const exercise = (await api<{ attempts: Array<{ id: string }> }>(win, 'GET', `/v1/exercises/${exerciseId}`)).data;
-    const attemptId = exercise.attempts[0]!.id;
-    await api(win, 'POST', `/v1/attempts/${attemptId}/submit`, { content: { fields: { opening: '他醒来时嘴里全是铁锈味。', protagonist: '', desire: '', predicament: '', firstConflict: '', infoDelivery: '', expectation: '是谁在数数', hook: '' } } });
-    await api(win, 'POST', `/v1/attempts/${attemptId}/freeze`);
+    await importHistory(prepared);
 
     // 验收 8：保存 API Key 后强杀进程再启动，Key 仍可解、连通测试直接通过
     kill(app);
@@ -51,8 +48,7 @@ test('数据兜底：强杀后 Key 仍可解、备份、隔离恢复并切换、
     rmSync(original, { recursive: true, force: true });
     const restored = (await api<{ dataDir: string }>(win, 'GET', '/v1/workspace')).data.dataDir;
     expect((await api<unknown[]>(win, 'GET', '/v1/books')).data).toHaveLength(1);
-    expect((await api<Array<{ attempts: unknown[] }>>(win, 'GET', '/v1/exercises')).data[0]!.attempts).toHaveLength(1);
-    expect((await api<unknown[]>(win, 'GET', `/v1/exercises/${exerciseId}/versions`)).data).toHaveLength(2);
+    await checkHistory(win);
 
     // 验收 3、4：导出 JSON，导出包里没有 Key、本机路径、日志、索引
     await win.getByRole('button', { name: '数据与设置' }).click();
@@ -91,7 +87,7 @@ test('数据兜底：强杀后 Key 仍可解、备份、隔离恢复并切换、
 
     // 记录：最近工作只来自真实数据
     await win.getByRole('button', { name: '记录', exact: true }).click();
-    await expect(win.getByTestId('recent-work')).toContainText('练习 · ');
+    await expect(win.getByTestId('recent-work')).not.toContainText('练习 · ');
     await expect(win.getByTestId('recent-work')).toContainText('第 1–2 章');
     await win.screenshot({ path: join(shots, 's8-02-records.png') });
 

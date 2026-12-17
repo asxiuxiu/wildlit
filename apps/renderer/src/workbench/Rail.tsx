@@ -5,7 +5,6 @@ const ITEMS = [
   { key: 'home', name: '首页', icon: 'home' },
   { key: 'library', name: '书库', icon: 'library' },
   { key: 'collection', name: '积累', icon: 'method' },
-  { key: 'practice', name: '练习', icon: 'practice' },
   { key: 'plan', name: '构思', icon: 'plan' },
   { key: 'records', name: '记录', icon: 'records' },
 ] as const;
@@ -19,11 +18,9 @@ export function Rail() {
       <div className="rail-main">
         {ITEMS.map((item) => {
           const active =
-            item.key === 'library'
-              ? ['library', 'import', 'reader', 'reslice', 'analysis', 'outline'].includes(view.kind)
-              : item.key === 'practice'
-                ? view.kind === 'practice' || view.kind === 'practice-new'
-                : item.key === 'collection'
+            view.kind === 'studio' ? item.key === (view.purpose === 'plan' ? 'plan' : 'collection') : item.key === 'library'
+              ? ['library', 'book', 'import', 'reader', 'reslice', 'analysis', 'outline'].includes(view.kind)
+              : item.key === 'collection'
                   ? view.kind === 'collection' || view.kind === 'method' || view.kind === 'method-edit'
                   : view.kind === item.key;
           return (
@@ -37,8 +34,7 @@ export function Rail() {
               aria-label={item.name}
               onClick={() => {
                 if (item.key === 'library') setView({ kind: 'library' });
-                else if (item.key === 'practice') setView({ kind: 'practice' });
-                else if (item.key === 'collection') setView({ kind: 'collection' });
+                else if (item.key === 'collection' || item.key === 'plan') setView({ kind: 'studio', purpose: item.key === 'plan' ? 'plan' : 'collect' });
                 else setView({ kind: item.key });
               }}
             >

@@ -20,11 +20,10 @@ import { registerNodeEditRoutes } from './routes/nodeEdit';
 import { registerThreadRoutes } from './routes/threads';
 import { registerConclusionRoutes } from './routes/conclusions';
 import { registerRecheckRoutes } from './routes/recheck';
-import { registerExerciseRoutes } from './routes/exercises';
-import { registerAttemptRoutes } from './routes/attempts';
 import { registerMethodRoutes } from './routes/methods';
 import { registerWorkspaceRoutes } from './routes/workspace';
 import { registerOutlineRoutes } from './routes/outline';
+import { registerTopicRoutes } from './routes/topics';
 import { registerReflectionRoutes } from './routes/reflections';
 import { registerPlanRoutes } from './routes/plans';
 import { registerSyncRoutes } from './routes/sync';
@@ -90,7 +89,7 @@ export function createApp(ctx: AppContext): Server {
   return serve(ctx, buildRouter(ctx), undefined, (path) => { if (!path.startsWith('/v1/sync')) ctx.sync?.touch(); });
 }
 
-function buildRouter(ctx: AppContext): Router {
+export function buildRouter(ctx: AppContext): Router {
   const router = new Router();
   registerInspectRoutes(router, ctx);
   registerBookRoutes(router, ctx);
@@ -106,13 +105,12 @@ function buildRouter(ctx: AppContext): Router {
   registerThreadRoutes(router, ctx);
   registerConclusionRoutes(router, ctx);
   registerRecheckRoutes(router, ctx);
-  registerExerciseRoutes(router, ctx);
-  registerAttemptRoutes(router, ctx);
   registerMethodRoutes(router, ctx);
   registerWorkspaceRoutes(router, ctx);
   registerOutlineRoutes(router, ctx);
   registerPlanRoutes(router, ctx);
   registerReflectionRoutes(router, ctx);
+  registerTopicRoutes(router, ctx);
   registerSyncRoutes(router, ctx);
   return router;
 }
@@ -149,6 +147,10 @@ export function serve(ctx: Pick<AppContext, 'token' | 'version'>, router: Router
 
     const matched = router.match(req.method ?? 'GET', url.pathname);
     if (!matched) {
+      if (/^\/v1\/(exercises|attempts|versions|practice)(?:\/|$)/.test(url.pathname)) {
+        sendError(res, 410, 'NOT_FOUND', '此功能已移除，原有内容可在数据与设置中导出。');
+        return;
+      }
       sendError(res, 404, 'NOT_FOUND', '没有这个接口');
       return;
     }

@@ -1,5 +1,6 @@
 import type { CreateEdgeInput, CreateEdgeOutput } from '@inkframe/shared';
-import { getRelationType, isValidRelationType } from '@inkframe/core';
+import { getRelationType, isValidRelationType, relationIssue } from '@inkframe/core';
+import { lensOfNode } from '../../services/nodeEdit';
 import type { ToolContext } from './context';
 
 export function createEdge(ctx: ToolContext, input: CreateEdgeInput): CreateEdgeOutput {
@@ -30,6 +31,19 @@ export function createEdge(ctx: ToolContext, input: CreateEdgeInput): CreateEdge
       reason: 'unknown_node',
       hint: `${!fromNode ? `from=${input.from}` : `to=${input.to}`} 不是本次运行的节点 id。可用的 id：${known || '尚无节点'}`,
     };
+  }
+
+  if ([fromNode, toNode].some(node => node.runId !== ctx.runId || node.bookId !== ctx.bookId)) {
+    return { ok: false, reason: 'invalid_edge', hint: '只能连接本次分析中的卡片。' };
+  }
+  const lens = lensOfNode(ctx.repos, fromNode);
+  if (!lens.relationTypes.includes(input.type)) {
+    return { ok: false, reason: 'invalid_relation_type', hint: '本次分析可用关系：' + (lens.relationTypes.join('、') || '无，请直接结束') };
+  }
+  const issue = relationIssue(input.type, fromNode.type, toNode.type);
+  if (issue) return { ok: false, reason: 'invalid_edge', hint: issue };
+  if (!input.note.trim() || input.note.trim() === getRelationType(input.type)?.label) {
+    return { ok: false, reason: 'invalid_edge', hint: '请用一句话解释两端如何关联。' };
   }
 
   const existing = ctx.repos.edges.findDuplicate(input.from, input.to, input.type);

@@ -96,7 +96,7 @@ export function bootstrap(dataDir = defaultDataDir(), options: { sync?: SyncOpti
   diag('server.start', { ms: performance.now() - started, count: repos.books.list().length, v: VERSION });
 
   failInterruptedRuns(repos);
-  repos.practice.failPendingFeedback(JSON.stringify({ code: 'INTERRUPTED', message: '上次生成反馈时应用退出了，可以重试' }));
+  repos.practice.failPendingFeedback(JSON.stringify({ code: 'INTERRUPTED', message: '旧版反馈未完成，已保留当时的作答' }));
   repos.methods.failPendingDrafts(JSON.stringify({ code: 'INTERRUPTED', message: '上次生成建议时应用退出了，可以重新请 AI 建议' }));
 
   const token = process.env.INKFRAME_TOKEN ?? randomBytes(24).toString('hex');

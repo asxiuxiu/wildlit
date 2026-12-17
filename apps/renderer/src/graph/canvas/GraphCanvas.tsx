@@ -31,6 +31,18 @@ const ENTER_MS = 200;
 function planPositions(graph: SemanticGraph): Positions {
   const positions: Positions = {};
   const step = NODE_WIDTH + LAYER_GAP;
+  if (graph.nodes[0]?.type === 'idea') {
+    const branches = ['', ...new Set(graph.nodes.map(n => String(n.attrs?.branch ?? '')).filter(Boolean))];
+    const heights = new Map<number,number>();
+    for (const node of graph.nodes) {
+      const source = graph.edges.find(e => e.to === node.id && positions[e.from]);
+      const x = node.attrs?.branch ? branches.indexOf(String(node.attrs.branch)) : source ? 1 + Math.round(positions[source.from]![0] / step) : 0;
+      const y = heights.get(x) ?? 0;
+      positions[node.id] = [x * step, y];
+      heights.set(x, y + estimateHeight(node.title) + 72);
+    }
+    return positions;
+  }
   const theme = graph.nodes.find(node => node.type === 'theme');
   const decision = graph.nodes.find(node => node.type === 'scene' && graph.edges.some(edge => edge.to === node.id && edge.type === 'causes'));
   if (theme && decision) {
@@ -117,6 +129,7 @@ function CanvasInner({ planning = false, runId, graph, fullGraph, selection, onS
   const latestFlow = useRef<{ flow: SceneFlow; titles: Record<string, string>; place: Array<{ id: string; chapterOrdinal: number | null; height: number }> } | null>(null);
   const pendingPositions = useRef<Positions>({});
   const laidOut = useRef(false);
+  const firstPlanFit = useRef(false);
   const wrapper = useRef<HTMLDivElement>(null);
 
   positionsRef.current = positions;
@@ -160,6 +173,7 @@ function CanvasInner({ planning = false, runId, graph, fullGraph, selection, onS
       if (Object.keys(placed).length !== Object.keys(saved).length) view.save({ positions: placed });
       return;
     }
+    firstPlanFit.current = planning && !initialViewport;
     let cancelled = false;
     const layout = planning ? Promise.resolve(planPositions(fullGraph)) : layoutInWorker(fullFlow, titles);
     void layout.then((computed) => {
@@ -363,6 +377,16 @@ function CanvasInner({ planning = false, runId, graph, fullGraph, selection, onS
     });
   }, []);
 
+  // 首次排布要等节点实际尺寸写入，再适应窗口，避免长标题或缩放切换裁掉边缘。
+  useEffect(() => {
+    if (!firstPlanFit.current || !graph.nodes.length || graph.nodes.some(n => !measured[n.id])) return;
+    const frame = requestAnimationFrame(() => {
+      firstPlanFit.current = false;
+      if (!userMoved.current) void rf.fitView({ padding:0.2, maxZoom:1, duration:0 });
+    });
+    return () => cancelAnimationFrame(frame);
+  },[graph.nodes,measured,rf]);
+
   const onNodeDragStop = useCallback(() => {
     userDragged.current = true;
     setPositions((current) => {
@@ -479,7 +503,7 @@ function CanvasInner({ planning = false, runId, graph, fullGraph, selection, onS
         onNodeClick={(event, node) => {
           if (node.type !== 'card') return;
           setSelectedEdgeId(null);
-          // Ctrl/Cmd+点击：多选，用来以所选节点组成练习
+          // Ctrl/Cmd+点击：多选，用来将所选节点带入积累
           if (!planning && (event.ctrlKey || event.metaKey)) useGraphUi.getState().togglePick(node.id);
           else onSelect(node.id);
         }}

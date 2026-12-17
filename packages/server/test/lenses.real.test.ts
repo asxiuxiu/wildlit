@@ -46,7 +46,7 @@ async function runLens(dir: string, lens: LensSpec, chapters: { from: number; to
   return { boot, finished, graph, evidence };
 }
 
-it.skipIf(!model)('文学细读 · 无分章短篇也能从细节提出不同读法并定位原文', async () => {
+it.skipIf(!model).each(['voice','motive','omission','exchange','payoff'])('短篇同段异读 · %s', async key => {
   const dir = mkdtempSync(join(tmpdir(), 'inkframe-real-story-'));
   const path = join(dir, '末班车.txt');
   writeFileSync(path, `父亲退休那天，母亲把他的白衬衫熨了两遍。他换上旧夹克，照常在五点一刻出了门。临走又退回来，把我搁在鞋柜上的两枚硬币拢进手心。
@@ -57,11 +57,12 @@ it.skipIf(!model)('文学细读 · 无分章短篇也能从细节提出不同读
 第二天五点一刻，母亲照旧给他留着门。我把两枚硬币放在鞋柜上。等到天亮，那两枚硬币还在，都翻到了有数字的那一面。门却已经关上了。`, 'utf8');
   let close: (() => void) | undefined;
   try {
-    const lens = BUILTIN_LENSES.find(item => item.key === 'voice')!;
+    const lens = BUILTIN_LENSES.find(item => item.key === key)!;
     const result = await runLens(dir, lens, { from: 1, to: 1 }, undefined, path);
     close = result.boot.close;
     expect(result.finished.status, result.finished.error ?? '').toBe('done');
-    expect(result.graph.nodes.length).toBeGreaterThanOrEqual(2);
+    expect(result.graph.nodes.length).toBeGreaterThanOrEqual(lens.outputContract.minNodes);
+    expect(result.graph.nodes.every(node => lens.nodeTypes.includes(node.type))).toBe(true);
     expect(result.graph.nodes.every(node => node.attrs.observation && node.attrs.alternative && node.attrs.inquiry)).toBe(true);
     expect(result.evidence.length).toBeGreaterThanOrEqual(result.graph.nodes.length);
     expect(result.evidence.every(item => item.located)).toBe(true);
@@ -79,6 +80,17 @@ describe.skipIf(!ready)(`真实模型 · 文学细读、章纲与场景、自由
     for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
   });
   const tempDir = (): string => { const dir = mkdtempSync(join(tmpdir(), 'inkframe-real-lens-')); dirs.push(dir); return dir; };
+
+  it('语料 · 词语、写法和证据，允许零条关系',async () => {
+    const lens = BUILTIN_LENSES.find(item => item.key === 'atmosphere')!;
+    const { boot, finished, graph, evidence } = await runLens(tempDir(),lens,{ from:1,to:1 });
+    closers.push(boot.close);
+    expect(finished.status).toBe('done');
+    expect(graph.nodes.some(n => n.type === 'language_example' && n.attrs.term && n.attrs.context)).toBe(true);
+    expect(graph.edges.every(e => lens.relationTypes.includes(e.type) && e.note?.trim())).toBe(true);
+    expect(evidence.length).toBeGreaterThanOrEqual(graph.nodes.length);
+    expect(evidence.every(item => item.located)).toBe(true);
+  });
 
   it.each(['humanity', 'society', 'theme', 'voice'])('文学拆法 · %s', async key => {
     const lens = BUILTIN_LENSES.find(item => item.key === key)!;

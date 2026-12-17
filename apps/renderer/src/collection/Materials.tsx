@@ -5,27 +5,26 @@ import { Modal } from '../components/Modal';
 import { errorText } from '../graph/edit';
 import { useGraphUi } from '../graph/state';
 import { api } from '../lib/api';
-import { useUi } from '../store';
+import { useUi, type View } from '../store';
 
 export const keyOf = (item: Material) => item.kind + ':' + item.id;
 
-export async function openMaterial(item: Material) {
+export async function openMaterial(item: Material, returnTo?: View) {
   const ui = useUi.getState();
   if (item.kind === 'passage' && item.bookId && item.chapter) {
     const { material, blockId, charStart, charEnd } = await api.passage({ bookId: item.bookId, chapter: item.chapter, quote: item.excerpt }, item);
     if (useUi.getState().view !== ui.view) return;
     ui.requestJump({ bookId: item.bookId, chapterOrdinal: material.chapter!, blockId, highlight: { charStart, charEnd } });
-    ui.setView({ kind: 'reader', bookId: item.bookId, chapterOrdinal: material.chapter });
+    ui.setView({ kind: 'reader', bookId: item.bookId, chapterOrdinal: material.chapter, ...(returnTo ? { returnTo } : {}) });
     return;
   }
   const fresh = await api.material(item.kind, item.id);
   if (useUi.getState().view !== ui.view) return;
-  if (fresh.kind === 'reflection') ui.setView({ kind: 'collection', id: fresh.id, back: ui.view });
-  else if (fresh.kind === 'method') ui.setView({ kind: 'method', methodId: fresh.id });
-  else if (fresh.kind === 'review') ui.setView({ kind: 'practice', exerciseId: fresh.exerciseId, attemptId: fresh.id });
+  if (fresh.kind === 'reflection') ui.setView({ kind: 'collection', id: fresh.id, back: returnTo ?? ui.view });
+  else if (fresh.kind === 'method') ui.setView({ kind: 'method', methodId: fresh.id, ...(returnTo ? { returnTo } : {}) });
   else if (fresh.nodeId && fresh.bookId && fresh.runId) {
     useGraphUi.setState({ selection: fresh.nodeId, inspectorTab: 'detail' });
-    ui.setView({ kind: 'analysis', bookId: fresh.bookId, runId: fresh.runId });
+    ui.setView({ kind: 'analysis', bookId: fresh.bookId, runId: fresh.runId, ...(returnTo ? { returnTo } : {}) });
     ui.revealInspector();
   }
 }
@@ -41,7 +40,7 @@ export function MaterialCard({ item, live, onRemove, children }: { item: Materia
     {changed && <details><summary>来源有更新 · 查看新版</summary><strong>{live.title}</strong><p>{live.excerpt}</p></details>}
     <div className="ink-actions">
       {children}
-      {live !== null && !onRemove && <button type="button" className="btn-text" onClick={() => void openMaterial(item).catch(e => setError(errorText(e)))}>{item.kind === 'passage' ? '回到原文' : '查看来源'}</button>}
+      {item.kind !== 'review' && live !== null && !onRemove && <button type="button" className="btn-text" onClick={() => void openMaterial(item).catch(e => setError(errorText(e)))}>{item.kind === 'passage' ? '回到原文' : '查看来源'}</button>}
       {onRemove && <button type="button" className="btn-text" onClick={onRemove}>移除关联</button>}
     </div>
     {error && <p role="alert" className="field-error">{error}</p>}
@@ -65,7 +64,7 @@ export function MaterialPicker({ current, exclude, initial = '', onPick, onClose
       <div className="ink-search">
         <input type="search" className="input" aria-label="搜索材料" placeholder="输入主题、书名或细节，多个词用空格分开" maxLength={200} value={q} onChange={e => setQ(e.target.value)} />
         <select className="select" aria-label="材料类型" value={filter} onChange={e => setFilter(e.target.value as MaterialKind | '')}>
-          <option value="">全部来源</option>{Object.entries(MATERIAL_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          <option value="">全部来源</option>{Object.entries(MATERIAL_KINDS).filter(([key]) => key !== 'review').map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
       </div>
       <p className="meta">在本机查找，显示每类最近 40 条匹配。可跨书选择，切换搜索会保留已选材料。</p>

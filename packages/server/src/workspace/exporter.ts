@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Db } from '@inkframe/db';
-import { PlanContentSchema, DialogueSchema, ReflectionInputSchema, REFLECTION_KINDS, EXPORT_FORMAT_VERSION, SCENE_FIELDS, type ExportFormat, type ExportResult, type ImportResult } from '@inkframe/shared';
+import { TopicSchema, IDEA_STATES, IDEA_KINDS, IDEA_RELATIONS, ExerciseSourceSnapshotSchema, FeedbackReportSchema, OPENING_FIELDS, PlanContentSchema, DialogueSchema, ReflectionInputSchema, REFLECTION_KINDS, EXPORT_FORMAT_VERSION, SCENE_FIELDS, type ExportFormat, type ExportResult, type ImportResult } from '@inkframe/shared';
 import { HttpError } from '../http';
 import { diag } from '../diagnostics';
 
@@ -47,6 +47,8 @@ const TABLES: readonly TableExport[] = [
   { table: 'method', columns: ['id', 'name', 'claim_md', 'applies_when', 'not_when', 'explanation', 'origin', 'source_kind', 'source_id', 'source_label', 'created_at', 'updated_at'] },
   { table: 'writing_plan', columns: ['id', 'revision', 'content', 'updated_at'] },
   { table: 'writing_plan_revision', columns: ['plan_id', 'revision', 'content', 'updated_at'] },
+  { table: 'topic', columns: ['id', 'revision', 'content', 'updated_at'] },
+  { table: 'topic_erasure', columns: ['id', 'purge'] },
   { table: 'reflection', columns: ['id', 'revision', 'content', 'updated_at'] },
   { table: 'reflection_revision', columns: ['reflection_id', 'revision', 'content', 'updated_at'] },
   { table: 'reflection_dialogue', columns: ['id', 'reflection_id', 'payload', 'at'] },
@@ -62,7 +64,7 @@ function scopeWhere(table: string, bookId: string | undefined): { where: string;
   if (table === 'method') return { where: bookId ? 'deleted_at IS NULL AND id IN (SELECT method_id FROM method_link WHERE book_id = ?)' : 'deleted_at IS NULL', args: bookId ? [bookId] : [] };
   if (table === 'method_link') return { where: bookId ? 'method_id IN (SELECT method_id FROM method_link WHERE book_id = ?) AND method_id IN (SELECT id FROM method WHERE deleted_at IS NULL)' : 'method_id IN (SELECT id FROM method WHERE deleted_at IS NULL)', args: bookId ? [bookId] : [] };
   if (!bookId) return { where: '1 = 1', args: [] };
-  if (table.startsWith('reflection') || table.startsWith('writing_plan')) return { where: '0', args: [] };
+  if (table.startsWith('topic') || table.startsWith('reflection') || table.startsWith('writing_plan')) return { where: '0', args: [] };
   const byBook: Record<string, string> = {
     book: 'id = ?', content: 'book_id = ?', block: 'book_id = ?', chapter: 'book_id = ?', run: 'book_id = ?', node: 'book_id = ?', edge: 'book_id = ?', thread: 'book_id = ?', conclusion: 'book_id = ?', exercise: 'book_id = ?',
     evidence: 'COALESCE(node_id IN (SELECT id FROM node WHERE book_id = ?), 0) OR COALESCE(edge_id IN (SELECT id FROM edge WHERE book_id = ?), 0)',
@@ -104,6 +106,19 @@ export function buildExport(db: Db, input: { bookId?: string; appVersion: string
 
 const quoteBlock = (text: string): string => text.split('\n').map((line) => `> ${line}`).join('\n');
 const parse = <T>(raw: unknown, fallback: T): T => { try { return JSON.parse(String(raw)) as T; } catch { return fallback; } };
+
+function renderLegacyDraft(out: string[], raw: unknown): void {
+  const content = parse<{ fields?: Record<string, string>; paragraphs?: string[]; scenes?: Array<Record<string, string>> }>(raw, {});
+  for (const [key, value] of Object.entries(content.fields ?? {})) {
+    if (value.trim()) out.push(`- ${OPENING_FIELDS.find(field => field.key === key)?.label ?? key}：${value}`);
+  }
+  for (const paragraph of content.paragraphs ?? []) if (paragraph.trim()) out.push(paragraph, '');
+  content.scenes?.forEach((scene, index) => {
+    out.push(`- 场景 ${index + 1}：${scene['title'] ?? ''}`);
+    for (const [key, label] of SCENE_LABELS) if (scene[key]?.trim()) out.push(`  - ${label}：${scene[key]}`);
+  });
+  out.push('');
+}
 
 export function renderMarkdown(doc: ExportDoc): string {
   const t = doc.tables;
@@ -154,6 +169,19 @@ export function renderMarkdown(doc: ExportDoc): string {
       }
     }
   }
+  for (const row of t.topic ?? []) {
+    const topic = TopicSchema.parse(JSON.parse(String(row.content)));
+    out.push('## ' + (topic.purpose === 'plan' ? '构思' : '积累') + ' · ' + topic.title, '', topic.question, '');
+    for (const turn of topic.turns) {
+      out.push('### ' + turn.at + ' ' + turn.branch, '', '我 · ' + turn.message, '');
+      for (const src of turn.sources) out.push('> ' + src.attribution + ' · ' + src.excerpt, '');
+      if (turn.answer) out.push('AI · ' + turn.answer, '');
+    }
+    for (const card of topic.ideas) out.push('- ' + IDEA_KINDS[card.kind] + ' · ' + IDEA_STATES[card.state] + ' · ' +
+      ({ author: '我', ai: 'AI', source: '引用' })[card.origin] + ' · ' + card.branch + ' ' + card.body, '');
+    const label = (id: string) => topic.ideas.find(i => i.id === id)?.body ?? '已移除';
+    for (const tie of topic.ties) out.push(label(tie.from) + ' → ' + IDEA_RELATIONS[tie.type] + ' → ' + label(tie.to), tie.note, '');
+  }
   if (t.reflection?.length) {
     out.push('## 我的积累', '');
     for (const row of t.reflection) {
@@ -174,23 +202,44 @@ export function renderMarkdown(doc: ExportDoc): string {
     }
   }
   if ((t.exercise ?? []).length > 0) {
-    out.push('## 练习', '');
+    out.push('## 历史练习存档', '');
     for (const exercise of t.exercise ?? []) {
       const spec = parse<{ goal?: string }>(exercise.spec, {});
       out.push(`### ${exercise.title as string}`, '', `训练目标：${spec.goal ?? ''}`, '');
+      const source = ExerciseSourceSnapshotSchema.safeParse(parse(exercise.source_snapshot, null));
+      if (source.success) {
+        out.push('来源 · ' + source.data.label, source.data.detail, source.data.summary, '');
+        for (const item of source.data.evidence) out.push(item.label, quoteBlock(item.quote), '');
+      }
       for (const attempt of (t.attempt ?? []).filter((row) => row.exercise_id === exercise.id)) {
         out.push(`#### 第 ${attempt.round as number} 轮`, '');
-        const artifactIds = (t.artifact ?? []).filter((row) => row.attempt_id === attempt.id).map((row) => row.id);
-        for (const version of (t.artifact_version ?? []).filter((row) => artifactIds.includes(row.artifact_id))) {
-          const content = parse<{ fields?: Record<string, string>; paragraphs?: string[]; scenes?: Array<Record<string, string>> }>(version.snapshot, {});
+        const artifacts = (t.artifact ?? []).filter(row => row.attempt_id === attempt.id);
+        const versions = (t.artifact_version ?? []).filter(row => artifacts.some(a => a.id === row.artifact_id));
+        for (const version of versions) {
           out.push(`**${version.frozen ? '定稿' : version.label as string} · ${version.created_at as string}**`, '');
-          if (content.fields) for (const [key, value] of Object.entries(content.fields)) if (value.trim()) out.push(`- ${key}：${value}`);
-          if (content.paragraphs) for (const paragraph of content.paragraphs) if (paragraph.trim()) out.push(paragraph, '');
-          if (content.scenes) content.scenes.forEach((scene, index) => {
-            out.push(`- 场景 ${index + 1}：${scene['title'] ?? ''}`);
-            for (const [key, label] of SCENE_LABELS) if (scene[key]?.trim()) out.push(`  - ${label}：${scene[key]}`);
-          });
-          out.push('');
+          renderLegacyDraft(out, version.snapshot);
+        }
+        if (attempt.autosave) {
+          out.push('**未提交草稿**', '');
+          renderLegacyDraft(out, attempt.autosave);
+        } else {
+          for (const artifact of artifacts) {
+            if (versions.some(version => version.artifact_id === artifact.id && version.snapshot === artifact.content)) continue;
+            out.push('**留存内容**', '');
+            renderLegacyDraft(out, artifact.content);
+          }
+        }
+        for (const feedback of (t.feedback ?? []).filter(row => row.attempt_id === attempt.id)) {
+          const report = FeedbackReportSchema.safeParse(parse(feedback.report, null));
+          const version = versions.find(row => row.id === feedback.version_id);
+          out.push('**历史反馈' + (version ? ' · ' + String(version.label) : '') + '**', '');
+          if (!report.success) { out.push('旧版反馈格式无法展开，请查看 JSON 存档。', ''); continue; }
+          for (const check of report.data.hard) out.push(`- ${check.rule} · ${check.actual}（要求 ${check.required}）`);
+          for (const item of [...report.data.structural, ...report.data.subjective]) {
+            const anchor = item.target.kind === 'paragraph' ? '第 ' + (item.target.index + 1) + ' 段' : item.target.path;
+            out.push(`- ${anchor} · ${item.observation}`, ('note' in item ? item.note : item.evidence) ?? '');
+          }
+          out.push(...report.data.gaps, '');
         }
         if (attempt.review) out.push(`复盘：${attempt.review as string}`, '');
       }
@@ -241,10 +290,14 @@ export function importExport(db: Db, path: string, onImported: (bookIds: string[
   try {
     for (const row of [...t('writing_plan'), ...t('writing_plan_revision')]) PlanContentSchema.parse(JSON.parse(String(row.content)));
     for (const row of [...t('reflection'), ...t('reflection_revision')]) ReflectionInputSchema.parse(JSON.parse(String(row.content)));
+    for (const row of t('topic')) {
+      const topic = TopicSchema.parse(JSON.parse(String(row.content)));
+      if (topic.id !== row.id || topic.revision !== row.revision || db.prepare('SELECT 1 FROM topic_erasure WHERE id=?').get(topic.id)) throw invalid('话题版本不一致或已清理');
+    }
     for (const row of t('reflection_dialogue')) DialogueSchema.parse(JSON.parse(String(row.payload)));
   } catch { throw invalid('构思、积累或讨论格式错误'); }
   const conflicts: string[] = [];
-  for (const [table, label] of [['book', '书'], ['exercise', '练习'], ['method', '方法'], ['reflection', '积累'], ['writing_plan', '构思']] as const) {
+  for (const [table, label] of [['book', '书'], ['exercise', '练习'], ['method', '方法'], ['reflection', '积累'], ['topic', '话题'], ['writing_plan', '构思']] as const) {
     for (const row of t(table)) if (db.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).get(row.id)) conflicts.push(`${label}「${String(row.title ?? row.name ?? row.id)}」`);
   }
   if (conflicts.length > 0) throw new HttpError(409, 'IMPORT_CONFLICT', `这些内容已在当前工作区：${conflicts.slice(0, 5).join('、')}${conflicts.length > 5 ? ' 等' : ''}`);

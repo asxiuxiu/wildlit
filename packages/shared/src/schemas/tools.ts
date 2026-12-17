@@ -123,7 +123,7 @@ export const CreateEdgeInputSchema = z.object({
   from: z.string().min(1),
   to: z.string().min(1),
   type: z.string().min(1),
-  note: z.string(),
+  note: z.string().trim().min(1),
   /** 关系的理由写在 note；证据可省略 */
   evidence: z.array(EvidenceInputSchema).optional(),
 });

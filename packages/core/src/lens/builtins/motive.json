@@ -1,0 +1,27 @@
+{
+  "key": "motive",
+  "version": 1,
+  "name": "人物潜台词",
+  "description": "哪句话没说透？从话语和行动的偏差找出人物在保护什么。对照两端证据，言行不一致不等于说谎。",
+  "questions": [
+    "他说想要什么，说给谁听？",
+    "哪个动作让表面诉求有了第二种读法？"
+  ],
+  "scope": "chapter-range",
+  "minChapters": 1,
+  "maxChapters": 5,
+  "nodeTypes": [
+    "spoken_intent",
+    "guarded_need"
+  ],
+  "relationTypes": [
+    "betrays",
+    "contrasts",
+    "reinforces"
+  ],
+  "evidencePolicy": "required",
+  "outputContract": {
+    "minNodes": 1,
+    "requireEachNodeType": false
+  }
+}

@@ -1,6 +1,6 @@
 import { CommitRequestSchema, ReadPositionUpdateSchema } from '@inkframe/shared';
 import type { AppContext } from '../context';
-import { badRequest } from '../http';
+import { badRequest, notFound } from '../http';
 import type { Router } from '../router';
 import {
   commitInspection,
@@ -12,6 +12,12 @@ import {
 
 export function registerBookRoutes(router: Router, ctx: AppContext): void {
   router.get('/v1/books', () => listBooks(ctx));
+
+  router.get('/v1/books/:id/index', (request) => {
+    const bookId = request.params.id!;
+    if (!ctx.repos.books.get(bookId)) throw notFound('这本书已移除，请返回书库。');
+    return ctx.repos.reflections.bookIndex(bookId);
+  });
 
   router.post('/v1/books/commit', (request) => {
     const parsed = CommitRequestSchema.safeParse(request.body);

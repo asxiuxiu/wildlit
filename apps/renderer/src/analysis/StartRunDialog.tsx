@@ -13,7 +13,7 @@ const DEPTHS: Array<{ key: RunDepth; label: string; text: string }> = [
 ];
 
 /** 内置镜头在对话框里的顺序与给作者看的一句话说明；自定义镜头排在后面 */
-const LENS_ORDER = ['golden3', 'scenes', 'atmosphere', 'outline', 'humanity', 'society', 'theme', 'voice', 'ask'];
+const LENS_ORDER = ['golden3', 'scenes', 'atmosphere', 'outline', 'humanity', 'society', 'theme', 'voice', 'motive', 'omission', 'exchange', 'payoff', 'ask'];
 const LENS_BLURB: Record<string, string> = {
   golden3: '开篇为什么让人想追下去：切入、主角、欲望与困境、首个冲突、期待和章末钩子。适合第 1–3 章。',
   scenes: '每章推进了什么、分成哪几场戏：每场戏的目标、阻碍、转折、结果，以及场景怎么衔接。',
@@ -52,7 +52,22 @@ export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, default
   const ordered = useMemo(() => [...(lenses.data ?? [])].sort((a, b) => {
     const rank = (key: string): number => { const index = LENS_ORDER.indexOf(key); return index === -1 ? LENS_ORDER.length : index; };
     return rank(a.key) - rank(b.key) || a.key.localeCompare(b.key) || b.version - a.version;
-  }), [lenses.data]);
+  }).filter((lens, i, all) => !lens.builtin || all.findIndex(other => other.key === lens.key) === i), [lenses.data]);
+  const [copy, copying] = useState(false);
+  const [customName, rename] = useState('');
+  const [customQuestion, ask] = useState('');
+  const current = ordered.find(lens => lens.key + ':' + lens.version === lensKey);
+  const spec = current?.spec as { questions?: string[]; description?: string } | undefined;
+  async function saveCopy(newVersion: boolean) {
+    if (!current) return;
+    setError(null);
+    try {
+      const result = await api.saveLens({ sourceId:current.id, name:customName, question:customQuestion, newVersion });
+      await lenses.refetch();
+      setLensKey(result.key + ':' + result.version);
+      copying(false);
+    } catch { setError('保存拆法失败。请确认问题完整，或刷新后选择最新版本。'); }
+  }
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -97,7 +112,7 @@ export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, default
               const value = `${lens.key}:${lens.version}`;
               return (
                 <label key={value} className="depth-option lens-option" data-checked={lensKey === value} data-testid={`lens-${lens.key}`}>
-                  <input type="radio" name="run-lens" value={value} checked={lensKey === value} onChange={() => setLensKey(value)} />
+                  <input type="radio" name="run-lens" value={value} checked={lensKey === value} onChange={() => { setLensKey(value); copying(false); }} />
                   <span className="depth-option-label">{lens.name}{lens.builtin ? null : <span className="meta"> · v{lens.version}</span>}</span>
                 </label>
               );
@@ -106,7 +121,22 @@ export function StartRunDialog({ bookId, defaultFrom = 1, defaultTo = 3, default
             {lenses.isLoading ? <div className="skeleton" style={{ height: 56 }} /> : null}
           </div>
         </div>
-        {ordered.filter(lens => lensKey === `${lens.key}:${lens.version}`).map(lens => <p className="meta lens-description" key={lens.id}>{LENS_BLURB[lens.key] ?? (lens.spec as { description?: string }).description}</p>)}
+        {current && <div className="meta lens-description">
+          <span>{LENS_BLURB[current.key] ?? spec?.description}</span>
+          {!asking && <details><summary>查看阅读问题与版本 · v{current.version}</summary>
+            {spec?.questions?.map(q => <p key={q}>{q}</p>)}
+            {!copy ? <button type="button" className="btn-text" onClick={() => { rename((current.name + (current.builtin ? ' · 我的读法' : '')).slice(0,40)); ask(spec?.questions?.[0] ?? ''); copying(true); }}>复制并调整问题</button> :
+              <div className="ink-flow">
+                <input aria-label="拆法名称" className="input" value={customName} onChange={e => rename(e.target.value)} maxLength={40} />
+                <textarea aria-label="阅读问题" className="textarea" rows={2} value={customQuestion} onChange={e => ask(e.target.value)} maxLength={500} />
+                <div className="ink-actions">
+                  <button type="button" className="btn" disabled={!customName.trim() || customQuestion.trim().length<2} onClick={() => void saveCopy(false)}>另存为新拆法</button>
+                  {!current.builtin && <button type="button" className="btn" onClick={() => void saveCopy(true)}>保存新版本</button>}
+                  <button type="button" className="btn-text" onClick={() => copying(false)}>取消修改</button>
+                </div>
+              </div>}
+          </details>}
+        </div>}
         {asking ? (
           <label className="form-field">
             <span>你想弄明白什么？</span>

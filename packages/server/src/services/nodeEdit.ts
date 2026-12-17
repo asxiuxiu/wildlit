@@ -1,5 +1,5 @@
 import type { EvidenceRow, NodeRow, Repos } from '@inkframe/db';
-import { blockTextOf, computeStaleness, getNodeType, getRelationType, LensSpecSchema, locateQuote, STRUCTURAL_RELATIONS, type LensSpec } from '@inkframe/core';
+import { blockTextOf, computeStaleness, getNodeType, getRelationType, relationIssue, LensSpecSchema, locateQuote, STRUCTURAL_RELATIONS, type LensSpec } from '@inkframe/core';
 import type { AddEdgeRequest, AddEvidenceRequest, GraphNode, NodeContentSnapshot, NodeRevision, PatchNodeRequest, RelocateResponse, RevisionOp } from '@inkframe/shared';
 import { HttpError, badRequest, notFound } from '../http';
 import { anchorIn, buildGraphNode } from './graph';
@@ -59,7 +59,9 @@ function applyContent(repos: Repos, node: NodeRow, patch: PatchNodeRequest, op: 
   if (patch.type !== undefined && patch.type !== before.type) changed.type = patch.type;
   if (patch.title !== undefined && patch.title !== before.title) changed.title = patch.title;
   if (patch.summaryMd !== undefined && patch.summaryMd !== before.summary) changed.summaryMd = patch.summaryMd;
-  if (JSON.stringify(attrs.data) !== JSON.stringify(before.attrs) && (patch.attrs !== undefined || patch.type !== undefined)) changed.attrs = attrs.data;
+  if (JSON.stringify(attrs.data) !== JSON.stringify(before.attrs) && (patch.attrs !== undefined || patch.type !== undefined)) changed.attrs = patch.type && patch.type !== node.type
+    ? attrs.data
+    : { ...before.attrs, ...(attrs.data as Record<string, unknown>) };
   if (patch.review !== undefined && patch.review !== before.review) changed.review = patch.review;
   if (Object.keys(changed).length === 0) return changed;
   repos.db.transaction(() => {
@@ -274,6 +276,8 @@ export function addEdge(repos: Repos, nodeId: string, input: AddEdgeRequest): Gr
   const lens = lensOfNode(repos, node);
   if (!lens.relationTypes.includes(input.type) && !STRUCTURAL_RELATIONS.includes(input.type)) throw badRequest(`关系「${input.type}」不在拆法「${lens.name}」的白名单内`);
   if (!getRelationType(input.type)) throw badRequest(`未知关系类型 ${input.type}`);
+  const issue = relationIssue(input.type, node.type, target.type);
+  if (issue) throw badRequest(issue);
   const between = repos.edges.findBetween(node.id, target.id);
   if (between) throw badRequest(`这两张卡片之间已有一条「${getRelationType(between.type)?.label ?? between.type}」关系，先删掉它再连`);
   repos.db.transaction(() => {

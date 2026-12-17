@@ -1,3 +1,7 @@
+import { randomUUID } from 'node:crypto';
+import { scrubTopic } from '@inkframe/core';
+import { startTurn, sourceNow, changeTopic } from '../src/services/topics';
+import { seedHistory } from './legacyWorkspace';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -124,6 +128,48 @@ async function pair() {
   return { ...env, a, b, nodeId, recoveryCode };
 }
 describe('多设备同步（假 GitHub）', () => {
+  it('旧版单书和全局数据同步后保留草稿、定稿、反馈与失去来源的摘录', async () => {
+    const { a, b, nodeId } = await pair();
+    const inBook = seedHistory(a.ctx.repos, onlyBookId(a), nodeId);
+    const global = seedHistory(a.ctx.repos, null, 'removed-node');
+    await a.sync();
+    await b.sync();
+    const repo = b.ctx.repos.practice;
+    for (const exerciseId of [inBook, global]) {
+      const [first, draft] = repo.listAttempts(exerciseId);
+      expect(first?.review).toBe('留一点空白');
+      expect(draft?.autosave).toContain('没写完的第二稿');
+      expect(repo.listVersions({ exerciseId }).filter(v => v.frozen)).toHaveLength(1);
+      expect(repo.latestFeedback(first!.id)?.report).toContain('开头保留了悬念');
+      expect(repo.getExercise(exerciseId)?.sourceSnapshot).toContain('有人还在数数。');
+    }
+  });
+
+  it('话题跨设备同步不附许可，离线修订不复活已清理摘录',async () => {
+    const { a,b,nodeId } = await pair();
+    const repos = a.ctx.repos;
+    const turn = { purpose:'collect' as const,revision:0,chat:false,mode:'follow' as const,only:false,exclude:[],organize:false,branch:'' };
+    const secret = startTurn(repos,{ ...turn,id:randomUUID(),turnId:randomUUID(),message:'独特标记·晚霞896',sources:[repos.reflections.material('node',nodeId)!] });
+    const source = sourceNow(repos,{ kind:'topic',id:secret.id,item:secret.turns[0]!.id,stamp:'',title:'',attribution:'',excerpt:'' })!;
+    const story = startTurn(repos,{ ...turn,purpose:'plan',id:randomUUID(),turnId:randomUUID(),message:'独立作者备注',sources:[source] });
+    repos.settings.putMany({ topicMemory:JSON.stringify({ enabled:true,home:true,allowed:[secret.id],hidden:[] }) });
+    await a.sync(); await b.sync();
+    const other = b.ctx.repos;
+    const remote = other.topics.get(secret.id)!;
+    expect(other.settings.getAll().topicMemory).toBeUndefined();
+    expect(remote.turns[0]?.sources[0]).toMatchObject({ bookId:onlyBookId(b) });
+    expect(other.topics.get(story.id)?.ideas[0]?.body).toContain('晚霞896');
+    changeTopic(other,remote.id,remote.revision,{ op:'settings',question:'在离线设备修改' });
+    changeTopic(other,story.id,story.revision,{ op:'settings',question:'这句保留' });
+    expect(repos.topics.erase(secret.id,secret.revision,true,t => scrubTopic(t,secret.id))).toBe(true);
+    await a.sync(); await b.sync(); await a.sync();
+    for (const local of [repos,other]) {
+      expect(local.topics.get(secret.id)).toBeUndefined();
+      expect(JSON.stringify(local.topics.list())).not.toContain('晚霞896');
+      expect(local.topics.get(story.id)?.turns[0]?.message).toBe('独立作者备注');
+    }
+  });
+
   it('个人积累的观点版本与跨书引用同步，第二台电脑能回到自己的书', async () => {
     const { a, b, nodeId } = await pair();
     const material = a.ctx.repos.reflections.material('node', nodeId)!;

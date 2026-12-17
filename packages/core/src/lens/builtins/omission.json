@@ -1,0 +1,27 @@
+{
+  "key": "omission",
+  "version": 1,
+  "name": "细节与留白",
+  "description": "哪里突然略过去了？观察可见细节怎样限定读者能推断的范围。没有描写不等于故意隐藏，必须指出省略点前后可见的线索。",
+  "questions": [
+    "哪些细节在前后发生了变奏？",
+    "两处明写之间缺了哪一环？"
+  ],
+  "scope": "chapter-range",
+  "minChapters": 1,
+  "maxChapters": 5,
+  "nodeTypes": [
+    "concrete_detail",
+    "narrative_gap"
+  ],
+  "relationTypes": [
+    "frames_gap",
+    "echoes",
+    "contrasts"
+  ],
+  "evidencePolicy": "required",
+  "outputContract": {
+    "minNodes": 1,
+    "requireEachNodeType": false
+  }
+}

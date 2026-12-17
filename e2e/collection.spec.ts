@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { api, noHorizontalOverflow, prepareAnalyzed, shots, size } from './helpers';
 
-test('细读、亲历、质疑与重写，加到构思与创作实验', async () => {
+test('细读、亲历、质疑与重写，带入构思', async () => {
   const { app, win, model } = await prepareAnalyzed('reflection');
   const button = (name: string) => win.getByRole('button', { name, exact: true });
   try {
@@ -33,6 +33,7 @@ test('细读、亲历、质疑与重写，加到构思与创作实验', async ()
     await button('保存记录').click();
     await expect(win.locator('#note-title')).toHaveCount(0);
     await button('积累').click();
+    await win.getByRole('button', { name: '记录与方法', exact: true }).click();
     await win.getByLabel('搜索积累').fill('身份');
     await win.locator('.ink-tile').filter({ hasText: '老同学' }).click();
     await button('反驳').click();
@@ -66,12 +67,7 @@ test('细读、亲历、质疑与重写，加到构思与创作实验', async ()
     await size(app, 1440, 900, 2);
     await noHorizontalOverflow(win);
     await size(app, 1440, 900);
-    await win.getByLabel('实验方向').selectOption('reverse');
-    await button('用它练习').click();
-    await expect(win.getByTestId('create-goal')).toHaveValue(/反例|挑战原来的读法/);
-    await win.getByTestId('create-start').click();
-    await expect(win.getByTestId('prose-0')).toHaveValue('');
-    await button('回到我的积累').click();
+    await expect(button('用它练习')).toHaveCount(0);
     await button('带入构思').click();
     await win.getByLabel('作品名').fill('旧识');
     await expect(win.getByLabel('从命题到故事')).toBeChecked();
@@ -94,6 +90,7 @@ test('细读、亲历、质疑与重写，加到构思与创作实验', async ()
     const records = (await api<Array<{ revision: number }>>(win, 'GET', '/v1/reflections')).data;
     expect(records.map(item => item.revision)).toEqual([2, 1]);
     await button('构思').click();
+    await button('手写构思与模板').click();
     await win.getByLabel('作品名').fill('两条线');
     await win.getByLabel('从命题到故事').check();
     await win.getByLabel('黄金三章').check();
@@ -128,6 +125,7 @@ test('原文摘录独立于 AI，能回到原文', async () => {
     await win.getByRole('button', { name: '保存记录' }).click();
     await expect(win.locator('#note-title')).toHaveCount(0);
     await win.getByRole('button', { name: '积累', exact: true }).click();
+    await win.getByRole('button', { name: '记录与方法', exact: true }).click();
     await win.getByRole('button', { name: '对照材料' }).click();
     await win.getByLabel('材料类型').selectOption('passage');
     await win.getByLabel('搜索材料').fill('第1段');

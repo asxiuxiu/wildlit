@@ -1,9 +1,9 @@
 import { modifier } from '../lib/shortcut';
 import { useEffect } from 'react';
-import { openCreateExercise } from '../practice/start';
+import { Capture } from '../collection/Editor';
 import { useGraphUi } from './state';
 
-/** 图谱多选浮条：Ctrl/Cmd+点击增减节点，「以所选节点组成练习」 */
+/** 图谱多选浮条：Ctrl/Cmd+点击增减节点，「一起记入积累」 */
 export function PickBar({ runId }: { runId: string | undefined }) {
   const picks = useGraphUi((state) => state.picks);
   const clear = useGraphUi((state) => state.clearPicks);
@@ -24,7 +24,7 @@ export function PickBar({ runId }: { runId: string | undefined }) {
     <div className="pick-bar" role="toolbar" aria-label="多选卡片" data-testid="pick-bar">
       <span className="pick-bar-count">已选 <span className="mono">{picks.length}</span> 张卡片</span>
       <span className="meta">{picks.length < 2 ? `${modifier}+点击再选一个` : `${modifier}+点击增减 · Esc 清除`}</span>
-      <button type="button" className="btn btn-primary btn-sm" disabled={picks.length < 2} onClick={() => openCreateExercise({ sourceKind: 'node', sourceId: picks[0]!, nodeIds: picks })} data-testid="pick-practice">以所选卡片组成练习</button>
+      <Capture nodeIds={picks} className="btn btn-primary btn-sm" label="一起记入积累" />
       <button type="button" className="btn btn-ghost btn-sm" onClick={clear}>清除</button>
     </div>
   );

@@ -1,6 +1,12 @@
 import { z } from 'zod';
 
 /** DEC-046：来源、审阅、有效性三轴相互独立，不得合并成一个 status。 */
+export const SaveLensSchema = z.object({
+  sourceId: z.string().min(1), name: z.string().trim().min(1).max(40),
+  question: z.string().trim().min(2).max(500), newVersion: z.boolean(),
+}).strict();
+export type SaveLens = z.infer<typeof SaveLensSchema>;
+
 export const NodeOriginSchema = z.enum(['ai', 'user']);
 export type NodeOrigin = z.infer<typeof NodeOriginSchema>;
 

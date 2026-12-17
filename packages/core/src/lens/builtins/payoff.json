@@ -1,0 +1,28 @@
+{
+  "key": "payoff",
+  "version": 1,
+  "name": "期待与兑现",
+  "description": "哪一处让人开始等？回头核对它被回应、推迟还是改变。未兑现允许悬置。相似意象不等于兑现，不得引用范围外剧情。",
+  "questions": [
+    "哪句原文使读者开始等待具体结果？",
+    "后文回应了期待的哪一部分？"
+  ],
+  "scope": "chapter-range",
+  "minChapters": 1,
+  "maxChapters": 5,
+  "nodeTypes": [
+    "reader_promise",
+    "promise_change"
+  ],
+  "relationTypes": [
+    "pays_off",
+    "defers",
+    "foreshadows",
+    "contrasts"
+  ],
+  "evidencePolicy": "required",
+  "outputContract": {
+    "minNodes": 1,
+    "requireEachNodeType": false
+  }
+}

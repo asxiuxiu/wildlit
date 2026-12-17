@@ -1,3 +1,4 @@
+import { StudioHome } from '../studio/StudioHome';
 import { Capture } from '../collection/Editor';
 import { RecentThoughts } from '../collection/Collection';
 import { useState } from 'react';
@@ -103,15 +104,16 @@ export function HomePage() {
   const key = `inkframe:desk:${dir}`;
   const active = list.find(plan => plan.id === (choice || read(key))) ?? list[0];
   const pending = records.data?.recovery ?? [];
-  const recent = (records.data?.recent ?? []).filter(item => item.kind !== 'reflection' && item.kind !== 'plan' && !pending.some(point =>
-    (point.attemptId && point.attemptId === item.attemptId) || (point.runId && point.runId === item.runId)));
+  const recent = (records.data?.recent ?? []).filter(item => item.kind !== 'topic' && item.kind !== 'story' && item.kind !== 'reflection' && item.kind !== 'plan' && !pending.some(point =>
+    (point.runId && point.runId === item.runId)));
   return <div className="page desk" data-testid="home">
     <div className="page-heading">
-      <div><h1>创作首页</h1><p>{active ? '从上次停下的卡片继续，或回到练习和阅读。' : '先记下自己的故事，或从一本参考书找灵感。'}</p></div>
+      <div><h1>创作首页</h1><p>{active ? '从上次停下的卡片继续，或回到积累和阅读。' : '先记下自己的故事，或从一本参考书找灵感。'}</p></div>
       <Capture className="btn" label="记一笔" />
       <button className="btn" data-testid="import-book" onClick={() => setView({ kind: 'import' })}><Icon name="import" />导入 TXT</button>
       <button className="btn btn-primary" onClick={() => setView({ kind: 'plan' })}>新建作品</button>
     </div>
+    {dir && <StudioHome workspace={dir} />}
     <div className="desk-grid">
       <section className="panel">
         <div className="panel-head">我的作品
@@ -124,7 +126,7 @@ export function HomePage() {
           : plans.isLoading || !dir ? <p className="desk-block">正在载入作品…</p> : active ? <Project key={active.id} id={active.id} workspace={dir} />
           : <div className="empty desk-start"><Mochi compact /><h2>你想让读者记住哪一幕？</h2>
             <p>从一句话开始。用空白画布自由构思，或用三章模板整理开篇。</p>
-            <button className="btn btn-primary" onClick={() => setView({ kind: 'plan' })}>写下第一个想法</button>
+            <button className="btn btn-primary" onClick={() => setView({ kind:'studio',purpose:'plan',back:{ kind:'home' } })}>写下第一个想法</button>
             <p className="meta">构思无需模型。你随时可以自己检查人物动机、伏笔和因果。</p>
           </div>}
       </section>

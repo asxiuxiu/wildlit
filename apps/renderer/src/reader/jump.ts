@@ -2,7 +2,9 @@ import type { GraphEvidence, RunGraphResponse, UndoToken } from '@inkframe/share
 import { queryClient } from '../lib/queryClient';
 import { viewScroll } from '../graph/scroll';
 import { useGraphUi } from '../graph/state';
-import { useUi } from '../store';
+import { useUi, type View } from '../store';
+
+const destinations = new WeakMap<UndoToken, View>();
 
 /**
  * 跳转与返回协议。
@@ -33,6 +35,7 @@ export function goto(input: {
     selection: graph.selection,
     filters: graph.filters,
   };
+  if (ui.view.kind === 'analysis' && ui.view.returnTo) destinations.set(token,ui.view.returnTo);
   graph.push(token);
   graph.setEvidenceFocus({ runId: input.runId, nodeId: input.nodeId, index: input.index });
   showEvidence(input.bookId, target);
@@ -64,7 +67,8 @@ export function back(): boolean {
   if (useGraphUi.getState().stack.length === 0) graph.setEvidenceFocus(null);
   const ui = useUi.getState();
   ui.setCurrentChapter(token.chapterOrdinal);
-  ui.setView({ kind: 'analysis', bookId: token.bookId, ...(token.runId ? { runId: token.runId } : {}) });
+  const returnTo = destinations.get(token);
+  ui.setView({ kind: 'analysis', bookId: token.bookId, ...(returnTo ? { returnTo } : {}), ...(token.runId ? { runId: token.runId } : {}) });
   return true;
 }
 

@@ -21,7 +21,7 @@
 [data-density='compact'] .btn { min-height: 28px; padding: 3px 10px; }
 [data-density='compact'] .input, [data-density='compact'] .select { min-height: 28px; }
 [data-density='compact'] .panel-head { height: 36px; flex-basis: 36px; }
-[data-density='compact'] .practice-row, [data-density='compact'] .version-row, [data-density='compact'] .settings-nav-item { min-height: 28px; }
+[data-density='compact'] .settings-nav-item { min-height: 28px; }
 [data-density='compact'] .inspector-scroll { padding: 14px 14px; }
 
 /* 设置：左侧七页导航 + 中央内容 + 右侧本地安全说明 */

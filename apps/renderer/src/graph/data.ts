@@ -19,6 +19,7 @@ export function useBookRuns(bookId: string) {
   return useQuery({
     queryKey: ['runs', bookId],
     queryFn: () => api.listBookRuns(bookId),
+    staleTime: 0, enabled: !!bookId,
     refetchInterval: (query) => (query.state.data?.some((run) => ACTIVE.has(run.status)) ? 4000 : false),
   });
 }

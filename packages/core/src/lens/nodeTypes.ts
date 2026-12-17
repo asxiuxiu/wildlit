@@ -125,6 +125,46 @@ export interface NodeTypeDef {
 }
 
 export const NODE_TYPE_REGISTRY: Record<string, NodeTypeDef> = {
+  spoken_intent: {
+    type: 'spoken_intent', label: '表面诉求', attrsSchema: ReadingAttrsSchema.extend({ listener: readingField }),
+    question: '他说想要什么，说给谁听？',
+    guide: '找明说的要求或承诺，指出听众换了哪些话可能变样。 listener 写说给谁听。' + readingGuide,
+  },
+  guarded_need: {
+    type: 'guarded_need', label: '未说的顾虑', attrsSchema: ReadingAttrsSchema.extend({ risk: readingField }),
+    question: '哪个动作让表面诉求有了第二种读法？',
+    guide: '用动作、退让或停顿检验动机。若动机未明，明确未知。 risk 写不便明说的风险。' + readingGuide,
+  },
+  concrete_detail: {
+    type: 'concrete_detail', label: '可见细节', attrsSchema: ReadingAttrsSchema.extend({ motif: readingField }),
+    question: '哪些细节在前后发生了变奏？',
+    guide: '说明具体位置与变化，没有重复时说明第一次出现的语境。 motif 写细节变化。' + readingGuide,
+  },
+  narrative_gap: {
+    type: 'narrative_gap', label: '叙述留白', attrsSchema: ReadingAttrsSchema.extend({ boundary: readingField }),
+    question: '两处明写之间缺了哪一环？',
+    guide: '用前后文字界定读者不知道的部分，禁止补写缺失情节。 boundary 写推断边界。' + readingGuide,
+  },
+  speech_move: {
+    type: 'speech_move', label: '话语动作', attrsSchema: ReadingAttrsSchema.extend({ leverage: readingField }),
+    question: '谁试图用一句话让对方做什么？',
+    guide: '确认主客体和当下筹码，保留礼貌用语、试探或沉默的歧义。 leverage 写话语筹码。' + readingGuide,
+  },
+  speech_response: {
+    type: 'speech_response', label: '回应与转向', attrsSchema: ReadingAttrsSchema.extend({ shift: readingField }),
+    question: '对方怎样接招、转移或拒绝？',
+    guide: '比较回应前后谁能决定下一步。没有回应时只分析可见停顿。 shift 写主动权变化。' + readingGuide,
+  },
+  reader_promise: {
+    type: 'reader_promise', label: '期待的起点', attrsSchema: ReadingAttrsSchema.extend({ promise: readingField }),
+    question: '哪句原文使读者开始等待具体结果？',
+    guide: '指出触发期待的承诺、缺口或代价，区分人物愿望与读者预期。 promise 写等待的结果。' + readingGuide,
+  },
+  promise_change: {
+    type: 'promise_change', label: '期待的变化', attrsSchema: ReadingAttrsSchema.extend({ resolution: readingField }),
+    question: '后文回应了期待的哪一部分？',
+    guide: '说明兑现、部分回应、转向或暂时悬置。无变化依据不建此节点。 resolution 写回应程度。' + readingGuide,
+  },
   inner_tension: {
     type: 'inner_tension', label: '心理矛盾', attrsSchema: ReadingAttrsSchema,
     question: '人物嘴上说的、身体做的、害怕失去的，在哪里不一致？',
@@ -251,7 +291,7 @@ export const NODE_TYPE_REGISTRY: Record<string, NodeTypeDef> = {
     label: '语料',
     attrsSchema: LanguageExampleAttrsSchema,
     question: '这个原文用词或物象在哪里使用，为什么贴合当时场合？',
-    guide: '快速档提取三到五条有代表性的语料。每条一个可检索的词或短语，title 和 term 使用同一个原文词，证据引用包含该词的原句，至少 12 字。category 选称谓、器物、场所、动作、话语、制度与习惯之一；context 写场合及人物，usage 写可迁移的用法。同一场合的同一个词避免重复。语料有助于说明某个写法时，用 illustrates 从语料连到写法。',
+    guide: '快速档提取三到五条有代表性的语料。每条一个可检索的词或短语，title 和 term 使用同一个原文词，证据引用包含该词的原句，至少 12 字。category 选称谓、器物、场所、动作、话语、制度与习惯之一；context 写场合及人物，usage 写可迁移的用法。同一场合的同一个词避免重复。保留原句的歧义，不要把人物身份的推测写成事实；关系按实际作用选择。',
   },
 };
 
