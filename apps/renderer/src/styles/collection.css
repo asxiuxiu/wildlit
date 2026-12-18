@@ -28,11 +28,26 @@
 .ink-copy p, .source-piece p, .ink-turn p { white-space: pre-wrap; line-height: 1.85; }
 .ink-copy p { font-size: 14px; }
 .ink-copy h3 { color: var(--if-text-2); margin-bottom: 4px; }
-.ink-prompt { background: var(--if-accent-soft); padding: 10px 12px; border-radius: var(--radius-control); }
 .source-piece p { max-height: 240px; overflow: auto; font-size: 12.5px; }
 .source-piece .ink-actions { margin-top: auto; padding-top: 6px; }
-.ink-turn, .card-materials { padding-top: 12px; border-top: 1px solid var(--if-border); }
-.ink-turn p { margin-block: 8px; }
+.card-materials { padding-top: 12px; border-top: 1px solid var(--if-border); }
+.reflection-chat { gap: 14px; }
+.reflection-chat .ink-search { gap: 12px; }
+.reflection-log { position: relative; max-height: clamp(150px, 38vh, 440px); overflow: hidden auto; padding-right: 3px; }
+.reflection-log .ink-turn + .ink-turn { margin-top: 18px; }
+.reflection-log .ink-turn > :first-child { display: block; text-align: right; color: var(--if-text-3); font-size: 12px; }
+.reflection-log .ink-turn > summary:first-child { display: list-item; text-align: left; }
+.reflection-log .ink-turn p { font-size: 14px; line-height: 1.75; }
+.reflection-question { margin: 6px 0 12px auto; width: fit-content; max-width: 92%; padding: 8px 13px; background: var(--bubble-bg); border-radius: 16px; }
+.reflection-chat .msg-label { margin-bottom: 5px; }
+.reflection-chat .chat-toolbar { flex-wrap: nowrap; padding-left: 5px; }
+.reflection-chat .chat-form { gap: 12px; }
+.reflection-modes { gap: 6px; }
+.reflection-modes .quick-chip { min-height: 28px; padding-inline: 12px; }
+.reflection-modes .quick-chip[aria-pressed=true] { border-color: var(--if-border-strong); background: var(--if-selected); }
+.reflection-scope { display: grid; gap: 6px; color: var(--if-text-2); font-size: 12px; }
+.reflection-scope .choice { white-space: normal; }
+.reflection-scope:empty { display: none; }
 .ink-flow summary { color: var(--if-accent); cursor: pointer; }
 .ink-results { min-height: 100px; max-height: 44vh; overflow: auto; }
 .ink-match { padding: 10px; display: flex; align-items: flex-start; gap: 10px; cursor: pointer; border-radius: var(--radius-control); }

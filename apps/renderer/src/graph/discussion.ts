@@ -30,6 +30,8 @@ export function useNodeConclusions(nodeId: string | undefined) {
 
 export interface DiscussionStream {
   status: 'streaming' | 'stopped' | 'error';
+  /** 本轮原话尚未收到本地服务的保存确认，此时不能用「重新回复」替代原请求。 */
+  awaitingSave: boolean;
   /** 推理模型还在思考、尚未输出正文 */
   thinking: boolean;
   text: string;
@@ -40,7 +42,7 @@ export interface DiscussionStream {
 
 interface DiscussionState {
   streams: Record<string, DiscussionStream>;
-  send: (input: { nodeId: string; runId: string; body: DiscussRequest }) => Promise<void>;
+  send: (input: { nodeId: string; runId: string; body: DiscussRequest; onSaved?: () => void }) => Promise<void>;
   stop: (nodeId: string) => void;
   dismiss: (nodeId: string) => void;
 }
@@ -68,16 +70,21 @@ export const useDiscussion = create<DiscussionState>((set, get) => {
   });
   return {
     streams: {},
-    send: async ({ nodeId, runId, body }) => {
-      if (get().streams[nodeId]?.status === 'streaming') return;
+    send: async ({ nodeId, runId, body, onSaved }) => {
+      const active = get().streams[nodeId];
+      // 停止后的短暂回读完成前，不让旧流的清理覆盖下一轮。
+      if (active && active.status !== 'error') return;
       const controller = new AbortController();
-      set((state) => ({ streams: { ...state.streams, [nodeId]: { status: 'streaming', thinking: false, text: '', model: '', error: null, controller } } }));
+      set((state) => ({ streams: { ...state.streams, [nodeId]: { status: 'streaming', awaitingSave: !body.regenerate, thinking: false, text: '', model: '', error: null, controller } } }));
       let failed: { code: string; message: string } | null = null;
       try {
         await streamDiscussion(nodeId, body, (event) => {
           if (event.t === 'start') {
-            patch(nodeId, { model: event.model });
-            if (event.userMessage) append(nodeId, event.userMessage);
+            patch(nodeId, { model: event.model, awaitingSave: false });
+            if (event.userMessage) {
+              append(nodeId, event.userMessage);
+              onSaved?.();
+            }
           } else if (event.t === 'thinking') {
             patch(nodeId, { thinking: true });
           } else if (event.t === 'delta') {

@@ -55,6 +55,12 @@ interface UiState {
   dismissToast: (id?: number) => void;
   view: View;
   setView: (view: View) => void;
+  previous: View[];
+  following: View[];
+  travel: (direction: 'back' | 'forward', restore?: View) => void;
+  forgetViews: (removed: (view: View) => boolean) => void;
+  /** 新话题保存首轮后已有 id，无需重挂载正在接收回复的页面。 */
+  activeTopic: string | null;
   sidebarCollapsed: boolean;
   setSidebarCollapsed: (collapsed: boolean) => void;
   toggleSidebar: () => void;
@@ -84,16 +90,61 @@ interface UiState {
 
 let toastSeq = 0;
 
+// 只在当前窗口记住目的地。一次性摘录、输入内容和待执行的操作不进入前进/后退历史。
+function destination(view: View, activeTopic?: string | null): View {
+  switch (view.kind) {
+    case 'studio': {
+      const id = activeTopic ?? view.id;
+      return { kind: 'studio', purpose: view.purpose, ...(id ? { id } : {}) };
+    }
+    case 'reader': return { kind: 'reader', bookId: view.bookId };
+    case 'analysis': return { kind: 'analysis', bookId: view.bookId, runId: view.runId };
+    case 'collection': return { kind: 'collection', id: view.id };
+    case 'plan': return { kind: 'plan', planId: view.planId, cardId: view.cardId };
+    case 'method': case 'method-edit': return { kind: 'method', methodId: view.methodId };
+    case 'import': return { kind: 'library' };
+    default: return view;
+  }
+}
+
+function openView(view: View) {
+  return { view, searchOpen: false, drawer: null, activeTopic: null, status: { left: '' } };
+}
+
 export const useUi = create<UiState>((set) => ({
   toast: null,
   showToast: (toast) => set({ toast: { ttlMs: 5000, ...toast, id: (toastSeq += 1) } }),
   dismissToast: (id) => set((state) => (id === undefined || state.toast?.id === id ? { toast: null } : {})),
   view: { kind: 'home' },
-  setView: (view) => set((state) => ({
-    view, searchOpen: false, drawer: null,
-    ...(state.view.kind !== view.kind ? { status: { left: '' } } : {}),
-    ...(state.view.kind === 'reader' && view.kind !== 'reader' ? { notice: null } : {}),
+  activeTopic: null,
+  previous: [],
+  following: [],
+  setView: (view) => set((state) => {
+    const prior = destination(state.view, state.activeTopic);
+    const previous = [...state.previous];
+    const next = destination(view);
+    const same = JSON.stringify(prior) === JSON.stringify(next);
+    if (!same && JSON.stringify(previous.at(-1)) !== JSON.stringify(prior)) previous.push(prior);
+    return {
+      ...openView(view), previous: previous.slice(-40), following: same ? state.following : [],
+      ...(state.view.kind === view.kind ? { status: state.status, activeTopic: state.view === view ? state.activeTopic : null } : {}),
+      ...(state.view.kind === 'reader' && view.kind !== 'reader' ? { notice: null } : {}),
+    };
+  }),
+  forgetViews: (removed) => set((state) => ({
+    previous: state.previous.filter(view => !removed(view)),
+    following: state.following.filter(view => !removed(view)),
   })),
+  travel: (direction, restore) => set((state) => {
+    const backwards = direction === 'back';
+    const from = backwards ? state.previous : state.following;
+    const to = backwards ? state.following : state.previous;
+    const view = from.at(-1);
+    if (!view) return state;
+    const saved = [...to, destination(state.view, state.activeTopic)];
+    const rest = from.slice(0, -1);
+    return { ...openView(restore ?? view), notice: null, previous: backwards ? rest : saved, following: backwards ? saved : rest };
+  }),
   sidebarCollapsed: false,
   setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
   toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),

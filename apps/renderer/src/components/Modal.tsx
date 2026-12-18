@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { Icon } from '../workbench/Icon';
 import { createPortal } from 'react-dom';
 
 interface ModalProps {
@@ -50,6 +51,9 @@ export function Modal({ title, onClose, children, width = 560, initialFocus, tes
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} style={{ width }} data-testid={testId}>
         <div className="modal-head"><h3 id={titleId}>{title}</h3></div>
         {children}
+        <button type="button" className="icon-button modal-close" aria-label={`关闭「${title}」`} title="关闭（Esc）" onClick={onClose}>
+          <Icon name="close" />
+        </button>
       </div>
     </div>, document.body,
   );

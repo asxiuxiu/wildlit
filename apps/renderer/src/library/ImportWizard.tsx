@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Charset } from '@inkframe/shared';
 import { ChapterEditor } from './ChapterEditor';
@@ -6,6 +6,7 @@ import { api, ApiError, pickFile } from '../lib/api';
 import { formatBytes, formatCount } from '../lib/format';
 import { toCommitChapters, toEditable, type EditableChapter } from '../lib/chapters';
 import { useUi } from '../store';
+import { Icon } from '../workbench/Icon';
 import type { InspectResponse } from '@inkframe/shared';
 
 const CHARSET_OPTIONS: Array<{ value: 'auto' | Charset; label: string }> = [
@@ -31,6 +32,11 @@ export function ImportWizard({
   const setNotice = useUi((state) => state.setNotice);
 
   const [step, setStep] = useState<1 | 2>(1);
+  const wizard = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // 放大界面时上一步可能已滚到底，新一步从标题和进度开始。
+    if (wizard.current) wizard.current.scrollTop = 0;
+  }, [step]);
   const [path, setPath] = useState<string | null>(null);
   const [charset, setCharset] = useState<'auto' | Charset>('auto');
   const [data, setData] = useState<InspectResponse | null>(null);
@@ -120,34 +126,38 @@ export function ImportWizard({
   };
 
   return (
-    <div className="wizard">
+    <div ref={wizard} className="wizard library-wizard" data-step={step}>
       <div className="page-heading wizard-heading">
-        <div><h1>导入参考书</h1><p>{step === 1 ? '选择本地 TXT，确认编码与识别结果。' : '核对章节与原文；所有调整在确认前都可撤销。'}</p></div>
-        <span className="stage-badge">步骤 {step} / 2</span>
+        <div><h1>导入参考书</h1></div>
         <button type="button" className="btn btn-ghost" disabled={committing} onClick={onCancel}>取消导入</button>
       </div>
-      <div className="import-steps" aria-label="导入进度"><StepPill index={1} active={step === 1} done={step > 1} label="选择与解码" /><StepPill index={2} active={step === 2} done={false} label="核对章节并导入" /></div>
+      <div className="import-steps" aria-label="导入进度">
+        <StepPill index={1} active={step === 1} done={step > 1} label="选择文件" />
+        <Icon name="right" />
+        <StepPill index={2} active={step === 2} done={false} label="核对章节并导入" />
+      </div>
 
       {step === 1 ? (
         <>
-          <div className="wizard-body">
+          <div className="wizard-body import-choose">
             {parsing ? (
               <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 560 }}>
-                <div className="meta">正在解析…</div>
+                <div className="meta" role="status">正在解析…</div>
                 {Array.from({ length: 5 }).map((_, index) => (
                   <div key={index} className="skeleton" style={{ width: `${55 + index * 8}%` }} />
                 ))}
               </div>
             ) : !path ? (
               <div className="empty import-empty">
-                <div className="file-symbol" aria-hidden="true">TXT</div>
-                <h2>选择本地 TXT 文件</h2>
-                <p>支持 UTF-8 / UTF-16 / GB18030 / GBK，自动检测编码。文件只在确认后导入本机。</p>
-                <button type="button" className="btn btn-primary" data-testid="choose-file" onClick={choose}>选择 TXT 文件</button>
+                <Icon name="folder" />
+                <h2>选择本地文本</h2>
+                <p>自动识别编码和章节。确认后才会导入，源文件会保留。</p>
+                <button type="button" className="btn btn-primary" data-testid="choose-file" onClick={choose}><Icon name="import" />选择 TXT 文件</button>
+                <p className="meta">支持 UTF-8、UTF-16、GB18030 和 GBK</p>
               </div>
             ) : error ? (
               <div style={{ padding: 16, maxWidth: 560 }}>
-                <div className="error-box">
+                <div className="error-box" role="alert">
                   <div>{error.message}</div>
                   <div className="mono meta">{error.code}</div>
                   <div className="row">
@@ -162,7 +172,6 @@ export function ImportWizard({
               </div>
             ) : data ? (
               <>
-                <div className="import-file-name">{basename(path)}</div>
                 <dl className="meta-table panel">
                   <dt>文件名</dt>
                   <dd>{basename(path)}</dd>
@@ -190,6 +199,7 @@ export function ImportWizard({
                   <dt>识别章节</dt>
                   <dd className="mono">{data.chapters.length}</dd>
                 </dl>
+                {!chapters.length && <div className="hint-bar" role="alert">没有识别到可导入的章节，请核对编码或重新选择文件。</div>}
                 {data.meta.replacementCount > 50 ? (
                   <div style={{ padding: '0 16px 16px' }}>
                     <div className="hint-bar">
@@ -200,8 +210,8 @@ export function ImportWizard({
               </>
             ) : null}
           </div>
-          <div className="wizard-foot">
-            <span className="meta">预览阶段不写入数据库，确认后才落库。</span>
+          {data && !parsing && <div className="wizard-foot">
+            <span className="meta">确认导入前，可以调整章节。</span>
             <span style={{ flex: 1 }} />
             <button type="button" className="btn" onClick={choose}>
               重新选择
@@ -213,9 +223,9 @@ export function ImportWizard({
               disabled={!data || parsing || chapters.length === 0}
               onClick={() => setStep(2)}
             >
-              下一步：核对章节
+              核对章节 <Icon name="right" />
             </button>
-          </div>
+          </div>}
         </>
       ) : (
         <>
@@ -234,11 +244,11 @@ export function ImportWizard({
           </div>
           <div className="wizard-foot">
             <span className="meta">
-              识别到 {data?.chapters.length ?? 0} 章 · {formatCount(data?.blocks.length ?? 0)}段
+              将导入 {chapters.length} 章 · {formatCount(data?.blocks.length ?? 0)}段
             </span>
             <span style={{ flex: 1 }} />
-            {error ? <span style={{ color: 'var(--danger)', fontSize: 12 }}>{error.message}</span> : null}
-            <button type="button" className="btn" onClick={() => setStep(1)} disabled={committing}>
+            {error && <span className="field-error" role="alert">{error.message}（{error.code}）</span>}
+            <button type="button" className="btn" onClick={() => { setStep(1); setError(null); }} disabled={committing}>
               上一步
             </button>
             <button
@@ -248,7 +258,7 @@ export function ImportWizard({
               onClick={commit}
               disabled={committing}
             >
-              {committing ? '正在写入…' : '确认章节并导入'}
+              {committing ? '正在写入…' : error ? '重试导入' : '确认章节并导入'}
             </button>
           </div>
         </>
@@ -269,7 +279,7 @@ function StepPill({
   label: string;
 }) {
   return (
-    <span className="step-pill" data-active={active} data-done={done}>
+    <span className="step-pill" aria-current={active ? 'step' : undefined} data-active={active} data-done={done}>
       <span className="dot">{done ? '✓' : index}</span>
       {label}
     </span>

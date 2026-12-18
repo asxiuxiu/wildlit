@@ -5,6 +5,40 @@ import { expect, test } from '@playwright/test';
 import { startFakeModel } from './fakeModel';
 import { api, launch, size } from './helpers';
 
+test('首页分开保存积累和构思草稿，进入话题后再决定是否发送', async () => {
+  const app = await launch(mkdtempSync(join(tmpdir(), 'inkframe-home-draft-')));
+  try {
+    const win = await app.firstWindow();
+    const editor = win.getByLabel('随手写下想法');
+    const input = win.getByLabel('写下想法', { exact: true });
+    const requests: string[] = [];
+    win.on('request', request => {
+      if (request.method() === 'POST' && /\/v1\/topics(?:$|\/)/.test(request.url())) requests.push(request.url());
+    });
+    await editor.fill('江水漫到台阶');
+    await editor.press('Shift+Enter');
+    await editor.pressSequentially('1');
+    await editor.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+    await win.getByRole('button', { name: /故事构思/ }).click();
+    await expect(editor).toHaveValue('');
+    await editor.fill('在山里遇见故人');
+    await win.getByRole('button', { name: /随手积累/ }).click();
+    await expect(editor).toHaveValue('江水漫到台阶\n1');
+    await editor.press('Enter');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('江水漫到台阶\n1');
+    await win.getByRole('button', { name: '首页', exact: true }).click();
+    await expect(editor).toHaveValue('');
+    await editor.focus();
+    await expect(editor).toHaveValue('江水漫到台阶\n1');
+    await win.getByRole('button', { name: /故事构思/ }).click();
+    await win.getByRole('button', { name: '进入构思', exact: true }).click();
+    await expect(input).toHaveValue('在山里遇见故人');
+    expect(requests).toEqual([]);
+    await expect(win.getByTestId('studio-turn')).toHaveCount(0);
+  } finally { await app.close(); }
+});
+
 test('创作首页跨会话找回章纲草稿、下次目标，本地自查不需要模型', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'inkframe-home-'));
   const notes = '他明知道灯油只够三天。为什么还要瞒下去？';

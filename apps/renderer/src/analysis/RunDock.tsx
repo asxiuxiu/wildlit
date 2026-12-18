@@ -1,3 +1,4 @@
+import { Modal } from '../components/Modal';
 import { modifier } from '../lib/shortcut';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChapterRow, RunDepth, RunGraphResponse, RunStatus } from '@inkframe/shared';
@@ -75,6 +76,7 @@ export function RunDock({ run, graph, chapters }: RunDockProps) {
   const usage = useLive((state) => state.usage);
   const liveBudget = useLive((state) => state.budget);
   const budget = liveBudget ?? RUN_BUDGETS[run?.depth ?? 'quick'];
+  const [showDetail, setShowDetail] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [atBottom, setAtBottom] = useState(true);
@@ -110,6 +112,7 @@ export function RunDock({ run, graph, chapters }: RunDockProps) {
 
   const openRow = (row: TimelineRow): void => {
     setPicked(row.key);
+    if (window.matchMedia('(max-width: 959px)').matches) setShowDetail(true);
     if (row.nodeId) select(row.nodeId);
   };
 
@@ -119,6 +122,20 @@ export function RunDock({ run, graph, chapters }: RunDockProps) {
     useUi.getState().setView({ kind: 'reader', bookId: run.bookId, chapterOrdinal: row.target.chapterOrdinal });
   };
 
+  const panel = (
+    <aside className="run-detail" aria-label="调用详情">
+      {detail ? (
+        <>
+          <div className="run-detail-head"><span>{detail.toolLabel}</span>{detail.record?.durationMs !== null && detail.record?.durationMs !== undefined ? <span className="meta mono">{detail.record.durationMs} ms</span> : null}</div>
+          {detail.reason ? <p className="run-detail-reason">原因：{detail.reason}</p> : null}
+          <pre className="run-detail-args mono">{JSON.stringify(detail.record?.args ?? {}, null, 2)}</pre>
+          {detail.record ? <button type="button" className="btn btn-sm btn-ghost" onClick={() => void navigator.clipboard?.writeText(JSON.stringify({ tool: detail.tool, seq: detail.seq, ok: detail.record?.ok, error: detail.record?.error, args: detail.record?.args }, null, 2))}>复制诊断</button> : null}
+        </>
+      ) : (
+        <p className="run-empty">{run.status === 'failed' && run.error ? run.error : '选择一条调用查看参数与原因。完整提示词与原始响应不在这里展示。'}</p>
+      )}
+    </aside>
+  );
   const tokens = usage ? usage.tokensOut : run.tokenOut || null;
   return (
     <section className="run-dock" data-open={open} aria-label="AI 工作记录" tabIndex={-1} data-region="dock" data-testid="run-dock">
@@ -152,29 +169,22 @@ export function RunDock({ run, graph, chapters }: RunDockProps) {
                   if (element) setAtBottom(top + element.clientHeight >= element.scrollHeight - 8);
                 }}
                 renderRow={(row) => (
-                  <div className="call-row" data-failed={row.failed} data-running={row.running} data-picked={row.key === picked} onClick={() => openRow(row)} role="listitem" title={row.summary}>
-                    <span className="call-time mono">{row.at ? shortTime(row.at) : '··'}</span>
-                    <span className="call-tool">{row.toolLabel}</span>
-                    <span className="call-summary">{row.summary}</span>
-                    {row.chip ? <span className="call-chip" data-tone={row.chip.tone}>{row.chip.text}</span> : null}
+                  <div className="call-row" data-failed={row.failed} data-running={row.running} data-picked={row.key === picked} role="listitem">
+                    <button type="button" className="call-open" title={row.summary} onClick={() => openRow(row)}>
+                      <span className="call-time mono">{row.at ? shortTime(row.at) : '··'}</span>
+                      <span className="call-tool">{row.toolLabel}</span>
+                      <span className="call-summary">{row.summary}</span>
+                      {row.chip ? <span className="call-chip" data-tone={row.chip.tone}>{row.chip.text}</span> : null}
+                    </button>
                     {row.target ? <button type="button" className="call-jump" onClick={(event) => { event.stopPropagation(); jumpRow(row); }} aria-label="跳到原文">跳</button> : <span className="call-jump-space" />}
                   </div>
                 )}
               />
             )}
           </div>
-          <aside className="run-detail" aria-label="调用详情">
-            {detail ? (
-              <>
-                <div className="run-detail-head"><span>{detail.toolLabel}</span>{detail.record?.durationMs !== null && detail.record?.durationMs !== undefined ? <span className="meta mono">{detail.record.durationMs} ms</span> : null}</div>
-                {detail.reason ? <p className="run-detail-reason">原因：{detail.reason}</p> : null}
-                <pre className="run-detail-args mono">{JSON.stringify(detail.record?.args ?? {}, null, 2)}</pre>
-                {detail.record ? <button type="button" className="btn btn-sm btn-ghost" onClick={() => void navigator.clipboard?.writeText(JSON.stringify({ tool: detail.tool, seq: detail.seq, ok: detail.record?.ok, error: detail.record?.error, args: detail.record?.args }, null, 2))}>复制诊断</button> : null}
-              </>
-            ) : (
-              <p className="run-empty">{run.status === 'failed' && run.error ? run.error : '选择一条调用查看参数与原因。完整提示词与原始响应不在这里展示。'}</p>
-            )}
-          </aside>
+          {showDetail && detail ? (
+            <Modal title="调用详情" onClose={() => setShowDetail(false)}>{panel}</Modal>
+          ) : panel}
         </div>
       ) : null}
     </section>

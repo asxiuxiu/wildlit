@@ -6,6 +6,7 @@ import type { ChapterRow } from '@inkframe/shared';
 import { VirtualList } from '../components/VirtualList';
 import { api } from '../lib/api';
 import { useUi } from '../store';
+import { usePanelToggle } from './usePanelToggle';
 
 type Row = { type: 'volume'; title: string } | { type: 'chapter'; chapter: ChapterRow };
 
@@ -85,8 +86,7 @@ export function ChapterTree({ bookId, onSelect }: { bookId: string; onSelect?: (
 
 export function Sidebar({ onSelect }: { onSelect?: () => void }) {
   const view = useUi((state) => state.view);
-  const collapsed = useUi((state) => state.sidebarCollapsed);
-  const toggle = useUi((state) => state.toggleSidebar);
+  const { collapsed, toggle } = usePanelToggle('sidebar');
   const bookId = view.kind === 'reader' || view.kind === 'reslice' ? view.bookId : null;
   if (!bookId) return null;
   return (

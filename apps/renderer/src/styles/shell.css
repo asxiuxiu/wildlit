@@ -1,0 +1,71 @@
+.shell {
+  height: 100%; display: grid; grid-template-rows: var(--title-height) minmax(0, 1fr) auto;
+  background: var(--if-frame);
+}
+.topbar {
+  min-width: 0; display: flex; align-items: center; gap: 3px; padding: 0 10px;
+  font-size: 13px; color: var(--if-text-3); user-select: none; -webkit-app-region: drag;
+}
+.shell[data-platform='win32'] .topbar {
+  width: env(titlebar-area-width, calc(100% - 144px));
+}
+.shell[data-platform='darwin'] .topbar { padding-left: 84px; }
+.title-action, .brand {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 28px; height: 27px; border-radius: 7px; color: var(--if-text-3);
+}
+.title-action:enabled:hover, .brand:hover { color: var(--if-text); background: var(--if-hover); }
+.brand { width: auto; padding-inline: 8px; margin-left: 4px; gap: 7px; font-weight: 600; color: var(--if-text-2); }
+.brand-mark { width: 18px; height: 18px; filter: saturate(.3); }
+.topbar-divider { width: 1px; height: 13px; margin: 0 10px 0 3px; background: var(--if-border-strong); }
+.topbar-context { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar-spacer { flex: 1; min-width: 8px; }
+.topbar .sync-indicator { font-size: 12px; padding-inline: 7px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shell-body { display: flex; min-width: 0; min-height: 0; }
+.rail {
+  display: flex; flex: 0 0 var(--rail-width); width: var(--rail-width); flex-direction: column; justify-content: space-between;
+  align-items: center; padding: 10px 0; margin: 2px 0 9px; border-right: 1px solid var(--if-border);
+}
+.rail-main { display: flex; flex-direction: column; gap: 7px; }
+.rail-item {
+  display: grid; place-items: center; width: 37px; height: 37px; flex: none; padding: 0;
+  border-radius: 9px; color: var(--if-text-3);
+}
+.rail-item .ui-icon { width: 20px; height: 20px; }
+.rail-item:hover, .rail-item:focus-visible { color: var(--if-text); background: var(--if-hover); }
+.rail-item[data-active=true] { color: var(--if-text); background: var(--if-selected); }
+.rail-main .rail-item:first-child[data-active=true] path { fill: currentColor; }
+.rail-item span {
+  position: absolute; z-index: 41; left: calc(var(--rail-width) + 3px); padding: 5px 10px; pointer-events: none;
+  font-size: 12px; color: var(--if-text); border: 1px solid var(--if-border); border-radius: 8px;
+  background: var(--if-raised); box-shadow: var(--if-shadow-overlay); visibility: hidden;
+}
+.rail-item:is(:hover,:focus-visible) span { visibility: visible; transition: visibility 0s linear .25s; }
+.shell-content { background: var(--if-app); border: 1px solid var(--if-border); border-radius: 13px 0 0 13px; overflow: hidden; margin-left: 8px; }
+.shell:is([data-page=studio],[data-page=settings]) .shell-content { margin-left: 0; background: transparent; border: none; border-radius: 0; }
+.shell:is([data-page=studio],[data-page=settings],[data-page=home],[data-page=library]) .workbench-panels { padding: 0; }
+.statusbar {
+  display: flex; align-items: center; gap: 16px; padding: 0 16px 0 calc(var(--rail-width) + 20px); min-height: 28px;
+  font-size: 12px; white-space: nowrap; overflow: hidden; color: var(--if-text-3);
+}
+.local-status, .statusbar button { display: inline-flex; gap: 6px; align-items: center; min-width: 0; }
+.local-status span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.statusbar .ui-icon { width: 14px; height: 14px; }
+.statusbar button { height: 26px; color: var(--if-text-2); }
+.statusbar button:hover { color: var(--if-text); }
+@media (max-height: 460px), (max-width: 660px) {
+  :root { --rail-width: 44px; }
+  .rail { margin-block: 0; padding-block: 4px; }
+  .rail-main { gap: 3px; }
+  .rail-item { width: 32px; height: 32px; }
+  .rail-item .ui-icon { width: 18px; height: 18px; }
+  .shell-content { margin-left: 3px; }
+  .statusbar { padding: 0 10px; gap: 9px; font-size: 11px; }
+}
+@media (max-width: 600px) {
+  .topbar { gap: 1px; padding-inline: 4px; }
+  .topbar-divider, .topbar-context { display: none; }
+}
+@media (max-height: 285px) {
+  .rail { overflow-y: auto; }
+}

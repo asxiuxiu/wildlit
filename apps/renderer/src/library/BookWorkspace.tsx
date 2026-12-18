@@ -9,6 +9,7 @@ import { viewScroll } from '../graph/scroll';
 import { useGraphUi, type InspectorTab } from '../graph/state';
 import { api } from '../lib/api';
 import { useUi, type View } from '../store';
+import { Icon } from '../workbench/Icon';
 import { RecentRuns } from './RecentRuns';
 import '../styles/book-workspace.css';
 
@@ -126,9 +127,11 @@ export function BookPage({ view }: { view: BookView }) {
       </div>
       <div className="panel book-summary">
         <h2>从这本书留下的内容</h2>
-        {(['terms', 'notes', 'discussions'] as const).map(k => <button key={k} type="button" className="book-index-item" onClick={() => choose(k)}>
+        {(['terms', 'notes', 'discussions'] as const).map(k => <button key={k} type="button" className="book-index-item book-index-link" onClick={() => choose(k)}>
+          <Icon name={k === 'terms' ? 'library' : k === 'notes' ? 'bookmark' : 'chat'} />
           <b>{sections[k]} · {data[k].length}</b>
           <span className="meta">{k === 'terms' ? data.terms.slice(0, 4).map(t => t.term).join('、') : data[k][0]?.title}</span>
+          <Icon name="right" />
         </button>)}
       </div>
     </>}

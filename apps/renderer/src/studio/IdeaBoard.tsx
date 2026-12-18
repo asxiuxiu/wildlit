@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { IDEA_KINDS, IDEA_RELATIONS, IDEA_STATES, type Idea, type IdeaTie, type Topic, type TopicAction, type TopicSource } from '@inkframe/shared';
+import { Icon } from '../workbench/Icon';
 import { Modal } from '../components/Modal';
 import { openMaterial } from '../collection/Materials';
 import { errorText } from '../graph/edit';
@@ -109,14 +110,19 @@ export function IdeaBoard(props: BoardProps) {
         {idea.state === 'kept' && !plan && <button className="btn-text" onClick={() => void apply({ op:'change',id:idea.id,state:'proposed' })}>撤销收藏</button>}
         {plan && !idea.source && idea.kind !== 'reading' && idea.state !== 'wrong' && <button className="btn" onClick={() => open(idea.state === 'decided' ? '撤回决定' : '定下来')}>{idea.state === 'decided' ? '撤回决定' : '定下来'}</button>}
         {idea.check && <button className="btn" onClick={() => void apply({ op:'change',id:idea.id,check:false })}>复核后保留</button>}
-        {!idea.source && <button className="btn-text" onClick={() => open('修订想法')}>修订</button>}
         <button className="btn-text" onClick={() => discuss(idea)}>围绕它聊</button>
-        <button className="btn-text" onClick={() => open('我的看法')}>{idea.source || idea.kind === 'reading' ? '作为一种可能' : '写下我的看法'}</button>
         <button className="btn-text" onClick={() => open('带入')}>{plan ? '另存到积累' : '带入构思'}</button>
-        {idea.state !== 'decided' && <button className="btn-text" onClick={() => void apply({ op:'change',id:idea.id,state:idea.state === 'parked' || idea.state === 'wrong' ? 'kept' : 'parked' })}>{idea.state === 'parked' || idea.state === 'wrong' ? '恢复为待定' : '先搁置'}</button>}
-        {idea.origin === 'ai' && idea.state !== 'decided' && <button className="btn-text" onClick={() => void apply({ op:'change',id:idea.id,state:'wrong' })}>理解错了</button>}
-        <button className="btn-text" onClick={() => void apply({ op:'change',id:idea.id,blocked:!idea.blocked })}>{idea.blocked ? '允许本地联想' : '不要在别处提起'}</button>
-        {items.length > 1 && <button className="btn-text" onClick={() => open('添加关系')}>添加关系</button>}
+        <details className="studio-idea-more" key={idea.id}>
+          <summary><Icon name="more" />更多操作</summary>
+          <div>
+            {!idea.source && <button className="btn-text" onClick={() => open('修订想法')}>修订</button>}
+            <button className="btn-text" onClick={() => open('我的看法')}>{idea.source || idea.kind === 'reading' ? '作为一种可能' : '写下我的看法'}</button>
+            {idea.state !== 'decided' && <button className="btn-text" onClick={() => void apply({ op:'change',id:idea.id,state:idea.state === 'parked' || idea.state === 'wrong' ? 'kept' : 'parked' })}>{idea.state === 'parked' || idea.state === 'wrong' ? '恢复为待定' : '先搁置'}</button>}
+            {idea.origin === 'ai' && idea.state !== 'decided' && <button className="btn-text" onClick={() => void apply({ op:'change',id:idea.id,state:'wrong' })}>理解错了</button>}
+            <button className="btn-text" onClick={() => void apply({ op:'change',id:idea.id,blocked:!idea.blocked })}>{idea.blocked ? '允许本地联想' : '不要在别处提起'}</button>
+            {items.length > 1 && <button className="btn-text" onClick={() => open('添加关系')}>添加关系</button>}
+          </div>
+        </details>
       </div>}
       {related.map(t => <div key={t.id} className="source-piece">
         <small>{t.accepted ? '已确认' : 'AI 建议'} · {t.from === idea.id ? '本项 → ' : '本项 ← '}{IDEA_RELATIONS[t.type]} · {peer(t)?.body.slice(0,64)}</small>

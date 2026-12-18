@@ -35,8 +35,8 @@ export function ChapterEditor({
   onUndo,
   onReset,
 }: ChapterEditorProps) {
-  const [selected, setSelected] = useState<number[]>([]);
-  const [anchor, setAnchor] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number[]>(() => chapters[0] ? [chapters[0].ordinal] : []);
+  const [anchor, setAnchor] = useState<number | null>(chapters[0]?.ordinal ?? null);
   const [splitPoint, setSplitPoint] = useState<{ ordinal: number; blockId: number } | null>(null);
   const [renaming, setRenaming] = useState<number | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
@@ -55,8 +55,8 @@ export function ChapterEditor({
   const splitCapable =
     selected.length === 1 && splitPoint !== null && splitPoint.ordinal === selected[0];
 
-  const selectRow = (ordinal: number, event: React.MouseEvent): void => {
-    if (event.shiftKey && anchor !== null) {
+  const selectRow = (ordinal: number, extend: boolean): void => {
+    if (extend && anchor !== null) {
       const from = Math.min(anchor, ordinal);
       const to = Math.max(anchor, ordinal);
       setSelected(
@@ -188,7 +188,6 @@ export function ChapterEditor({
             撤销
           </button>
           <span style={{ flex: 1 }} />
-          <span className="meta">{modified > 0 ? `已修改 ${modified} 处` : '未修改'}</span>
           <button
             type="button"
             className="btn btn-sm btn-ghost"
@@ -203,7 +202,7 @@ export function ChapterEditor({
         ) : null}
         <VirtualList
           items={chapters}
-          rowHeight={28}
+          rowHeight={34}
           ariaLabel="章节列表"
           renderRow={(chapter) => (
             <ChapterRow
@@ -212,7 +211,7 @@ export function ChapterEditor({
               editing={renaming === chapter.ordinal}
               draftTitle={draftTitle}
               showConfidence={showConfidence}
-              onClick={(event) => selectRow(chapter.ordinal, event)}
+              onClick={extend => selectRow(chapter.ordinal, extend)}
               onDoubleClick={() => {
                 setSelected([chapter.ordinal]);
                 setRenaming(chapter.ordinal);
@@ -226,6 +225,7 @@ export function ChapterEditor({
         />
       </section>
       <ChapterPreview
+        key={primary?.ordinal}
         chapter={primary}
         blocks={preview.data}
         loading={preview.isLoading}

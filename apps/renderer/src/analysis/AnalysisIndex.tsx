@@ -1,5 +1,6 @@
 import { modifier } from '../lib/shortcut';
 import { Icon } from '../workbench/Icon';
+import { usePanelToggle } from '../workbench/usePanelToggle';
 import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { emptyFilters } from '@inkframe/shared';
@@ -18,7 +19,7 @@ const STATUS_GLYPH: Record<string, string> = { queued: '○', running: '●', aw
 export function AnalysisIndex({ onSelect }: { onSelect?: () => void }) {
   const { bookId, runId } = useActiveRun();
   const setView = useUi((state) => state.setView);
-  const toggle = useUi((state) => state.toggleSidebar);
+  const { toggle } = usePanelToggle('sidebar');
   const book = useBook(bookId ?? '');
   const runs = useBookRuns(bookId ?? '');
   const run = useRunDetail(runId);
@@ -47,6 +48,7 @@ export function AnalysisIndex({ onSelect }: { onSelect?: () => void }) {
         ...(deleted === runId ? { selection: null, picks: [], filters: emptyFilters(), evidenceIndex: 0 } : {}),
       }));
       if (deleted === runId && bookId) setView({ kind: 'analysis', bookId });
+      useUi.getState().forgetViews(entry => entry.kind === 'analysis' && entry.runId === deleted);
       setRemoving(null);
       // 重新检查的结果仍保留，但不能再跳回已删除的原卡片。
       if (run.data?.target?.runId === deleted) void client.invalidateQueries({ queryKey: ['run', runId] });

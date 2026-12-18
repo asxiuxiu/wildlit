@@ -108,12 +108,15 @@ test('拆书结果：实时看图、三视图同一套节点、证据跳转与�
     await expect(win.getByTestId('run-status')).toContainText('已完成', { timeout: 30_000 });
     expect(new Set(counts.filter((count) => count > 0 && count < 7)).size).toBeGreaterThan(1);
     await expect(win.locator('[data-testid^="flow-node-"]')).toHaveCount(7);
-    // 运行结束后整体重新分层并收入视野：所有节点都在画布可见区域内
+    // 等待最终布局。7 张卡片必须同时可见，外沿留下空隙，避免卡片紧贴裁切线。
     await expect.poll(async () => win.evaluate(() => {
-      const box = document.querySelector('[data-testid="graph-canvas"]')!.getBoundingClientRect();
-      return Array.from(document.querySelectorAll('.react-flow__node')).every((node) => {
+      const canvas = document.querySelector('[data-testid="graph-canvas"]');
+      if (!canvas) return false;
+      const box = canvas.getBoundingClientRect();
+      const cards = Array.from(canvas.querySelectorAll('.react-flow__node'));
+      return cards.length === 7 && cards.every((node) => {
         const rect = node.getBoundingClientRect();
-        return rect.left >= box.left - 1 && rect.right <= box.right + 1 && rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1;
+        return rect.left >= box.left + 8 && rect.right <= box.right - 8 && rect.top >= box.top + 8 && rect.bottom <= box.bottom - 8;
       });
     }), { timeout: 5000 }).toBe(true);
     // 被拒绝的引文：调用行标「未创建」，图里没有这个节点
@@ -165,6 +168,13 @@ test('拆书结果：实时看图、三视图同一套节点、证据跳转与�
     await expect(win.getByTestId('analysis-page')).toBeVisible();
     await expect(win.getByTestId('node-inspector')).toContainText('夜色与铁锈味切入');
     await expect(win.locator('.node-card[data-selected="true"]')).toContainText('夜色与铁锈味切入');
+    expect(await win.locator('.react-flow__viewport').getAttribute('style')).toBe(viewportBefore);
+
+    await win.getByTestId('evidence-jump-0').click();
+    await expect(win.getByTestId('evidence-highlight')).toBeVisible();
+    await win.getByRole('button', { name: '后退', exact: true }).click();
+    await expect(win.locator('.node-card[data-selected="true"]')).toContainText('夜色与铁锈味切入');
+    await expect(win.getByRole('button', { name: '前进', exact: true })).toBeEnabled();
     expect(await win.locator('.react-flow__viewport').getAttribute('style')).toBe(viewportBefore);
 
     // 两侧面板收起后边缘留展开入口；双击卡片打开详情，右栏收起时自动展开
@@ -219,6 +229,11 @@ test('拆书结果：实时看图、三视图同一套节点、证据跳转与�
     await win.waitForTimeout(300);
     await noHorizontalOverflow(win);
     await captureWindow(app, join(shots, 's3-09-zoom200.png'));
+    await expect(win.getByRole('toolbar', { name: '筛选' })).toBeVisible();
+    await win.locator('.call-open').last().press('Enter');
+    await expect(win.getByRole('dialog', { name: '调用详情' })).toBeVisible();
+    await win.keyboard.press('Escape');
+    await expect(win.getByRole('dialog', { name: '调用详情' })).toHaveCount(0);
     await size(app, 1440, 900, 1);
     await win.getByRole('button', { name: '切换为深色模式' }).click();
 

@@ -1,6 +1,8 @@
 import { modifier } from '../../lib/shortcut';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import {
+  getNodesBounds,
+  getViewportForBounds,
   MarkerType,
   MiniMap,
   Panel,
@@ -25,6 +27,8 @@ const nodeTypes = { card: NodeCard, pending: PlaceholderNode };
 const edgeTypes = { semantic: SemanticEdge };
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 2;
+// React Flow 13 的数值留白按整像素取整，百分比要显式带单位。
+const VIEW_PADDING = '4%';
 const ENTER_MS = 200;
 
 // 只安排初始位置。已有的拖动坐标始终优先，布局不写进作品内容。
@@ -137,7 +141,7 @@ function CanvasInner({ planning = false, runId, graph, fullGraph, selection, onS
   /** 坐标补间：节点与连线一起平滑移动；减少动态效果时直接落位 */
   const tween = useCallback((target: Positions, done: () => void) => {
     const start = positionsRef.current ?? target;
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduce = document.documentElement.dataset.motion === 'reduce';
     if (reduce) { setPositions(target); done(); return; }
     const began = performance.now();
     const duration = 380;
@@ -183,7 +187,7 @@ function CanvasInner({ planning = false, runId, graph, fullGraph, selection, onS
       view.save({ positions: placed });
       if (!initialViewport) {
         window.requestAnimationFrame(() => {
-          void rf.fitView({ padding: 0.18, maxZoom: 1, duration: 0 }).then(() => {
+          void rf.fitView({ padding: VIEW_PADDING, maxZoom: 1, duration: 0 }).then(() => {
             // 首次布局后的视口也写库，下次打开直接还原
             const viewport = rf.getViewport();
             setZoom(viewport.zoom);
@@ -211,7 +215,7 @@ function CanvasInner({ planning = false, runId, graph, fullGraph, selection, onS
     view.save({ positions: placed });
     if (planning) {
       if (fullGraph.nodes.length <= 6) {
-        window.requestAnimationFrame(() => { void rf.fitView({ padding: 0.16, maxZoom: 1, duration: 180 }); });
+        window.requestAnimationFrame(() => { void rf.fitView({ padding: VIEW_PADDING, maxZoom: 1, duration: 180 }); });
         return;
       }
       const target = placed[missing[0]!.id]!;
@@ -382,7 +386,7 @@ function CanvasInner({ planning = false, runId, graph, fullGraph, selection, onS
     if (!firstPlanFit.current || !graph.nodes.length || graph.nodes.some(n => !measured[n.id])) return;
     const frame = requestAnimationFrame(() => {
       firstPlanFit.current = false;
-      if (!userMoved.current) void rf.fitView({ padding:0.2, maxZoom:1, duration:0 });
+      if (!userMoved.current) void rf.fitView({ padding: VIEW_PADDING, maxZoom: 1, duration: 0 });
     });
     return () => cancelAnimationFrame(frame);
   },[graph.nodes,measured,rf]);
@@ -407,7 +411,7 @@ function CanvasInner({ planning = false, runId, graph, fullGraph, selection, onS
     view.save({ viewport: { zoom: viewport.zoom, panX: viewport.x, panY: viewport.y } });
   }, [setCanvas, view]);
 
-  const fit = useCallback(() => void rf.fitView({ padding: 0.18, maxZoom: 1.2, duration: 220 }), [rf]);
+  const fit = useCallback(() => void rf.fitView({ padding: VIEW_PADDING, maxZoom: 1.2, duration: 220 }), [rf]);
 
   /**
    * 运行中逐个到达的节点只做增量放置，是临时坐标。运行结束时（且用户没有拖动过节点）
@@ -422,13 +426,24 @@ function CanvasInner({ planning = false, runId, graph, fullGraph, selection, onS
     const timer = window.setTimeout(() => {
       const latest = latestFlow.current;
       if (cancelled || !latest || latest.flow.nodes.length === 0) return;
-      const fit = (): void => { if (!userMoved.current) void rf.fitView({ padding: 0.18, maxZoom: 1, duration: 320 }); };
+      const fit = (final?: Positions): void => {
+        const box = wrapper.current;
+        if (userMoved.current || !box?.clientWidth || !box.clientHeight) return;
+        // 动画结束时，React Flow 里的坐标可能仍是上一帧。按终点计算视口，跳过临时占位卡。
+        const cards = rf.getNodes().filter(node => node.type === 'card').map(node => {
+          const point = final?.[node.id];
+          return point ? { ...node, position: { x: point[0], y: point[1] } } : node;
+        });
+        if (!cards.length) return;
+        const viewport = getViewportForBounds(getNodesBounds(cards), box.clientWidth, box.clientHeight, MIN_ZOOM, 1, VIEW_PADDING);
+        void rf.setViewport(viewport, { duration: document.documentElement.dataset.motion === 'reduce' ? 0 : 320 });
+      };
       if (userDragged.current) { fit(); return; }
       void layoutInWorker(latest.flow, latest.titles).then((computed) => {
         if (cancelled || userDragged.current) return;
         const placed = placeNew(computed, latest.place);
         savePositions({ positions: placed });
-        tween(placed, () => { if (!cancelled) fit(); });
+        tween(placed, () => { if (!cancelled) fit(placed); });
       });
     }, 700);
     return () => { cancelled = true; window.clearTimeout(timer); };
@@ -516,7 +531,7 @@ function CanvasInner({ planning = false, runId, graph, fullGraph, selection, onS
         onInit={(instance) => { const viewport = instance.getViewport(); setZoom(viewport.zoom); setCanvas({ zoom: viewport.zoom, x: viewport.x, y: viewport.y }); }}
         defaultViewport={defaultViewport}
         fitView={!defaultViewport && fullFlow.nodes.length > 0}
-        fitViewOptions={{ padding: 0.18, maxZoom: 1 }}
+        fitViewOptions={{ padding: VIEW_PADDING, maxZoom: 1 }}
         minZoom={MIN_ZOOM}
         maxZoom={MAX_ZOOM}
         panOnScroll

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { MessageRef, ThreadMessage } from '@inkframe/shared';
+import { CopyButton } from '../../components/DiscussionControls';
 import { StateGlyph } from '../StateBadges';
 import { shortTime } from '../labels';
 
@@ -38,7 +39,7 @@ interface MessageRowProps {
   footer?: ReactNode;
 }
 
-/** 消息不加气泡、不加头像：行首「你 / AI · 模型」标签 + 留白；用户消息左侧 2px 实线 */
+/** 用户原话靠右，回复与原文引证保留完整阅读宽度。 */
 export function MessageRow({ message, streaming = false, pending, onJump, footer }: MessageRowProps) {
   const mine = message.role === 'user';
   const refs = streaming ? null : message.refs;
@@ -47,11 +48,12 @@ export function MessageRow({ message, streaming = false, pending, onJump, footer
       <header className="msg-label">
         <span className="msg-author">{mine ? '你' : 'AI'}</span>
         <span className="mono">{message.at ? shortTime(message.at).slice(0, 5) : ''}</span>
-        {!mine && message.authorModel ? <span className="mono msg-model">· {message.authorModel}</span> : null}
+        {!mine && message.authorModel ? <span className="msg-model" title={message.authorModel}>· {message.authorModel}</span> : null}
+        {!streaming && message.content && <CopyButton text={message.content} label={mine ? '复制我的消息' : '复制回复'} />}
         {streaming ? <span className="msg-live">{pending ?? '正在回复…'}</span> : null}
         {!streaming && message.status === 'interrupted' ? <span className="state-tag" data-axis="incomplete">已停止 · 未完成</span> : null}
       </header>
-      <div className="msg-body">{paragraphs(message.content).map((paragraph) => <p key={paragraph.base + paragraph.text}>{renderContent(paragraph.text, refs, paragraph.base)}</p>)}</div>
+      <div className="msg-body">{paragraphs(message.content).map((paragraph, index) => <p key={index}>{renderContent(paragraph.text, refs, paragraph.base)}</p>)}</div>
       {refs && refs.length > 0 ? (
         <ul className="msg-refs" aria-label="引用的原文">
           {refs.map((ref, index) => (
@@ -61,7 +63,7 @@ export function MessageRow({ message, streaming = false, pending, onJump, footer
                   <span className="mono msg-ref-loc">{index + 1}. 第 {ref.anchor.chapterOrdinal} 章 §{ref.anchor.paragraph}</span>
                   {ref.evidenceId ? <span className="msg-ref-tag">卡片证据</span> : null}
                   <span className="msg-ref-quote">「{ref.quote}」</span>
-                  <button type="button" className="btn btn-sm msg-ref-jump" onClick={() => onJump?.(ref, index)} title="跳到原文并高亮（Backspace 返回）" data-testid={`ref-jump-${index}`}>跳</button>
+                  <button type="button" className="btn btn-sm msg-ref-jump" onClick={() => onJump?.(ref, index)} title="跳到原文并高亮（Backspace 返回）" data-testid={`ref-jump-${index}`}>原文</button>
                 </>
               ) : (
                 <>

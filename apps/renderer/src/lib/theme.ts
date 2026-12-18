@@ -2,6 +2,7 @@ import type { Appearance, Theme, Typography } from '@inkframe/shared';
 
 export function applyTheme(theme: Theme): void {
   const root = document.documentElement;
+  if (root.dataset.mode !== theme) window.inkframe?.setTitleTheme?.(theme);
   root.dataset.theme = theme;
   root.dataset.mode = theme;
   root.dataset.companion = 'mochi';

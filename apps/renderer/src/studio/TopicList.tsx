@@ -1,21 +1,53 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { IDEA_KINDS, IDEA_STATES, type Topic, type TopicAction } from '@inkframe/shared';
 import { Modal } from '../components/Modal';
+import { errorText } from '../graph/edit';
+import { Icon } from '../workbench/Icon';
+import { modifier } from '../lib/shortcut';
 import { relativeTime } from '../lib/format';
 import { useUi } from '../store';
+import { useTopicRuns } from './runs';
 import { matchReason, readLocal, saveMemory, storeLocal, useMemory, type StudioView } from './topics';
 
-export function TopicList({ topics, purpose, active, navigate, prefix }: {
+export function TopicList({ topics, purpose, active, navigate, prefix, onDelete, busy, fresh, close, searchRequest }: {
   topics: Topic[]; purpose: Topic['purpose']; active: string; navigate: (view: StudioView) => void; prefix: string;
+  onDelete: (topic: Topic) => void; busy: boolean;
+  fresh: () => void; close: () => void; searchRequest: number;
 }) {
+  const pending = useTopicRuns(s => s.pending);
   const [q, search] = useState(() => readLocal(prefix + 'query'));
   const [filter, select] = useState('');
   const [kind, type] = useState('');
   const [days, range] = useState(0);
   const [show, expand] = useState(false);
+  const [searching, setSearching] = useState(!!q);
+  const field = useRef<HTMLInputElement>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const plan = purpose === 'plan';
+  const filtered = !!(filter || kind || days);
+  const setView = useUi(s => s.setView);
+  const toggleSearch = (open: boolean) => {
+    setSearching(open);
+    if (open) {
+      field.current?.focus();
+      field.current?.select();
+    } else {
+      search('');
+      storeLocal(prefix + 'query', '');
+      searchButton.current?.focus();
+    }
+  };
+  useEffect(() => {
+    if (searchRequest) toggleSearch(true);
+  }, [searchRequest]);
+  useEffect(() => {
+    document.querySelector('.studio-list [aria-current=true]')?.scrollIntoView({ block:'nearest' });
+  }, [active]);
   const entries = topics.flatMap(t => {
     if (t.purpose !== purpose || (filter === 'archive' ? !t.archived : !q && t.archived)) return [];
     if (days && Date.now() - Date.parse(t.updatedAt) > days * 86400000) return [];
+    // 普通列表只读标题和状态，输入检索词后再遍历原文。
+    if (!q && !kind && !filter) return [{ topic:t, found:undefined, target:undefined }];
     const options = t.ideas.filter(i => (!filter || filter === 'archive' || filter === i.state) && (!kind || kind === i.kind));
     const texts = [
       ...options.map(i => ({ body:i.body, target:i.id, branch:i.branch })),
@@ -26,10 +58,28 @@ export function TopicList({ topics, purpose, active, navigate, prefix }: {
     if (((kind || (filter && filter !== 'archive')) && !options.length) || (q && !found && !matchReason(q,t.title + ' ' + t.question))) return [];
     return [{ topic:t, found, target:found ?? (kind || filter ? texts[0] : undefined) }];
   });
-  return <aside className="studio-list ink-flow">
-    <div className="ink-search"><input type="search" className="input" aria-label="搜索话题" placeholder="搜原话、书名或细节" value={q} onChange={e => { search(e.target.value); storeLocal(prefix + 'query',e.target.value); }} />
-      <button className="btn-text" aria-expanded={show} onClick={() => expand(!show)}>筛选</button></div>
-    {show && <div className="ink-flow">
+  return <aside id="studio-history" className="studio-list" aria-label={plan ? '构思列表' : '话题列表'} data-region="sidebar" tabIndex={-1}>
+    <div className="studio-list-heading">
+      <h2>{plan ? '构思' : '积累'}</h2>
+      <button className="icon-button" aria-label="筛选" title="筛选" aria-expanded={show} data-filtered={filtered} onClick={() => expand(!show)}><Icon name="filter" /></button>
+      <button className="icon-button" ref={searchButton} aria-label={searching ? '关闭搜索' : '搜索话题'} aria-expanded={searching}
+        title={searching ? '关闭搜索' : '搜索话题（' + modifier + '+F）'} onClick={() => toggleSearch(!searching)}>
+        <Icon name={searching ? 'close' : 'search'} />
+      </button>
+      <button className="icon-button studio-close-list" aria-label="返回对话" onClick={close}><Icon name="panelLeft" /></button>
+    </div>
+    {searching && <input ref={field} autoFocus type="search" className="input studio-query" aria-label="搜索话题" placeholder="搜原话、书名或细节" value={q}
+      onKeyDown={e => {
+        if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); toggleSearch(false); }
+        if (e.key === 'Enter' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          const first = document.querySelector<HTMLButtonElement>('.studio-list .studio-entry');
+          if (e.key === 'Enter') first?.click(); else first?.focus();
+        }
+      }}
+      onChange={e => { search(e.target.value); storeLocal(prefix + 'query',e.target.value); }} />}
+    {show && <div className="ink-flow studio-filters">
       <select className="select" aria-label="按取舍筛选" value={filter} onChange={e => select(e.target.value)}>
         <option value="">最近</option>{Object.entries(IDEA_STATES).map(([k,v]) => <option key={k} value={k}>{v}</option>)}<option value="archive">归档</option>
       </select>
@@ -38,34 +88,89 @@ export function TopicList({ topics, purpose, active, navigate, prefix }: {
       </select>
       <select className="select" aria-label="最近时间" value={days} onChange={e => range(Number(e.target.value))}><option value="0">不限时间</option><option value="7">七天内</option><option value="30">一个月内</option></select>
     </div>}
-    <p className="meta">{q ? '本机找到 ' + entries.length + ' 条' : purpose === 'plan' ? '最近构思' : '最近话题'}</p>
-    {!entries.length && (q || filter || kind || days ? <button className="btn-text" onClick={() => { search(''); storeLocal(prefix+'query',''); select(''); type(''); range(0); }}>没有匹配项 · 清除筛选</button>
-      : <p className="meta">写下第一句话后，就能从这里继续。</p>)}
-    {entries.map(({ topic:t,found,target }) => <button className="studio-entry" key={t.id} aria-current={t.id === active} onClick={() => navigate({
-      kind:'studio', purpose, id:t.id, ...(target ? { branch:target.branch, target:target.target } : {}),
-    })}>
-      <strong>{t.title}</strong>
-      {found && <span>{found.body}</span>}
-      <small className="meta">{found ? matchReason(q,found.body) : (t.archived ? '已归档' :
-        t.turns.some(turn => turn.chat && !turn.answer && !turn.cleared) ? '未完成回复' :
-        readLocal(prefix + t.id + ':draft:' + readLocal(prefix + t.id + ':branch')) ? '有草稿' : t.turns.length + ' 轮') + ' · ' + relativeTime(t.updatedAt)}</small>
-    </button>)}
-    {purpose === 'collect' && <button className="btn-text" onClick={() => useUi.getState().setView({ kind:'method' })}>我的方法</button>}
+    <button className="studio-shortcut" title={modifier + '+N'} aria-label={plan ? '＋ 新构思' : '＋ 新话题'} onClick={fresh}>
+      <Icon name="newChat" />{plan ? '新构思' : '新话题'}
+    </button>
+    <button className="studio-shortcut" onClick={() => setView(plan ? { kind:'plan' } : { kind:'collection' })}>
+      <Icon name="folder" />{plan ? '手写构思与模板' : '记录与方法'}
+    </button>
+    {!plan && <button className="studio-shortcut" onClick={() => setView({ kind:'method' })}><Icon name="method" />我的方法</button>}
+    <div className="studio-recent">
+      <span>{q || filtered ? '本机找到 ' + entries.length + ' 条' : plan ? '最近构思' : '最近话题'}</span>
+      {(q || filtered) && <button className="btn-text" onClick={() => { search(''); storeLocal(prefix+'query',''); select(''); type(''); range(0); }}>清除筛选</button>}
+    </div>
+    {!entries.length && <p className="meta">{q || filtered ? '没有匹配项，试试其他关键词或筛选条件。' : '写下第一句话后，就能从这里继续。'}</p>}
+    <div className="studio-history">
+      {entries.map(({ topic:t,found,target }) => {
+        const state = pending[t.id]?.label ?? (t.archived ? '已归档' :
+          t.turns.some(turn => turn.chat && !turn.answer && !turn.cleared && !turn.excluded) ? '未完成回复' :
+          readLocal(prefix + t.id + ':draft:' + readLocal(prefix + t.id + ':branch')) ? '有草稿' : '');
+        return <div className="studio-history-item" key={t.id}>
+          <button className="studio-entry" aria-current={t.id === active}
+            title={t.title + ' · ' + t.turns.length + ' 轮 · ' + relativeTime(t.updatedAt)}
+            onClick={() => navigate({ kind:'studio', purpose, id:t.id, ...(target ? { branch:target.branch, target:target.target } : {}) })}>
+            <strong>{t.title}</strong>
+            {found && <span>{found.body}</span>}
+            {(state || found) && <small className="meta">{found ? matchReason(q,found.body) : state}</small>}
+          </button>
+          <button className="icon-button studio-trash" disabled={busy || !!pending[t.id]} title={plan ? '删除构思' : '删除话题'}
+            aria-label={'删除' + (plan ? '构思' : '话题') + '「' + t.title + '」'} onClick={() => onDelete(t)}>
+            <Icon name="trash" />
+          </button>
+        </div>;
+      })}
+    </div>
   </aside>;
 }
 
-export function TopicSettings({ topic, topics, edit, remove, onClose }: {
-  topic: Topic; topics: Topic[]; edit: (action: TopicAction) => Promise<boolean>; remove: (purge:boolean) => Promise<void>; onClose: () => void;
+export function DeleteTopic({ topic, topics, remove, onClose }: {
+  topic:Topic; topics:Topic[]; remove:(topic:Topic,purge:boolean) => Promise<void>; onClose:() => void;
+}) {
+  const [purge, clear] = useState(false);
+  const [pending, wait] = useState(false);
+  const [error, fail] = useState('');
+  const linked = topics.filter(t => t.turns.some(turn => turn.sources.some(s => s.kind === 'topic' && (s.id === topic.id || s.roots?.includes(topic.id)))));
+  const plan = topic.purpose === 'plan';
+  async function confirm() {
+    if (pending) return;
+    wait(true);
+    fail('');
+    try { await remove(topic,purge && !!linked.length); }
+    catch (e) { fail(errorText(e)); wait(false); }
+  }
+  return <Modal title={plan ? '删除这份构思？' : '删除这条积累话题？'} width={470}
+    initialFocus="[data-cancel]" onClose={() => { if (!pending) onClose(); }}>
+    <div className="modal-body ink-flow studio-delete">
+      <strong>{topic.title}</strong>
+      <p>将删除 {topic.turns.length} 轮对话、{topic.ideas.length} 条想法、历史版本和本机草稿。{plan && '包含全部讨论分支。'}删除后无法撤销。</p>
+      {topic.planId && <p>关联的手写构思会保留。</p>}
+      {!!linked.length && <>
+        <p>以下内容引用了它，默认保留摘录。</p>
+        <ul>{linked.map(t => <li key={t.id}>{t.purpose === 'plan' ? '构思' : '积累'} · {t.title}</li>)}</ul>
+        <label className="choice"><input type="checkbox" disabled={pending} checked={purge} onChange={e => clear(e.target.checked)} />同时清理关联摘录、衍生回复和自动整理</label>
+      </>}
+      <p className="meta">启用同步后，删除会同步到其他设备。已有备份、导出和独立改写会保留。</p>
+      {error && <p role="alert" className="field-error">删除未完成。{error}</p>}
+    </div>
+    <div className="modal-actions">
+      <button data-cancel className="btn" disabled={pending} onClick={onClose}>取消</button>
+      <button className="btn studio-delete-confirm" disabled={pending} onClick={() => void confirm()}>
+        {pending ? '正在删除…' : error ? '重试删除' : purge && linked.length ? '删除并清理摘录' : '确认删除'}
+      </button>
+    </div>
+  </Modal>;
+}
+
+export function TopicSettings({ topic, edit, onDelete, onClose }: {
+  topic: Topic; edit: (action: TopicAction) => Promise<boolean>; onDelete: () => void; onClose: () => void;
 }) {
   const [title, name] = useState(topic.title);
   const [question, note] = useState(topic.question);
-  const [deleting, confirm] = useState(false);
   const memory = useMemory().data;
   const [enabled, enable] = useState(memory?.enabled ?? false);
   const [home, remind] = useState(memory?.home ?? false);
   const [allowed, allow] = useState(memory?.allowed.includes(topic.id) ?? false);
   const [error, fail] = useState('');
-  const linked = topics.filter(t => t.turns.some(turn => turn.sources.some(s => s.kind === 'topic' && (s.id === topic.id || s.roots?.includes(topic.id)))));
   async function save() {
     try {
       if (memory) await saveMemory({ ...memory, enabled, home:enabled && home, allowed:[...memory.allowed.filter(item => item !== topic.id),...(allowed ? [topic.id] : [])] });
@@ -85,15 +190,8 @@ export function TopicSettings({ topic, topics, edit, remove, onClose }: {
       <div className="ink-actions">
         <button className="btn btn-primary" disabled={!title.trim()} onClick={() => void save()}>保存设置</button>
         <button className="btn" onClick={() => void edit({ op:'settings',archived:!topic.archived }).then(ok => { if (ok) onClose(); })}>{topic.archived ? '恢复话题' : '归档话题'}</button>
-        <button className="btn-text" onClick={() => confirm(true)}>删除话题…</button>
+        <button className="btn-text btn-text-danger" onClick={onDelete}>{topic.purpose === 'plan' ? '删除构思…' : '删除话题…'}</button>
       </div>
-      {deleting && <div className="ink-flow source-piece">
-        <p>将删除 {topic.turns.length} 轮对话、{topic.ideas.length} 条想法及历史版本。{linked.length ? '还被引用在「' + linked.map(t => t.title).join('、') + '」。' : '没有关联摘录。'}</p>
-        <p>清理摘录会同时移除衍生回复与自动整理。独立改写、备份、导出和已发出的文字仍可能存在。离线设备需完成同步。</p>
-        <button className="btn" onClick={() => void remove(false)}>删除原记录，保留引用摘录</button>
-        <button className="btn" onClick={() => void remove(true)}>删除并清理关联摘录</button>
-        <button className="btn-text" onClick={() => confirm(false)}>取消删除</button>
-      </div>}
       {error && <p role="alert">{error}</p>}
     </div>
   </Modal>;

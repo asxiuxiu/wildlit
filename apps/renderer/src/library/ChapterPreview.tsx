@@ -26,7 +26,7 @@ export function ChapterPreview({
         <div className="preview-head">
           <span>预览</span>
         </div>
-        <div className="preview-body muted">选择一章查看正文；点击段落可设为拆分点。</div>
+        <div className="preview-body muted">选一章查看正文，点击段落可设为拆分点。</div>
       </div>
     );
   }
@@ -36,7 +36,7 @@ export function ChapterPreview({
       <div className="preview-head">
         <span>原文预览 · 只读</span>
         <span className="meta">
-          {splitBlockId ? `拆分点 · 段 ${splitBlockId}` : '点击段落设为拆分点'}
+          {splitBlockId !== null ? `拆分点 · 段 ${splitBlockId}` : '点击段落设为拆分点'}
         </span>
       </div>
       <div className="preview-body">
@@ -58,6 +58,7 @@ export function ChapterPreview({
         ) : (
           (blocks ?? []).map((block) => {
             const pickable = block.kind === 'paragraph' || block.kind === 'heading';
+            const pick = () => { if (pickable) onPickSplit(splitBlockId === block.id ? null : block.id); };
             return (
               <div
                 key={block.id}
@@ -65,9 +66,14 @@ export function ChapterPreview({
                 className="preview-paragraph"
                 data-heading={block.kind === 'heading'}
                 data-split={splitBlockId === block.id}
-                onClick={() => {
-                  if (!pickable) return;
-                  onPickSplit(splitBlockId === block.id ? null : block.id);
+                role={pickable ? 'button' : undefined}
+                aria-pressed={pickable ? splitBlockId === block.id : undefined}
+                tabIndex={pickable ? 0 : undefined}
+                onClick={pick}
+                onKeyDown={event => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return;
+                  event.preventDefault();
+                  if (!event.repeat) pick();
                 }}
               >
                 {block.text || '\u00a0'}

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MaterialSchema } from './reflection';
+import { PersonaNameSchema } from './persona';
 
 export const TOPIC_MODES = {
   follow: '顺着聊', listen: '只听我说', perspective: '换个角度', counter: '找反例', reading: '联想文学作品',
@@ -26,7 +27,7 @@ export const TopicSourceSchema = z.union([MaterialSchema, z.object({
 export type TopicSource = z.infer<typeof TopicSourceSchema>;
 const options = z.object({
   message: text, mode: keys(TOPIC_MODES), branch, organize: z.boolean(), only: z.boolean(), from: id.optional(),
-  focus: id.optional(), exclude: z.array(id).max(200), sources: z.array(TopicSourceSchema).max(5),
+  focus: id.optional(), replyTo: id.optional(), exclude: z.array(id).max(200), sources: z.array(TopicSourceSchema).max(5),
 });
 export const TopicStartSchema = options.extend({
   id, revision, purpose: z.enum(['collect','plan']), planId: id.optional(), turnId: id, chat: z.boolean(),
@@ -34,6 +35,7 @@ export const TopicStartSchema = options.extend({
 export type TopicStart = z.infer<typeof TopicStartSchema>;
 export const TurnSchema = options.extend({
   id, at: z.string(), answer: z.string().max(12000).optional(), model: z.string().max(300).optional(),
+  replySourceId: z.string().optional(), personaName: PersonaNameSchema.optional(),
   chat: z.boolean(), done: z.boolean(), correction: z.boolean(), excluded: z.boolean(), cleared: z.boolean().optional(),
 });
 export type TopicTurn = z.infer<typeof TurnSchema>;
@@ -58,6 +60,7 @@ export const TopicSchema = board.extend({
 export type Topic = z.infer<typeof TopicSchema>;
 export const TopicRequestSchema = z.object({
   revision, turnId: id, task: z.enum(['reply','organize']), sourceId: z.string().min(1), modelId: z.string().min(1),
+  persona: z.object({ id:z.string().min(1).max(64), revision:revision.optional() }).strict().optional(),
 }).strict();
 export type TopicRequest = z.infer<typeof TopicRequestSchema>;
 export const TopicActionSchema = z.discriminatedUnion('op', [
@@ -84,7 +87,7 @@ export const TopicOutputSchema = z.object({
 });
 export type TopicOutput = z.infer<typeof TopicOutputSchema>;
 export const TopicPreviewSchema = z.object({
-  history: z.array(z.object({ id, message: z.string(), answer: z.string().optional(), correction: z.boolean() })),
+  history: z.array(z.object({ id, message: z.string(), answer: z.string().optional(), personaName:PersonaNameSchema.optional(), correction: z.boolean(), selected: z.literal(true).optional() })),
   board: z.array(IdeaSchema.pick({ id: true, body: true, kind: true, state: true, origin: true, branch: true, time: true })),
   materials: z.array(z.object({ title: z.string(), attribution: z.string(), excerpt: z.string() })),
   branch, message: z.string(),

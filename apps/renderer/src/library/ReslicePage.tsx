@@ -53,18 +53,13 @@ export function ReslicePage({ bookId }: { bookId: string }) {
   });
 
   return (
-    <div className="wizard">
-      <div className="wizard-head">
-        <span style={{ fontWeight: 500 }}>重新切分 · {book?.title ?? ''}</span>
-        <span className="meta">只改章节归属，正文与阅读位置不受影响</span>
-        <span style={{ flex: 1 }} />
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          onClick={() => setView({ kind: 'library' })}
-        >
-          取消
-        </button>
+    <div className="wizard library-wizard">
+      <div className="page-heading wizard-heading">
+        <div>
+          <h1 title={book?.title}>重新切分 · {book?.title ?? ''}</h1>
+          <p>只改章节归属，正文与阅读位置不受影响。</p>
+        </div>
+        <button type="button" className="btn btn-ghost" onClick={() => setView({ kind: 'library' })}>返回书库</button>
       </div>
 
       {query.isError ? (
@@ -83,7 +78,7 @@ export function ReslicePage({ bookId }: { bookId: string }) {
         </div>
       ) : (
         <>
-          <div className="wizard-body" style={{ flexDirection: 'column' }}>
+          <div className="wizard-body chapter-editor-body">
             <ChapterEditor
               cacheKey={`book:${bookId}`}
               chapters={chapters}

@@ -1,4 +1,4 @@
-import type { SaveLens, Topic, TopicAction, TopicMemory, TopicPreview, TopicRequest, TopicSource, TopicStart } from '@inkframe/shared';
+import type { SaveLens, Topic, TopicAction, TopicMemory, TopicPersonas, TopicPreview, TopicRequest, TopicSource, TopicStart } from '@inkframe/shared';
 import type {
   Reflection, ReflectionInput, ReflectionDetail, Material, MaterialKind, PassageInput, PassageLocation, Dialogue, DialogueInput,
   BackupSummary,
@@ -203,6 +203,8 @@ export const api = {
   previewTurn: (input: TopicStart) => request<TopicPreview>('/v1/topics/preview', json('POST', input)),
   resolveTopicSources: (sources: TopicSource[]) => request<Array<TopicSource | null>>('/v1/topics/resolve', json('POST', sources)),
   changeTopic: (topic: Topic, action: TopicAction) => request<Topic>('/v1/topics/' + topic.id, json('PUT', { revision: topic.revision, action })),
+  topicPersonas: () => request<TopicPersonas>('/v1/topic-personas'),
+  saveTopicPersonas: (data: TopicPersonas) => request<TopicPersonas>('/v1/topic-personas',json('PUT',data)),
   runTopic: (id: string, input: TopicRequest, signal: AbortSignal) => request<Topic>('/v1/topics/' + id + '/model', { ...json('POST', input), signal }),
   deleteTopic: (topic: Topic, purge: boolean) => request<{ ok: true }>('/v1/topics/' + topic.id + '?revision=' + topic.revision + '&purge=' + (purge ? 'yes' : 'no'), { method: 'DELETE' }),
   topicMemory: () => request<TopicMemory>('/v1/topic-memory'),

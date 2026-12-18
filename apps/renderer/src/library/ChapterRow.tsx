@@ -6,7 +6,7 @@ interface ChapterRowProps {
   editing: boolean;
   draftTitle: string;
   showConfidence: boolean;
-  onClick: (event: React.MouseEvent) => void;
+  onClick: (extend: boolean) => void;
   onDoubleClick: () => void;
   onDraftTitle: (value: string) => void;
   onCommitRename: () => void;
@@ -35,17 +35,22 @@ export function ChapterRow({
       data-selected={selected}
       role="listitem"
       tabIndex={0}
-      onClick={onClick}
+      onClick={event => onClick(event.shiftKey)}
       onDoubleClick={onDoubleClick}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') onDoubleClick();
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onClick(event.shiftKey);
+        }
+        if (event.key === 'F2') onDoubleClick();
       }}
-      title={reason}
+      title={reason + ' · Shift 连选，双击或按 F2 重命名'}
     >
       <span className="ord">{String(chapter.ordinal).padStart(3, '0')}</span>
       {editing ? (
         <input
           className="rename-input"
+          aria-label="章节名"
           autoFocus
           value={draftTitle}
           onChange={(event) => onDraftTitle(event.target.value)}

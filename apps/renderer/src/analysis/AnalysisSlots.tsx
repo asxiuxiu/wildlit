@@ -1,4 +1,4 @@
-import { useUi } from '../store';
+import { usePanelToggle } from '../workbench/usePanelToggle';
 import { useChapters, useRunDetail, useRunGraph } from '../graph/data';
 import { NodeInspector } from '../graph/inspector/NodeInspector';
 import { RunDock } from './RunDock';
@@ -9,7 +9,7 @@ export function AnalysisInspector() {
   const { runId } = useActiveRun();
   const graph = useRunGraph(runId);
   const run = useRunDetail(runId);
-  const toggle = useUi((state) => state.toggleInspector);
+  const { toggle } = usePanelToggle('inspector');
   const scope = run.data ? { from: run.data.scope.chapterFrom, to: run.data.scope.chapterTo } : null;
   return <NodeInspector graph={graph.data} model={run.data?.modelRef ?? null} lensId={run.data?.lensId} scope={scope} loading={runId !== undefined && graph.isLoading} onCollapse={toggle} />;
 }

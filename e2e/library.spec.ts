@@ -1,7 +1,7 @@
 import { mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test';
+import { _electron as electron, expect, test, type ElectronApplication, type Route } from '@playwright/test';
 
 const electronPath = require('electron') as unknown as string;
 
@@ -22,6 +22,56 @@ function launch(dataDir: string): Promise<ElectronApplication> {
     },
   });
 }
+
+test('导入失败可恢复章节修改，书籍菜单支持取消和重试移除', async () => {
+  const app = await launch(mkdtempSync(join(tmpdir(), 'inkframe-e2e-retry-')));
+  try {
+    const win = await app.firstWindow();
+    const button = (name: string) => win.getByRole('button', { name, exact: true });
+    const unavailable = (route: Route) => route.fulfill({
+      status: 503, json: { error: { code: 'MOCK', message: '模拟临时不可用' } },
+    });
+    await win.route('**/v1/books/inspect', unavailable, { times: 1 });
+    await win.getByTestId('import-book').click();
+    await win.getByTestId('choose-file').click();
+    await expect(win.getByRole('alert')).toContainText('模拟临时不可用');
+    await button('重试').click();
+    await win.getByTestId('wizard-next').click();
+    const chapter = win.getByTestId('chapter-row-2');
+    await chapter.press('Space');
+    await expect(chapter).toHaveAttribute('data-selected', 'true');
+    await chapter.press('F2');
+    const rename = win.getByLabel('章节名', { exact: true });
+    await rename.fill('第二章 改名后');
+    await rename.press('Enter');
+    await win.route('**/v1/books/commit', unavailable, { times: 1 });
+    await win.getByTestId('wizard-confirm').click();
+    await expect(win.getByRole('alert')).toContainText('模拟临时不可用');
+    await button('上一步').click();
+    await win.getByTestId('wizard-next').click();
+    await expect(chapter).toContainText('第二章 改名后');
+    await win.getByTestId('wizard-confirm').click();
+    await expect(win.getByTestId('chapter-title')).toBeVisible();
+    await button('书库').click();
+    const manage = win.getByRole('button', { name: /管理《/ });
+    await manage.click();
+    await expect(button('重新切分')).toBeVisible();
+    await win.keyboard.press('Escape');
+    await expect(button('重新切分')).toHaveCount(0);
+    await manage.click();
+    await button('移除').click();
+    await expect(button('取消')).toBeFocused();
+    await win.keyboard.press('Escape');
+    await expect(manage).toBeFocused();
+    await manage.click();
+    await button('移除').click();
+    await win.route('**/v1/books/*', route => route.request().method() === 'DELETE' ? unavailable(route) : route.continue(), { times: 1 });
+    await button('移除这本书').click();
+    await expect(win.getByRole('alert')).toContainText('模拟临时不可用');
+    await button('移除这本书').click();
+    await expect(win.getByText('导入第一本参考书')).toBeVisible();
+  } finally { await app.close(); }
+});
 
 test('书库与阅读：导入合成书、拆分合并重命名、阅读与位置恢复', async () => {
   mkdirSync(shots, { recursive: true });
@@ -154,13 +204,20 @@ test('书库与阅读：导入合成书、拆分合并重命名、阅读与位�
   await expect(win.getByRole('dialog', { name: '阅读排版' }).locator('.typography-settings')).toBeVisible();
   await win.getByRole('button', { name: '关闭抽屉' }).click({ position: { x: 5, y: 5 } });
   await expect(win.getByRole('dialog', { name: '阅读排版' })).toHaveCount(0);
+  await expect(typographyButton).toBeFocused();
   await win.getByRole('button', { name: '切换章节目录' }).click();
   await expect(win.getByRole('dialog', { name: '章节目录' })).toBeVisible();
   await win.getByRole('dialog', { name: '章节目录' }).getByTestId('tree-chapter-4').click();
   await expect(win.getByRole('dialog', { name: '章节目录' })).toHaveCount(0);
   await win.getByRole('button', { name: '切换章节目录' }).click();
-  await expect(win.getByRole('dialog', { name: '章节目录' })).toBeVisible();
-  await win.getByRole('button', { name: '关闭抽屉' }).click({ position: { x: 5, y: 5 } });
+  const drawer = win.getByRole('dialog', { name: '章节目录' });
+  await expect(drawer).toBeVisible();
+  for (const key of ['F6', 'Shift+Tab']) {
+    await win.keyboard.press(key);
+    expect(await drawer.evaluate(el => el.contains(document.activeElement))).toBe(true);
+  }
+  await win.keyboard.press('Escape');
+  await expect(win.getByRole('button', { name: '切换章节目录' })).toBeFocused();
   await expect(win.getByRole('dialog', { name: '章节目录' })).toHaveCount(0);
   await win.screenshot({ path: join(shots, '08-zoom200.png') });
   await app.evaluate(({ BrowserWindow }) => {

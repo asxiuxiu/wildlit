@@ -11,6 +11,8 @@ export async function saveMemory(next: TopicMemory) {
   queryClient.setQueryData(['topic-memory'],await api.saveTopicMemory(next));
 }
 export function install(topic: Topic) {
+  // 切回话题时可能有更早发出的列表请求，避免它在回复写入后覆盖新版本。
+  void queryClient.cancelQueries({ queryKey: ['topics'], exact: true });
   queryClient.setQueryData<Topic[]>(['topics'],old => [topic,...(old ?? []).filter(t => t.id !== topic.id)]);
   void queryClient.invalidateQueries({ queryKey: ['topic-sources'] });
   void queryClient.invalidateQueries({ queryKey: ['book-index'] });

@@ -1,12 +1,15 @@
 import { z } from 'zod';
 import { scrubTopic, topicContext } from '@inkframe/core';
-import { TopicEditSchema, TopicMemorySchema, TopicRequestSchema, TopicSourceSchema, TopicStartSchema } from '@inkframe/shared';
+import { TopicEditSchema, TopicMemorySchema, TopicPersonasSchema, TopicRequestSchema, TopicSourceSchema, TopicStartSchema } from '@inkframe/shared';
+import { readPersonas, savePersonas } from '../services/topicPersonas';
 import type { AppContext } from '../context';
 import type { Router } from '../router';
 import { changeTopic, currentTopic, runTopic, sourceNow, startTurn } from '../services/topics';
 import { staleReflection } from '../services/reflections';
 
 export function registerTopicRoutes(router: Router, { repos }: AppContext) {
+  router.get('/v1/topic-personas', () => readPersonas(repos));
+  router.put('/v1/topic-personas', req => savePersonas(repos,TopicPersonasSchema.parse(req.body)));
   router.get('/v1/topics', () => repos.topics.list());
   router.get('/v1/topics/:id', req => currentTopic(repos,req.params.id!));
   router.post('/v1/topics', req => startTurn(repos,TopicStartSchema.parse(req.body)));
@@ -31,7 +34,18 @@ export function registerTopicRoutes(router: Router, { repos }: AppContext) {
     const id = req.params.id!;
     const revision = z.coerce.number().int().positive().parse(req.url.searchParams.get('revision'));
     const purge = z.enum(['yes','no']).parse(req.url.searchParams.get('purge')) === 'yes';
-    if (!repos.topics.erase(id,revision,purge,t => scrubTopic(t,id))) throw staleReflection();
+    repos.db.transaction(() => {
+      const item = repos.topics.get(id);
+      if (!item || !repos.topics.erase(id,revision,purge,t => scrubTopic(t,id))) throw staleReflection();
+      const raw = repos.settings.getAll().topicMemory;
+      if (!raw) return;
+      let memory;
+      try { memory = TopicMemorySchema.parse(JSON.parse(raw)); } catch { return; }
+      const ideas = new Set(item.ideas.map(i => i.id));
+      memory.allowed = memory.allowed.filter(t => t !== id);
+      memory.hidden = memory.hidden.filter(i => !ideas.has(i));
+      repos.settings.putMany({ topicMemory:JSON.stringify(memory) });
+    })();
     return { ok: true };
   });
   router.get('/v1/topic-memory', () => {

@@ -1,0 +1,86 @@
+/* The frame, document and floating controls have different elevations.
+   Keep the reading paper independent of the application theme. */
+:root {
+  color-scheme: dark;
+  --if-frame: #262727;
+  --if-app: #2d2c2b;
+  --if-panel: #302f2e;
+  --if-subtle: #373635;
+  --if-raised: #403f3e;
+  --surface-raised: var(--if-raised);
+  --composer-bg: #454543;
+  --bubble-bg: #41413f;
+  --if-hover: rgb(255 255 255 / 6%);
+  --if-selected: rgb(255 255 255 / 9%);
+  --if-border: rgb(255 255 255 / 9%);
+  --if-border-strong: rgb(255 255 255 / 19%);
+  --if-text: #f2f2f0;
+  --if-text-2: #cbcbc9;
+  --if-text-3: #a4a4a1;
+  --if-accent: #f8f8f7;
+  --if-accent-hover: #e1e1df;
+  --if-accent-soft: rgb(255 255 255 / 9%);
+  --if-on-accent: #252624;
+  --on-primary: var(--if-on-accent);
+  --if-success: #83d5a5;
+  --if-success-soft: #284036;
+  --if-warning: #edc589;
+  --if-warning-soft: #463b2a;
+  --if-danger: #ff9f98;
+  --if-danger-soft: #4c3130;
+  --if-evidence: #54452d;
+  --if-evidence-border: #d8b16e;
+  --if-scrim: rgb(0 0 0 / 44%);
+  --if-shadow-overlay: 0 8px 32px rgb(0 0 0 / 22%), 0 2px 6px rgb(0 0 0 / 12%);
+  --if-selection: #235885;
+  --if-focus: #a6caf2;
+  --reader-bg: var(--if-app);
+  --reader-text: #e5e5e2;
+  --if-font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --if-font-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --if-motion-instant: 90ms;
+  --if-motion-normal: 140ms;
+  --if-motion-slow: 180ms;
+  --if-ease: cubic-bezier(.2,0,0,1);
+  --if-node-width: 184px;
+  --companion-radius-node: 11px;
+  --radius-control: 8px;
+  --radius-panel: 14px;
+  --rail-width: 54px;
+  --title-height: 38px;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --if-frame: #f3f3f2;
+  --if-app: #fff;
+  --if-panel: #fff;
+  --if-subtle: #f6f6f5;
+  --if-raised: #fff;
+  --composer-bg: #f9f9f8;
+  --bubble-bg: #f0f0ef;
+  --if-hover: rgb(20 20 18 / 5%);
+  --if-selected: rgb(20 20 18 / 8%);
+  --if-border: rgb(20 20 18 / 10%);
+  --if-border-strong: rgb(20 20 18 / 20%);
+  --if-text: #202120;
+  --if-text-2: #525350;
+  --if-text-3: #6c6d69;
+  --if-accent: #202120;
+  --if-accent-hover: #3b3b39;
+  --if-accent-soft: rgb(20 20 18 / 7%);
+  --if-on-accent: #fff;
+  --if-success: #23754b;
+  --if-success-soft: #e6f5eb;
+  --if-warning: #835712;
+  --if-warning-soft: #fff2d8;
+  --if-danger: #aa3532;
+  --if-danger-soft: #fceceb;
+  --if-evidence: #fff0c4;
+  --if-evidence-border: #9e7b37;
+  --if-scrim: rgb(22 22 19 / 28%);
+  --if-shadow-overlay: 0 8px 30px rgb(30 30 28 / 10%), 0 1px 6px rgb(30 30 28 / 6%);
+  --if-selection: #b5d9ff;
+  --if-focus: #2d6ea4;
+  --reader-text: #252622;
+}

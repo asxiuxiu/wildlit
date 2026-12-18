@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { useSettings } from '../lib/useSettings';
 import { useUi } from '../store';
+import { usePanelToggle } from './usePanelToggle';
 import { TypographyPopover } from '../reader/TypographyPopover';
 
 export function Inspector() {
@@ -11,8 +12,7 @@ export function Inspector() {
   const books = useQuery({ queryKey: ['books'], queryFn: api.listBooks, enabled: bookId !== null });
   const book = books.data?.find((item) => item.id === bookId);
   const { settings, update } = useSettings();
-  const collapsed = useUi((state) => state.inspectorCollapsed);
-  const toggle = useUi((state) => state.toggleInspector);
+  const { collapsed, toggle } = usePanelToggle('inspector');
 
   if (!bookId) return null;
   return (

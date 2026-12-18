@@ -12,7 +12,8 @@ export function RecentRuns({ bookId }: { bookId: string }) {
   const list = [...(runs.data ?? [])].sort((a, b) => ((a.startedAt ?? '') < (b.startedAt ?? '') ? 1 : -1)).slice(0, 4);
   return (
     <div>
-      {list.length === 0 ? <p>{runs.isLoading ? '加载中…' : runs.isError ? '分析记录加载失败。' : '还没拆过这本书。可以先试试分析开篇三章。'}</p> : (
+      {list.length === 0 ? <p className="meta">{runs.isLoading ? '加载中…' : runs.isError ?
+        <>分析记录加载失败。<button type="button" className="btn-text" onClick={() => void runs.refetch()}>重试</button></> : '尚无分析记录。可以先分析开篇三章。'}</p> : (
         <ul className="recent-runs">
           {list.map((run) => (
             <li key={run.id}>

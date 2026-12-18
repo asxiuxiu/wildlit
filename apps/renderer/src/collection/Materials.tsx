@@ -47,8 +47,8 @@ export function MaterialCard({ item, live, onRemove, children }: { item: Materia
   </article>;
 }
 
-export function MaterialPicker({ current, exclude, initial = '', onPick, onClose }: {
-  current: Material[]; exclude?: string; initial?: string; onPick: (items: Material[]) => void; onClose: () => void;
+export function MaterialPicker({ current, exclude, initial = '', limit = 16, onPick, onClose }: {
+  current: Material[]; exclude?: string; initial?: string; limit?: number; onPick: (items: Material[]) => void; onClose: () => void;
 }) {
   const [q, setQ] = useState(initial);
   const [filter, setFilter] = useState<MaterialKind | ''>('');
@@ -67,7 +67,7 @@ export function MaterialPicker({ current, exclude, initial = '', onPick, onClose
           <option value="">全部来源</option>{Object.entries(MATERIAL_KINDS).filter(([key]) => key !== 'review').map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
       </div>
-      <p className="meta">在本机查找，显示每类最近 40 条匹配。可跨书选择，切换搜索会保留已选材料。</p>
+      <p className="meta">本机每类显示最近 40 条匹配，切换搜索会保留已选材料。还可以选择 {limit - current.length - selected.length} 条。</p>
       {selected.length > 0 && <div className="ink-actions">{selected.map(item => <button key={keyOf(item)} type="button" className="quick-chip" onClick={() => toggle(item)}>{item.title} ×</button>)}</div>}
       <div className="ink-results">
         {data.isLoading && <div className="skeleton" style={{ height: 80 }} />}
@@ -76,7 +76,7 @@ export function MaterialPicker({ current, exclude, initial = '', onPick, onClose
         {matches?.map(item => {
           const checked = selected.some(old => keyOf(old) === keyOf(item));
           return <label key={keyOf(item)} className="ink-match" data-checked={checked}>
-            <input type="checkbox" checked={checked} disabled={!checked && current.length + selected.length >= 16} onChange={() => toggle(item)} />
+            <input type="checkbox" checked={checked} disabled={!checked && current.length + selected.length >= limit} onChange={() => toggle(item)} />
             <span><small className="meta">{item.attribution}</small><strong>{item.title}</strong><span>{item.excerpt}</span></span>
           </label>;
         })}

@@ -68,7 +68,11 @@ export function back(): boolean {
   const ui = useUi.getState();
   ui.setCurrentChapter(token.chapterOrdinal);
   const returnTo = destinations.get(token);
-  ui.setView({ kind: 'analysis', bookId: token.bookId, ...(returnTo ? { returnTo } : {}), ...(token.runId ? { runId: token.runId } : {}) });
+  const restored: View = { kind: 'analysis', bookId: token.bookId, ...(returnTo ? { returnTo } : {}), ...(token.runId ? { runId: token.runId } : {}) };
+  const prior = ui.previous.at(-1);
+  // 核对原文后用返回条、Backspace 或顶栏后退，三种方式都只退一层。
+  if (prior?.kind === 'analysis' && prior.bookId === token.bookId) ui.travel('back', restored);
+  else ui.setView(restored);
   return true;
 }
 

@@ -4,6 +4,7 @@ import type { Appearance, ModelRef } from '@inkframe/shared';
 import { api } from '../lib/api';
 import { useSettings } from '../lib/useSettings';
 import { TypographyPopover } from '../reader/TypographyPopover';
+import { Icon } from '../workbench/Icon';
 import { useUi } from '../store';
 import { LensStatsPage } from './LensStatsPage';
 import { SourcesPage } from './SourcesPage';
@@ -12,15 +13,15 @@ import { BackupPage, DataPage, ExportPage, PrivacyPage } from './WorkspacePages'
 import { UpdatePage } from './UpdatePage';
 
 const PAGES = [
-  { key: 'ai', label: 'AI 与模型' },
-  { key: 'appearance', label: '外观' },
-  { key: 'reading', label: '阅读排版' },
-  { key: 'sync', label: '同步' },
-  { key: 'data', label: '数据' },
-  { key: 'backup', label: '备份与恢复' },
-  { key: 'export', label: '导出与导入' },
-  { key: 'privacy', label: '诊断与隐私' },
-  { key: 'update', label: '关于与更新' },
+  { key: 'ai', label: 'AI 与模型', icon: 'model' },
+  { key: 'appearance', label: '外观', icon: 'sun' },
+  { key: 'reading', label: '阅读排版', icon: 'library' },
+  { key: 'sync', label: '同步', icon: 'sync' },
+  { key: 'data', label: '数据', icon: 'data' },
+  { key: 'backup', label: '备份与恢复', icon: 'records' },
+  { key: 'export', label: '导出与导入', icon: 'import' },
+  { key: 'privacy', label: '诊断与隐私', icon: 'privacy' },
+  { key: 'update', label: '关于与更新', icon: 'info' },
 ] as const;
 export type SettingsPageKey = (typeof PAGES)[number]['key'];
 
@@ -35,10 +36,20 @@ export function openSettingsPage(page: SettingsPageKey): void {
 const isPage = (value: string | null): value is SettingsPageKey => PAGES.some((page) => page.key === value);
 
 export function SettingsPage() {
+  const [compact, setCompact] = useState(() => window.innerWidth < 960);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 959px)');
+    const update = () => setCompact(mq.matches);
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
   const [page, setPage] = useState<SettingsPageKey>(() => {
     const saved = window.localStorage.getItem(STORAGE_KEY);
     return isPage(saved) ? saved : 'ai';
   });
+  useEffect(() => {
+    document.querySelector('.settings-nav-item[aria-selected="true"]')?.scrollIntoView({ block:'nearest', inline:'nearest' });
+  }, [compact, page]);
   const setStatus = useUi((state) => state.setStatus);
   useEffect(() => { setStatus({ left: '本地工作区 · 已保存' }); }, [setStatus]);
   const choose = (next: SettingsPageKey): void => { window.localStorage.setItem(STORAGE_KEY, next); setPage(next); };
@@ -49,21 +60,22 @@ export function SettingsPage() {
   }, []);
   return (
     <div className="settings-layout" data-testid="settings-page">
-      <nav className="settings-nav" role="tablist" aria-label="设置分区" aria-orientation="vertical"
+      <nav className="settings-nav" role="tablist" aria-label="设置分区" aria-orientation={compact ? 'horizontal' : 'vertical'}
         onKeyDown={(event) => {
-          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+          if (!['ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
           event.preventDefault();
           const index = PAGES.findIndex((item) => item.key === page);
-          const next = PAGES[(index + (event.key === 'ArrowDown' ? 1 : PAGES.length - 1)) % PAGES.length]!;
+          const step = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1;
+          const next = PAGES[event.key === 'Home' ? 0 : event.key === 'End' ? PAGES.length - 1 : (index + step + PAGES.length) % PAGES.length]!;
           choose(next.key);
           (event.currentTarget.querySelector(`[data-page="${next.key}"]`) as HTMLElement | null)?.focus();
         }}>
         <span className="settings-nav-title">设置</span>
         {PAGES.map((item) => (
-          <button key={item.key} type="button" role="tab" data-page={item.key} aria-selected={page === item.key} tabIndex={page === item.key ? 0 : -1} className="settings-nav-item" onClick={() => choose(item.key)} data-testid={`settings-page-${item.key}`}>{item.label}</button>
+          <button key={item.key} type="button" role="tab" data-page={item.key} aria-selected={page === item.key} tabIndex={page === item.key ? 0 : -1} className="settings-nav-item" onClick={() => choose(item.key)} data-testid={`settings-page-${item.key}`}><Icon name={item.icon} />{item.label}</button>
         ))}
       </nav>
-      <div className="settings-content" role="tabpanel" key={page}>
+      <div className="settings-content" role="tabpanel" aria-label={PAGES.find(item => item.key === page)?.label} key={page}>
         {page === 'ai' ? <AiPage /> : null}
         {page === 'appearance' ? <AppearancePage /> : null}
         {page === 'reading' ? <ReadingPage /> : null}
@@ -192,7 +204,7 @@ function AppearancePage() {
   return (
     <section className="panel settings-section" aria-label="外观">
       <h2>明暗</h2>
-      <ChoiceCards label="明暗" value={settings.theme} onChange={(theme) => update({ theme })} testId="theme" options={[{ key: 'light', label: '浅色', note: '墨团 · 浅' }, { key: 'dark', label: '深色', note: '墨团 · 深' }]} />
+      <ChoiceCards label="明暗" value={settings.theme} onChange={(theme) => update({ theme })} testId="theme" options={[{ key: 'light', label: '浅色', note: '白色工作区' }, { key: 'dark', label: '深色', note: '暖灰工作区' }]} />
       <h2>密度</h2>
       <ChoiceCards label="密度" value={appearance.density} onChange={(density) => update({ appearance: { density } })} testId="density" options={[{ key: 'comfortable', label: '舒适', note: '控件 32px' }, { key: 'compact', label: '紧凑', note: '控件 28px，正文不变' }]} />
       <h2>动效</h2>

@@ -40,7 +40,7 @@ export function useSettings() {
     },
   });
 
-  const settings: Settings = query.data ?? { typography: DEFAULT_TYPOGRAPHY, theme: 'light' };
+  const settings: Settings = query.data ?? { typography: DEFAULT_TYPOGRAPHY, theme: 'dark' };
 
   return {
     settings,

@@ -12,6 +12,7 @@ export function scrubTopic(topic: Topic, id: string): boolean {
     affected.add(turn.id);
     turn.sources = turn.sources.filter(source => !hasRoot(source, id));
     delete turn.answer;
+    delete turn.personaName;
     turn.cleared = true;
     turn.excluded = true;
     turn.done = true;
@@ -45,7 +46,8 @@ export function topicContext(topic: Topic, turn: TopicTurn) {
   const selected = new Set<string>();
   let budget = 10000;
   const newest = [...ordered].reverse();
-  for (const t of [...newest.filter(t => t.correction), ...newest]) {
+  // 只在本轮允许的范围内优先保留作者点中的回复。
+  for (const t of [...newest.filter(t => t.id === turn.replyTo), ...newest.filter(t => t.correction), ...newest]) {
     if (selected.has(t.id)) continue;
     const size = t.message.length + (t.answer?.length ?? 0);
     if (size > budget) continue;
@@ -54,9 +56,12 @@ export function topicContext(topic: Topic, turn: TopicTurn) {
   }
   const history = ordered.filter(t => selected.has(t.id)).map(t => ({
     id: t.id, message: t.message, ...(!wrong.has(t.id) && t.answer ? { answer: t.answer } : {}), correction: t.correction,
+    ...(!wrong.has(t.id) && t.answer && t.personaName ? { personaName:t.personaName } : {}),
+    ...(t.id === turn.replyTo && !wrong.has(t.id) && t.answer ? { selected: true as const } : {}),
   }));
   const known = new Set(history.map(t => t.id));
   const board = topic.ideas.filter(i => !turn.only && !excluded.has(i.id) && !i.blocked
+    && (topic.purpose === 'plan' || turn.organize || i.id === focus?.id || i.state !== 'proposed')
     && !i.check && i.kind !== 'reference' && i.state !== 'wrong' && i.state !== 'parked'
     && !i.turns.some(id => unavailable.has(id) || wrong.has(id))
     && (!i.branch || i.branch === turn.branch)

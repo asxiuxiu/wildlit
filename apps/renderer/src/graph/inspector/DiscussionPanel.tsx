@@ -1,4 +1,5 @@
-import { modifier } from '../../lib/shortcut';
+import { isChatSubmit, SendButton } from '../../components/DiscussionControls';
+import { Icon } from '../../workbench/Icon';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DISCUSS_MESSAGE_MAX, type GraphNode, type MessageRef } from '@inkframe/shared';
 import { useUi } from '../../store';
@@ -35,10 +36,12 @@ export function DiscussionPanel({ node, bookId, onBack, onConclude }: Discussion
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const pinned = useRef(true);
+  const [showLatest, setShowLatest] = useState(false);
   const [disputeError, setDisputeError] = useState<string | null>(null);
   const [disputing, setDisputing] = useState(false);
   const messages = thread.data?.messages ?? [];
   const streaming = stream?.status === 'streaming';
+  const settling = stream?.status === 'stopped';
   const text = draft?.text ?? '';
   const tooLong = text.length > DISCUSS_MESSAGE_MAX;
 
@@ -51,22 +54,50 @@ export function DiscussionPanel({ node, bookId, onBack, onConclude }: Discussion
     element.setSelectionRange(element.value.length, element.value.length);
   }, [composerFocus]);
 
-  // 新消息、流式文字到来时，只在用户停在底部时跟随，不抢正在往上翻的视野
+  const latest = () => {
+    pinned.current = true;
+    setShowLatest(false);
+    if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
+  };
+
+  useLayoutEffect(() => {
+    pinned.current = true;
+    setShowLatest(false);
+    setDisputeError(null);
+  }, [node.id]);
+
+  // 回复、输入框长高或窗口变化时，保留用户上翻阅读的位置。
   useLayoutEffect(() => {
     const element = scroller.current;
     if (element && pinned.current && !restoring) element.scrollTop = element.scrollHeight;
-  }, [messages.length, stream?.text, restoring]);
+  }, [node.id, messages.length, stream?.text, stream?.status, restoring]);
+
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (!element || restoring) return;
+    const observer = new ResizeObserver(() => {
+      if (pinned.current && element.clientHeight > 0) element.scrollTop = element.scrollHeight;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [restoring]);
 
   const submit = (): void => {
     const message = text.trim();
-    if (!message || streaming || tooLong) return;
-    pinned.current = true;
-    setDraft(node.id, '');
-    void send({ nodeId: node.id, runId: node.runId, body: { message, ...(draft?.quick ? { quick: draft.quick } : {}) } });
+    if (!message || streaming || settling || tooLong) return;
+    latest();
+    input.current?.focus();
+    void send({
+      nodeId: node.id, runId: node.runId, body: { message, ...(draft?.quick ? { quick: draft.quick } : {}) },
+      onSaved: () => {
+        if (useGraphUi.getState().drafts[node.id] === draft) setDraft(node.id, '');
+      },
+    });
   };
 
   const regenerate = (): void => {
-    dismiss(node.id);
+    latest();
+    input.current?.focus();
     void send({ nodeId: node.id, runId: node.runId, body: { regenerate: true } });
   };
 
@@ -109,7 +140,7 @@ export function DiscussionPanel({ node, bookId, onBack, onConclude }: Discussion
       }}
     >
       <button type="button" className="discussion-head" onClick={onBack} title="返回卡片详情">
-        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M6.5 2 3.5 5l3 3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        <Icon name="left" />
         <span className="discussion-head-type">{node.typeLabel}</span>
         <span className="discussion-head-title">{node.title}</span>
         <span className="discussion-head-back">返回详情</span>
@@ -117,16 +148,22 @@ export function DiscussionPanel({ node, bookId, onBack, onConclude }: Discussion
       <div
         className="discussion-scroll"
         ref={scroller}
-        onScroll={(event) => { const element = event.currentTarget; pinned.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48; }}
+        onScroll={(event) => {
+          const element = event.currentTarget;
+          pinned.current = element.scrollHeight - element.scrollTop - element.clientHeight < 36;
+          setShowLatest(!pinned.current);
+        }}
+        role="log"
+        aria-label="卡片讨论"
         aria-live="polite"
         aria-busy={streaming}
       >
         {thread.isLoading ? <div className="list-skeleton"><div className="skeleton" style={{ width: '40%' }} /><div className="skeleton" style={{ width: '85%' }} /><div className="skeleton" style={{ width: '70%' }} /></div> : null}
         {thread.isError ? <div className="error-box"><span>讨论没有加载出来</span><span className="mono meta">{errorText(thread.error)}</span><button type="button" className="btn btn-sm" onClick={() => void thread.refetch()}>重试</button></div> : null}
-        {!thread.isLoading && messages.length === 0 && !stream ? (
+        {thread.isSuccess && messages.length === 0 && !stream ? (
           <div className="discussion-empty">
-            <p>围绕「{node.title}」讨论：问它的依据，或说出你的不同读法。</p>
-            <p className="meta">AI 的回复、你的话和你的结论分开保存，讨论不会改动这张卡片。</p>
+            <p>你怎么看这张卡片？</p>
+            <p className="meta">可以问判断的依据，也可以说说你的读法。讨论会单独保存，卡片内容保持原样。</p>
           </div>
         ) : null}
         {messages.map((message) => (
@@ -137,44 +174,47 @@ export function DiscussionPanel({ node, bookId, onBack, onConclude }: Discussion
         ) : null}
         {stream?.status === 'error' && stream.error ? (
           <div className="discussion-error" role="alert" data-testid="discussion-error">
-            <p>回复没有完成：{stream.error.message}<span className="mono meta">（{stream.error.code}）</span></p>
+            <p>{stream.awaitingSave ? '未能确认发送，输入已保留。' : '回复没有完成。'}{stream.error.message}<span className="mono meta">（{stream.error.code}）</span></p>
             <div className="discussion-error-actions">
-              {stream.error.code === 'NO_MODEL'
-                ? <button type="button" className="btn btn-sm" onClick={() => setView({ kind: 'settings' })}>去设置模型</button>
+              {stream.error.code === 'NO_MODEL' && <button type="button" className="btn btn-sm" onClick={() => setView({ kind: 'settings' })}>去设置模型</button>}
+              {stream.awaitingSave
+                ? <button type="button" className="btn btn-sm" onClick={() => { dismiss(node.id); input.current?.focus(); }}>回到输入</button>
                 : <button type="button" className="btn btn-sm" onClick={regenerate}>重新回复</button>}
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => dismiss(node.id)}>关闭</button>
             </div>
           </div>
         ) : null}
-        {!stream && lastAi && messages.at(-1)?.id === lastAi.id && lastAi.status === 'interrupted' ? (
+        {!stream && (messages.at(-1)?.role === 'user' || messages.at(-1)?.status === 'interrupted') ? (
           <button type="button" className="btn btn-sm discussion-regen" onClick={regenerate}>重新回复</button>
         ) : null}
       </div>
       <div className="composer">
-        <QuickChips nodeId={node.id} compact />
-        <textarea
-          ref={input}
-          className="textarea composer-input"
-          rows={2}
-          value={text}
-          placeholder={`对「${node.title}」有疑问？说说你的看法`}
-          aria-label="讨论输入"
-          data-testid="composer-input"
-          onChange={(event) => setDraft(node.id, event.target.value, draft?.quick)}
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return;
-            if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); submit(); }
-          }}
-        />
-        <div className="composer-actions">
-          <button type="button" className="btn btn-sm" onClick={onConclude} data-testid="open-conclusion">整理为我的结论</button>
-          {thread.data?.threadId && messages.length > 0 ? <button type="button" className="btn btn-sm btn-ghost" onClick={() => openMethodEditor({ source: { kind: 'thread', id: thread.data!.threadId! } })} data-testid="discussion-save-method">存为方法</button> : null}
-          <span className="spacer" />
-          <span className="meta composer-hint" data-over={tooLong}>{tooLong ? `超出 ${text.length - DISCUSS_MESSAGE_MAX} 字` : `${modifier}+Enter 发送`}</span>
-          {streaming
-            ? <button type="button" className="btn btn-sm" onClick={() => stop(node.id)} data-testid="discussion-stop">停止 <kbd>Esc</kbd></button>
-            : <button type="button" className="btn btn-sm btn-primary" onClick={submit} disabled={!text.trim() || tooLong} data-testid="composer-send">发送</button>}
+        {showLatest && <button type="button" className="discussion-latest" title="回到最新消息" aria-label="回到最新消息"
+          onClick={() => { latest(); input.current?.focus(); }}><Icon name="arrowDown" /></button>}
+        <QuickChips nodeId={node.id} compact disabled={streaming && stream.awaitingSave} />
+        <div className="chat-form">
+          <textarea
+            ref={input}
+            className="chat-field"
+            rows={2}
+            value={text}
+            readOnly={streaming && stream.awaitingSave}
+            placeholder="说说你的看法…"
+            aria-label="讨论输入"
+            aria-invalid={tooLong}
+            data-testid="composer-input"
+            onChange={(event) => setDraft(node.id, event.target.value, event.target.value.trim() ? draft?.quick : undefined)}
+            onKeyDown={(event) => { if (isChatSubmit(event)) submit(); }}
+          />
+          <div className="chat-toolbar">
+            <button type="button" className="chat-tool" onClick={onConclude} data-testid="open-conclusion">整理为我的结论</button>
+            {thread.data?.threadId && messages.length > 0 && <button type="button" className="chat-tool" onClick={() => openMethodEditor({ source: { kind: 'thread', id: thread.data!.threadId! } })} data-testid="discussion-save-method">存为方法</button>}
+            {streaming
+              ? <SendButton stopping onClick={() => { stop(node.id); input.current?.focus(); }} data-testid="discussion-stop" />
+              : <SendButton onClick={submit} disabled={settling || !text.trim() || tooLong} data-testid="composer-send" />}
+          </div>
         </div>
+        {tooLong && <span className="field-error" role="alert">超出 {text.length - DISCUSS_MESSAGE_MAX} 字，请缩短后再发送。</span>}
       </div>
     </div>
   );

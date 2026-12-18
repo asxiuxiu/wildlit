@@ -296,6 +296,11 @@ function stopCore(): void {
   stopping = false;
 }
 
+// Keep native window controls, snapping and the system menu on Windows.
+function titleOverlay(light: boolean) {
+  return { height: 38, color: light ? '#f3f3f2' : '#262727', symbolColor: light ? '#202120' : '#f2f2f0' };
+}
+
 async function createWindow(): Promise<void> {
   const win = new BrowserWindow({
     icon,
@@ -303,7 +308,9 @@ async function createWindow(): Promise<void> {
     height: 820,
     minWidth: 1024,
     minHeight: 640,
-    backgroundColor: '#141516',
+    backgroundColor: '#262727',
+    ...(process.platform === 'win32' ? { titleBarStyle: 'hidden', titleBarOverlay: titleOverlay(false) } : {}),
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 13 } } : {}),
     show: false,
     autoHideMenuBar: true,
     ...(background ? { x: -10000, y: -10000, skipTaskbar: true, focusable: true } : {}),
@@ -337,6 +344,11 @@ async function createWindow(): Promise<void> {
   else await win.loadFile(rendererEntry);
   if (debugDev) win.webContents.openDevTools({ mode: 'detach' });
 }
+
+ipcMain.on('inkframe:title-theme', (event, theme: unknown) => {
+  if (process.platform !== 'win32' || windowRef?.webContents !== event.sender) return;
+  if (theme === 'dark' || theme === 'light') windowRef.setTitleBarOverlay(titleOverlay(theme === 'light'));
+});
 
 ipcMain.on('inkframe:handshake', (event) => {
   event.returnValue = handshake

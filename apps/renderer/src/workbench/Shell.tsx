@@ -1,5 +1,5 @@
 import { BookNavigation } from '../library/BookWorkspace';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { GlossaryDialog, useGlossary } from '../components/Glossary';
 import { Panel, PanelGroup, type ImperativePanelHandle } from 'react-resizable-panels';
 import { onCoreStatus, restartCore } from '../lib/api';
@@ -26,7 +26,13 @@ interface ShellProps {
 const SIDEBAR_LABEL = { analysis: '分析索引', reader: '章节目录', method: '方法筛选' } as const;
 const INSPECTOR_LABEL = { analysis: '卡片详情', reader: '阅读排版', method: 'AI 建议' } as const;
 
+function drawerControls(dialog: HTMLElement) {
+  return Array.from(dialog.querySelectorAll<HTMLElement>('button, input, textarea, select, a[href], summary, [tabindex]'))
+    .filter(item => item.tabIndex >= 0 && !item.matches(':disabled, [inert] *') && item.checkVisibility({ visibilityProperty: true }));
+}
+
 export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }: ShellProps) {
+  const page = useUi((state) => state.view.kind);
   const sidebarRef = useRef<ImperativePanelHandle>(null);
   const inspectorRef = useRef<ImperativePanelHandle>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -43,6 +49,8 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
   const inspectorMin = Math.min(32, Math.max(19, Math.ceil((280 / contentWidth) * 100)));
   const drawer = useUi((state) => state.drawer);
   const setDrawer = useUi((state) => state.setDrawer);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const drawerTrigger = useRef<HTMLElement | null>(null);
   const toggleDrawer = (which: 'sidebar' | 'inspector'): void => setDrawer(useUi.getState().drawer === which ? null : which);
   const sidebarRevealRef = useRef<HTMLButtonElement>(null);
   const inspectorRevealRef = useRef<HTMLButtonElement>(null);
@@ -52,6 +60,30 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
   const inspectorLabel = INSPECTOR_LABEL[layout];
 
   useEffect(() => onCoreStatus((state) => setCoreDown(state === 'down')), []);
+
+  useLayoutEffect(() => {
+    const dialog = drawerRef.current;
+    if (!compact || !drawer || !dialog) return;
+    const active = document.activeElement;
+    const view = useUi.getState().view;
+    if (active instanceof HTMLElement && active !== document.body && !dialog.contains(active)) drawerTrigger.current = active;
+    if (!document.querySelector('.modal-overlay') && !dialog.contains(active)) {
+      (dialog.querySelector<HTMLElement>('.chapter-search') ?? drawerControls(dialog)[0] ?? dialog).focus({ preventScroll: true });
+    }
+    return () => {
+      // 切换抽屉时沿用最初的触发点，跨页跳转和内层弹窗自行处理焦点。
+      if (useUi.getState().drawer) return;
+      const trigger = drawerTrigger.current;
+      drawerTrigger.current = null;
+      if (useUi.getState().view !== view || document.querySelector('.modal-overlay')) return;
+      const fallback = mainRef.current?.querySelector<HTMLElement>(
+        drawer === 'sidebar' ? '.reader-panel-toggle, [data-drawer="sidebar"]' : '.reader-typography-button, [data-drawer="inspector"]',
+      );
+      const target = trigger?.isConnected && trigger.checkVisibility() ? trigger : fallback?.checkVisibility() ? fallback : mainRef.current;
+      target?.focus({ preventScroll: true });
+    };
+  }, [compact, drawer]);
+
   // onCollapse 触发时展开按钮还没挂载；等 React 提交后再明确接管焦点（交互契约 §4.4）。
   const focusReveal = (which: 'sidebar' | 'inspector'): void => {
     window.setTimeout(() => {
@@ -103,6 +135,17 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
       if (event.isComposing || event.defaultPrevented || document.querySelector('.modal-overlay')) return;
       const target = event.target as HTMLElement | null;
       const editable = target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
+      const dialog = drawerRef.current;
+      if (dialog && (event.key === 'Tab' || event.key === 'F6')) {
+        const controls = drawerControls(dialog);
+        const first = controls[0] ?? dialog;
+        const last = controls.at(-1) ?? dialog;
+        if (event.key === 'F6' || !dialog.contains(target) || target === dialog || target === (event.shiftKey ? first : last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+        return;
+      }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b' && !editable && hasSidebar) {
         event.preventDefault();
         if (window.innerWidth < 960) toggleDrawer('sidebar');
@@ -112,6 +155,9 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
         event.preventDefault();
         const ui = useUi.getState();
         if (ui.view.kind === 'reader') {
+          const filter = dialog?.querySelector<HTMLInputElement>('.chapter-search');
+          if (filter) { filter.select(); return; }
+          if (dialog) setDrawer(null);
           ui.setSearchOpen(true);
           document.querySelector<HTMLInputElement>('.search-head input')?.select();
         } else if (ui.view.kind === 'library') {
@@ -122,6 +168,7 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
       }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'j' && useUi.getState().view.kind === 'reader' && (!editable || useUi.getState().searchOpen)) {
         event.preventDefault();
+        if (dialog) setDrawer(null);
         useUi.getState().setSearchOpen(!useUi.getState().searchOpen);
       }
       if (event.key === 'F1') {
@@ -149,7 +196,7 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
   }, [drawer, hasSidebar, setDrawer]);
 
   return (
-    <div className="shell">
+    <div className="shell" data-page={page} data-platform={window.inkframe?.platform}>
       <TopBar />
       <div className="shell-body" onClick={(event) => {
         const target = event.target as HTMLElement;
@@ -201,8 +248,17 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
       </div>
       {compact && drawer ? (
         <div className="drawer-layer">
-          <button type="button" className="drawer-scrim" aria-label="关闭抽屉" onClick={() => setDrawer(null)} />
-          <div className={`context-drawer context-drawer-${drawer}`} role="dialog" aria-modal="true" aria-label={drawer === 'sidebar' ? sidebarLabel : inspectorLabel}>
+          <button type="button" tabIndex={-1} className="drawer-scrim" aria-label="关闭抽屉" onClick={() => setDrawer(null)} />
+          <div ref={drawerRef} className={`context-drawer context-drawer-${drawer}`} role="dialog" tabIndex={-1}
+            aria-modal="true" aria-label={drawer === 'sidebar' ? sidebarLabel : inspectorLabel}
+            onKeyDown={event => {
+              // 子菜单、章节筛选和正在生成的讨论可先消费 Esc。门户弹窗有自己的按键处理。
+              if (event.defaultPrevented || event.nativeEvent.isComposing || !event.currentTarget.contains(event.target as Node)) return;
+              if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setDrawer(null); }
+              else if (!event.ctrlKey && !event.metaKey && ['ArrowLeft', 'ArrowRight', ' ', 'j', 'k', '[', ']', 'Backspace'].includes(event.key)) {
+                event.stopPropagation();
+              }
+            }}>
             {drawer === 'sidebar' ? sidebar?.(() => setDrawer(null)) : inspector}
           </div>
         </div>

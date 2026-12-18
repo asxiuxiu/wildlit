@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('inkframe', {
   port: handshake.port,
   token: handshake.token,
   platform: handshake.platform,
+  setTitleTheme: (theme: 'dark' | 'light') => ipcRenderer.send('inkframe:title-theme', theme),
   updates: (action?: string) => ipcRenderer.invoke('inkframe:updates', action),
   checkUpdate: () => ipcRenderer.invoke('inkframe:check-update'),
   pickFile: () => ipcRenderer.invoke('inkframe:pick-file') as Promise<string | null>,
