@@ -20,6 +20,27 @@ const id = z.string().uuid();
 const text = z.string().max(6000).refine(v => !!v.trim());
 const branch = z.string().trim().max(80);
 const revision = z.number().int().nonnegative();
+export const NewsQuerySchema = z.string().trim().min(1).max(60).regex(/^[^\r\n]+$/);
+// 只保存公开报道的 HTTPS 直链。实际读取时还会对每一跳做 DNS 校验。
+export const NewsUrlSchema = z.string().max(1600).refine(value => {
+  if (!/^https:\/\/[a-z0-9.-]+\//i.test(value) || /[\s\\#<>"\x00-\x1f\x7f]/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return url.pathname !== '/' && url.hostname.length <= 253 &&
+      /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(url.hostname) &&
+      !/\.(?:local|localhost|internal|localdomain|lan|home|arpa|test|invalid|onion|example)$/.test(url.hostname);
+  } catch { return false; }
+});
+export const NewsItemSchema = z.object({
+  title: z.string().trim().min(1).max(180), date: z.string().date(), url: NewsUrlSchema,
+  snippet: z.string().trim().min(1).max(220).optional(),
+  dateApprox: z.literal(true).optional(), read: z.boolean().optional(), partial: z.literal(true).optional(),
+}).strict();
+export type NewsItem = z.infer<typeof NewsItemSchema>;
+export const TopicNewsSchema = z.object({
+  query: NewsQuerySchema, items: z.array(NewsItemSchema).min(1).max(4), automatic: z.boolean().optional(),
+}).strict();
+export type TopicNews = z.infer<typeof TopicNewsSchema>;
 export const TopicSourceSchema = z.union([MaterialSchema, z.object({
   kind: z.literal('topic'), id, item: id, roots: z.array(id).optional(), stamp: z.string().max(100), title: z.string().max(200),
   attribution: z.string().max(240), excerpt: z.string().min(1).max(1200),
@@ -36,6 +57,8 @@ export type TopicStart = z.infer<typeof TopicStartSchema>;
 export const TurnSchema = options.extend({
   id, at: z.string(), answer: z.string().max(12000).optional(), model: z.string().max(300).optional(),
   replySourceId: z.string().optional(), personaName: PersonaNameSchema.optional(),
+  news: TopicNewsSchema.optional(), newsSuggestion: NewsQuerySchema.optional(), newsFrom: id.optional(),
+  newsMiss: z.enum(['empty','offline','unreadable']).optional(),
   chat: z.boolean(), done: z.boolean(), correction: z.boolean(), excluded: z.boolean(), cleared: z.boolean().optional(),
 });
 export type TopicTurn = z.infer<typeof TurnSchema>;
@@ -61,7 +84,9 @@ export type Topic = z.infer<typeof TopicSchema>;
 export const TopicRequestSchema = z.object({
   revision, turnId: id, task: z.enum(['reply','organize']), sourceId: z.string().min(1), modelId: z.string().min(1),
   persona: z.object({ id:z.string().min(1).max(64), revision:revision.optional() }).strict().optional(),
-}).strict();
+  newsQuery: NewsQuerySchema.optional(), autoNews: z.boolean().optional(),
+}).strict().refine(r => r.task === 'reply' || (r.newsQuery === undefined && !r.autoNews), '仅回复时可以检索新闻')
+  .refine(r => !(r.autoNews && r.newsQuery), '请只选一种检索方式');
 export type TopicRequest = z.infer<typeof TopicRequestSchema>;
 export const TopicActionSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('settings'), title: z.string().trim().min(1).max(100).optional(), paused: z.boolean().optional(),
@@ -87,7 +112,11 @@ export const TopicOutputSchema = z.object({
 });
 export type TopicOutput = z.infer<typeof TopicOutputSchema>;
 export const TopicPreviewSchema = z.object({
-  history: z.array(z.object({ id, message: z.string(), answer: z.string().optional(), personaName:PersonaNameSchema.optional(), correction: z.boolean(), selected: z.literal(true).optional() })),
+  history: z.array(z.object({
+    id, message: z.string(), answer: z.string().optional(), personaName:PersonaNameSchema.optional(),
+    correction: z.boolean(), selected: z.literal(true).optional(),
+    reports: z.array(NewsItemSchema.omit({ url:true })).max(4).optional(),
+  })),
   board: z.array(IdeaSchema.pick({ id: true, body: true, kind: true, state: true, origin: true, branch: true, time: true })),
   materials: z.array(z.object({ title: z.string(), attribution: z.string(), excerpt: z.string() })),
   branch, message: z.string(),

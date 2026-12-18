@@ -160,9 +160,56 @@
 }
 .studio-hints [role=alert] { color: var(--if-warning); }
 .studio-draft { margin-left: auto; }
+.studio-tools > .studio-news-toggle { anchor-name: --studio-news; }
+.studio-news-toggle .ui-icon { width: 13px; height: 13px; margin-left: -2px; }
+.studio-tools > .studio-news-toggle[data-active=true] { color: var(--if-accent); background: var(--if-accent-soft); }
+.studio-news-menu {
+  position-anchor: --studio-news; position: fixed; inset: auto; bottom: anchor(top); left: clamp(8px,anchor(left),100vw - 312px);
+  position-try-fallbacks: flip-block; width: min(304px,100vw - 16px); max-height: 48vh; overflow: auto;
+  margin: 6px 0; padding: 6px; border-radius: 12px; background: var(--if-raised); color: var(--if-text);
+  border: 1px solid var(--if-border-strong); box-shadow: var(--if-shadow-overlay);
+}
+.studio-news-menu .studio-organize { width: 100%; justify-content: space-between; padding-inline: 10px; font-weight: 550; }
+.studio-news-menu p { padding: 3px 10px 10px; font-size: 12px; line-height: 1.65; color: var(--if-text-2); }
+.studio-news-menu button {
+  display: flex; align-items: center; gap: 7px; width: 100%; padding: 8px 10px;
+  border-radius: 8px; font-size: 13px; color: var(--if-text);
+}
+.studio-news-menu button:hover { background: var(--if-hover); }
+.studio-news-input {
+  display: grid; gap: 4px; min-width: 0; margin: 0 4px 10px; color: var(--if-text-2);
+}
+.studio-news-input > div, .studio-news-input label { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.studio-news-input label { flex: 1; font-size: 13px; color: var(--if-text); white-space: nowrap; }
+.studio-news-input svg { flex: none; }
+.studio-news-input input {
+  flex: 1; min-width: 0; margin-left: 3px; height: 30px; padding: 0 9px; border-radius: 8px;
+  color: var(--if-text); background: var(--if-hover); border: 1px solid var(--if-border);
+}
+.studio-news-input button { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 7px; }
+.studio-news-input button:hover { background: var(--if-hover); }
+.studio-news-input small { font-size: 12px; line-height: 1.5; }
+.studio-retry .studio-news-input { width: 100%; margin: 8px 0 2px; }
+.studio-message-tools > button.studio-news-suggestion {
+  color: var(--if-accent); max-width: 100%; overflow-wrap: anywhere; text-align: left;
+}
+.studio-news-sources { margin-top: 9px; color: var(--if-text-2); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+.studio-news-sources summary { width: fit-content; max-width: 100%; padding: 3px 0; cursor: pointer; }
+.studio-news-sources summary:hover { color: var(--if-text); }
+.studio-news-sources > div { margin: 2px 0 4px 14px; }
+.studio-news-sources > button {
+  display: flex; align-items: baseline; gap: 7px; max-width: 100%; padding: 3px 0; text-align: left; color: inherit;
+}
+.studio-news-sources > button span:first-child { flex: none; color: var(--if-text-3); }
+.studio-news-sources > button span:nth-child(2) { color: var(--if-accent); }
+.studio-news-sources small { display: block; color: var(--if-text-2); font-size: 12px; }
+.studio-news-sources time { white-space: nowrap; }
+.studio-news-sources > button:hover { color: var(--if-text); background: var(--if-hover); border-radius: 4px; }
+.studio-news-sources [role=alert] { color: var(--if-warning); }
+.studio-news-sources .chat-copy { display: inline-flex; padding: 3px 5px; vertical-align: middle; }
 
 @container talk (max-width: 720px) {
-  .studio-scope span, .studio-save span { display: none; }
+  .studio-scope span, .studio-save span, .studio-news-toggle span { display: none; }
   .studio-save .ui-icon { display: block; }
   .studio-tools > button.studio-persona { max-width: 86px; }
   .studio-tools > button.studio-model { max-width: 146px; }

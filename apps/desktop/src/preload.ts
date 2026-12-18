@@ -29,4 +29,6 @@ contextBridge.exposeInMainWorld('inkframe', {
   pickBackup: () => ipcRenderer.invoke('inkframe:pick-backup') as Promise<string | null>,
   pickImport: () => ipcRenderer.invoke('inkframe:pick-import') as Promise<string | null>,
   openExternal: (url: string) => ipcRenderer.invoke('inkframe:open-external', url) as Promise<boolean>,
+  openNews: (url: string, topicId: string, turnId: string) =>
+    ipcRenderer.invoke('inkframe:open-news', url, topicId, turnId) as Promise<boolean>,
 });

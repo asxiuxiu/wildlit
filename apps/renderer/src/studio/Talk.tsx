@@ -5,6 +5,7 @@ import { TopicModel, type TopicModelState } from './TopicModel';
 import { TopicPersona, type TopicPersonaState } from './TopicPersona';
 import { PERSONA_EXAMPLE } from '@inkframe/shared';
 import { Associations } from './Associations';
+import { NewsInput, NewsMenu, newsNotice, NewsSources, RetryReply } from './TopicNews';
 import { Transcript } from './Transcript';
 import { Icon } from '../workbench/Icon';
 import { CopyButton, isChatSubmit, SendButton } from '../components/DiscussionControls';
@@ -16,20 +17,23 @@ import { useUi } from '../store';
 import { citation, readLocal, reminder, saveMemory, sourceKey, storeLocal, useMemory } from './topics';
 import '../styles/talk.css';
 
+const newsMiss = { empty:'未找到相关报道', offline:'暂时连不上新闻搜索', unreadable:'没能读到报道正文' };
+
 interface Props {
   personas: TopicPersonaState;
+  autoNews: boolean; changeAutoNews: (value: boolean) => void;
   running: boolean;
   id: string; base: string; planId: string | undefined; topic: Topic | undefined; topics: Topic[]; purpose: Topic['purpose'];
   branch: string; focus: string; target: string; busy: string; message: string; replyTo: string; unsaved: boolean; cycle: number;
   models: TopicModelState; sources: TopicSource[]; attach: (items: TopicSource[]) => void; write: (value:string, targetId?:string) => void;
-  send: (input: TopicStart | TopicTurn, task?: 'reply' | 'organize') => Promise<void>; stop: () => void;
+  send: (input: TopicStart | TopicTurn, task?: 'reply' | 'organize', newsQuery?: string) => Promise<void>; stop: () => void;
   edit: (action: TopicAction) => Promise<boolean>; inspect: (id: string) => void;
 }
 
 export function Talk(props: Props) {
   const { topic, topics, purpose, id, models, planId, branch, focus, busy, message, write, unsaved, sources, attach, send, stop, edit, base } = props;
   const model = models.current?.ref;
-  const { replyTo,personas } = props;
+  const { replyTo,personas,autoNews,changeAutoNews } = props;
   const canReply = !!model && !!personas.current;
   const positions = useMemo(() => new Map(topic?.turns.map((t,i) => [t.id,i + 1])),[topic?.turns]);
   const undoable = useMemo(() => new Set(topic?.ideas.filter(i => !i.touched).map(i => i.batch)),[topic?.ideas]);
@@ -51,6 +55,22 @@ export function Talk(props: Props) {
   const [hidden, hide] = useState('');
   const [sending, setSending] = useState<TopicStart | TopicTurn>();
   const composer = useRef<HTMLTextAreaElement>(null);
+  const keywords = useRef<HTMLInputElement>(null);
+  const newsKey = base + ':news:' + branch;
+  const [newsQuery, setNewsQuery] = useState(() => readLocal(newsKey) || undefined);
+  const searching = newsQuery !== undefined;
+  function changeNews(value?: string) {
+    setNewsQuery(value);
+    storeLocal(newsKey,value ?? '');
+  }
+  function cancelNews() {
+    changeNews();
+    focusInput();
+  }
+  function prepareNews(suggestion = '') {
+    changeNews(newsQuery || suggestion);
+    requestAnimationFrame(() => keywords.current?.focus());
+  }
   const memory = useMemory().data;
   const plan = purpose === 'plan';
   const paused = topic?.paused;
@@ -68,6 +88,7 @@ export function Talk(props: Props) {
     enabled:preview && !!message.trim(), gcTime:0, retry:false, queryFn:() => api.previewTurn(input) });
   useEffect(() => {
     nextTurn(crypto.randomUUID()); limit(false); start(''); omit([]); expand(false);
+    setNewsQuery(readLocal(newsKey) || undefined);
   },[props.cycle]);
   useLayoutEffect(() => {
     if (!last) focusInput();
@@ -79,11 +100,12 @@ export function Talk(props: Props) {
     field.setSelectionRange(field.value.length,field.value.length);
   }
   const ok = !!message.trim() && !busy && !sending && sources.length <= 5;
-  async function submit(item: TopicStart | TopicTurn, task?: 'reply' | 'organize') {
+  const canSend = canReply && ok && (!searching || !!newsQuery.trim());
+  async function submit(item: TopicStart | TopicTurn, task?: 'reply' | 'organize', retryNews?: string) {
     if (busy || sending) return;
     setSending(item);
     if ('turnId' in item) composer.current?.focus({ preventScroll:true });
-    try { await send(item,task); }
+    try { await send(item,task,'turnId' in item ? (item.chat ? newsQuery?.trim() : undefined) : retryNews); }
     finally { setSending(undefined); }
   }
   const selected = (turn: TopicTurn, speaker: 'author'|'ai') => {
@@ -154,26 +176,30 @@ export function Talk(props: Props) {
             {turn.answer && <div className="studio-answer">
               <b>{turn.personaName ?? '墨团'} <small title={turn.model}>AI · {turn.model}</small></b>
               <p data-speaker="ai">{turn.answer}</p>
-              {!turn.answer.includes('未核对原文') && (/《.+》/.test(turn.answer) || turn.mode === 'reading' || turn.mode === 'books') && <small className="meta">库外联想 · 未核对原文</small>}
-              {!turn.answer.includes('未联网核实') && /新闻|报道/.test(turn.message + turn.answer) && <small className="meta">新闻线索 · 未联网核实</small>}
+              {!turn.answer.includes('未核对原文') && ((!turn.news && !turn.newsFrom && /《.+》/.test(turn.answer)) || turn.mode === 'reading' || turn.mode === 'books') && <small className="meta">库外联想 · 未核对原文</small>}
+              {turn.news ? <NewsSources news={turn.news} topicId={id} turnId={turn.id} /> :
+                turn.newsMiss ? <small className="meta">{newsMiss[turn.newsMiss]} · 本轮未引用新报道</small> :
+                turn.newsFrom && positions.has(turn.newsFrom) ?
+                  <button className="btn-text meta" onClick={() => props.inspect(turn.newsFrom!)}>查看第 {positions.get(turn.newsFrom)} 轮报道 · 本轮未重新检索</button> :
+                  !turn.answer.includes('未联网核实') && (turn.newsSuggestion || /新闻|报道/.test(turn.message + turn.answer)) && <small className="meta">新闻线索 · 未联网核实</small>}
               <div className="studio-message-tools studio-reply-actions">
                 <CopyButton text={turn.answer} label="复制回复" />
                 <button aria-label="回复" title={reason || '针对这条回复继续聊'} disabled={!!busy || !!reason}
                   onClick={() => { write(message,turn.id); focusInput(); }}><Icon name="reply" /></button>
                 <button aria-label="留一句" title="留下原句" onClick={() => selected(turn,'ai')}><Icon name="bookmark" /></button>
-                <Associations turn={turn} busy={!!busy} draft={message} blocked={blocked(turn)} choose={value => {
+                <Associations turn={turn} busy={!!busy} draft={message} automatic={autoNews && !sources.length && !searching} blocked={blocked(turn)} choose={(value,news) => {
                   write(value,turn.id);
-                  requestAnimationFrame(focusInput);
+                  if (news !== undefined) prepareNews(news);
+                  else requestAnimationFrame(focusInput);
                 }} />
                 {undo && <button disabled={!!busy} onClick={() => void edit({ op:'undo',id:turn.id })}>撤销本轮整理</button>}
               </div>
             </div>}
-            {retry && <div className="studio-retry">
-              <span>{turn.answer ? '回复已保存，整理未完成。' : '原话已保存，还没有收到回复。'}</span>
-              <button disabled={turn.answer ? !model || paused : !canReply} onClick={() => void submit(turn,turn.answer ? 'organize' : 'reply')}>
-                {turn.answer ? '只重试整理' : '重试回复'}
-              </button>
-            </div>}
+            {retry && (turn.answer ? <div className="studio-retry">
+              <span>回复已保存，整理未完成。</span>
+              <button disabled={!model || paused} onClick={() => void submit(turn,'organize')}>只重试整理</button>
+            </div> : <RetryReply storageKey={base + ':news-retry:' + turn.id} disabled={!canReply} automatic={autoNews && !turn.sources.length}
+              retry={query => void submit(turn,'reply',query)} />)}
           </article>;
         })}
       </Transcript>}
@@ -198,19 +224,24 @@ export function Talk(props: Props) {
               <Icon name="folder" /><span>{item.title}</span><Icon name="close" />
             </button>)}
           </div>}
+          {searching && <NewsInput query={newsQuery} change={changeNews} inputRef={keywords} next={focusInput} cancel={cancelNews} disabled={!!busy} automatic={autoNews && !sources.length} />}
           <textarea id="studio-input" ref={composer} rows={1} aria-label="写下想法"
-            placeholder={last ? '接着聊…' : plan ? '写下一个场景、人物或还没想好的情节…' : '随手记下一个细节，或问个问题…'}
+            placeholder={searching ? '想结合这些报道聊点什么？' : last ? '接着聊…' : plan ? '写下一个场景、人物或还没想好的情节…' : '随手记下一个细节，或问个问题…'}
             maxLength={6000} value={message} readOnly={!!saving} onChange={e => write(e.target.value)}
             onKeyDown={e => {
               if (e.key === 'Escape' && running && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) {
                 e.preventDefault();
                 stop();
-              } else if (canReply && isChatSubmit(e) && ok) void submit(input);
+              } else if (canReply && isChatSubmit(e)) {
+                if (canSend) void submit(input);
+                else if (searching && !newsQuery.trim()) keywords.current?.focus();
+              }
             }} />
           <div className="studio-toolbar">
             <div className="studio-tools">
               <button aria-label="找材料" title="找材料" disabled={!!busy || sources.length >= 5} onClick={() => pick('materials')}><Icon name="plus" /></button>
               <button aria-label="找旧话" title="找旧话" disabled={!!busy || sources.length >= 5} onClick={() => pick('topics')}><Icon name="search" /></button>
+              <NewsMenu enabled={autoNews} change={changeAutoNews} manual={searching} choose={prepareNews} disabled={!!busy} focus={focusInput} />
               <button className="studio-scope" aria-label={scopeLabel} title={scopeLabel} aria-haspopup="dialog" disabled={!!busy} aria-expanded={preview}
                 data-custom={!!(only || from || exclude.length)} onClick={() => expand(!preview)}>
                 <Icon name="settings" /><span>{only ? '仅本轮' : from || exclude.length ? '自定义范围' : '本轮范围'}</span>
@@ -228,7 +259,7 @@ export function Talk(props: Props) {
                 <Icon name="bookmark" /><span>只记下</span>
               </button>
               {running ? <SendButton label="停止" stopping title="停止回复 (Esc)" onClick={() => { stop(); focusInput(); }} /> :
-                <SendButton label="发送" title="Enter 发送，Shift + Enter 换行" aria-keyshortcuts="Enter Control+Enter Meta+Enter" disabled={!canReply || !ok} onClick={() => void submit(input)} />}
+                <SendButton label="发送" title={searching ? '联网查新闻并发送' : 'Enter 发送，Shift + Enter 换行'} aria-keyshortcuts="Enter Control+Enter Meta+Enter" disabled={!canSend} onClick={() => void submit(input)} />}
             </div>
           </div>
         </div>
@@ -237,6 +268,7 @@ export function Talk(props: Props) {
             !models.loading && !model && <p>{models.choices.length ? '请选择一个可用模型。' : '可以离线记下。要开始讨论，请在设置中添加模型。'}</p>}
           {models.unsaved && <p role="alert">未能保存模型选择，离开话题后请重新确认。</p>}
           {personas.unsaved && <p role="alert">未能保存角色选择，离开话题后请重新确认。</p>}
+          {autoNews && !searching && !!sources.length && <p>本轮带有摘录，暂停自动查新闻。</p>}
           {!personas.current && !personas.library.isPending && <p role="alert">原角色已删除或暂时不可用，请重新选择对话角色。</p>}
           {message && <p className={unsaved ? 'field-error' : 'studio-draft'}>{unsaved ? '本机暂存失败，离开前请复制文字。' :
             <>本机草稿 · {message.length}{message.length >= 5500 && ' / 6000'} 字{model && <span>　Enter 发送 · Shift + Enter 换行</span>}</>}</p>}
@@ -246,8 +278,10 @@ export function Talk(props: Props) {
     {preview && <Modal title="本轮发送范围" width={650} onClose={() => expand(false)}>
       <div className="modal-body ink-flow">
         <p>{model ? models.current?.provider + ' · ' + model.modelId : '未选模型'} · {input.organize ? '回复后会把同一范围和回复交给同一模型整理' : '不整理'}</p>
-        {personas.current && personas.current.id !== 'mochi' && <details><summary>对话角色 · {personas.current.name}（仅回复时发送设定）</summary>
-          <p>{personas.current.style}</p>{personas.custom && personas.current.sample && <p>“{PERSONA_EXAMPLE}” → “{personas.current.sample}”</p>}</details>}
+        {searching ? <p>本轮查新闻 · {newsQuery.trim() ? '关键词「' + newsQuery.trim() + '」' : '请先填写关键词'}。{newsNotice}</p> :
+          autoNews && <p>{sources.length ? '本轮带有摘录，暂停自动查新闻。' : '已开启自动查新闻。需要时，' + newsNotice}</p>}
+        {personas.current && <details><summary>对话角色 · {personas.current.name}（仅回复时发送设定）</summary>
+          <p>{personas.current.style}</p>{personas.current.sample && <p>“{PERSONA_EXAMPLE}” → “{personas.current.sample}”</p>}</details>}
         <label className="choice"><input type="checkbox" checked={only} onChange={e => limit(e.target.checked)} />仅本轮，不使用历史和画布</label>
         {!only && <select className="select" aria-label="历史起点" value={from} onChange={e => start(e.target.value)}>
           <option value="">自动选择更正和近期上下文</option>{active.map(t => <option value={t.id} key={t.id}>从「{t.message.slice(0,28)}」开始</option>)}</select>}
@@ -255,7 +289,13 @@ export function Talk(props: Props) {
         {!message.trim() && <p>先写下想法，即可核对实际发送内容。</p>}
         {range.data && <>
           <p>实际附带 {range.data.history.length} 轮 · 省略 {(topic?.turns.length ?? 0) - range.data.history.length} 轮</p>
-          {range.data.history.map(t => <article className="source-piece" key={t.id}><b>{t.selected ? '联想依据 · 我' : '我'}</b><p>{t.message}</p>{t.answer && <p>{t.personaName ?? '墨团'} · AI · {t.answer}</p>}<button className="btn-text" onClick={() => omit([...exclude,t.id])}>移除此轮</button></article>)}
+          {range.data.history.map(t => <article className="source-piece" key={t.id}>
+            <b>{t.selected ? '联想依据 · 我' : '我'}</b><p>{t.message}</p>
+            {t.answer && <p>{t.personaName ?? '墨团'} · AI · {t.answer}</p>}
+            {t.reports && <details><summary>沿用上次检索的 {t.reports.length} 条报道</summary>
+              {t.reports.map((r,i) => <p key={i}>[{i+1}] {r.dateApprox && '约 '}{r.date} · {r.title}{r.partial ? '（上次已读原文节选）' : r.read && '（上次已读原文）'} {r.snippet}</p>)}</details>}
+            <button className="btn-text" onClick={() => omit([...exclude,t.id])}>移除此轮</button>
+          </article>)}
           {range.data.board.map(i => <article className="source-piece" key={i.id}>{i.body}<button className="btn-text" onClick={() => omit([...exclude,i.id])}>移除此项</button></article>)}
           <p>本轮 · {range.data.message}</p></>}
         {sources.map(s => <article key={sourceKey(s)} className="source-piece">{s.attribution} · {s.title}<p>{s.excerpt}</p><button className="btn-text" onClick={() => attach(sources.filter(v => v !== s))}>移除摘录</button></article>)}

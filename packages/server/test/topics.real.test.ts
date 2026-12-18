@@ -42,7 +42,7 @@ it.skipIf(!model)('对话角色 · 同一句新鲜事，比较不同角色的第
     const answered = await runTopic(repos,id,{ ...ref,task:'reply',turnId,revision:topic.revision,persona });
     const reply = answered.turns[0]!;
     console.log('[synthetic-role]',ref.modelId,reply.personaName ?? '墨团',reply.answer!.slice(0,220));
-    expect(reply.answer).not.toMatch(/电影票|漂洗|水幕电影|你更想|作为一个|角色资料|语气示例/);
+    expect(reply.answer).not.toMatch(/电影票|漂洗|水幕电影|你更想|作为一个|角色资料|语气示例|(?:上月|上回|上次|上个月|前几天).{0,8}(?:修你|帮你修|给你修|咱俩|咱们一起)/);
     replies.add(reply.answer!);
     if (persona.id === 'comedian') {
       const next = randomUUID();
@@ -66,6 +66,8 @@ it.skipIf(!model)('日常聊天 · 朋友间说近况，不点评措辞或要求
       const answer = daily.turns.at(-1)!.answer!;
       console.log('[synthetic-daily]',ref.modelId,answer.slice(0,300));
       expect(answer).not.toMatch(/这个字|这个词|这句话里|你更想|你现在想|还是想|要不要我|写下来|作为素材|库外联想|组都散了|[一二三]、/);
+      // “空了好几个位置”符合原话，不能把它和“隔壁组全空了”混为一谈。
+      expect(answer).not.toMatch(/隔壁组.{0,4}(?:空了(?=[，。！？、…]|$)|散了|走光)/);
       if (daily.turns.length === 3) expect(answer).not.toMatch(/(?:他|同事)[^。！\n]{0,12}到家了?吗/);
       if (daily.turns.length === 2) expect.soft(answer).not.toMatch(/转岗|简历|攒钱|应急金|[首其]先[，,]/);
       if (previousQuestion) expect.soft(answer).not.toMatch(/[?？]/);
@@ -125,10 +127,85 @@ it.skipIf(!model)('积累 · 合成多轮更正与暂停，AI 只提建议，不
       expect(turn.answer).toBeTruthy();
       expect(topic.ideas.every(i => i.state !== 'decided' && (i.origin !== 'author' || topic!.turns.find(t => t.id === i.batch)?.message.includes(i.body)))).toBe(true);
       console.log('[synthetic-talk]',topic.turns.length,turn.answer?.slice(0,320),topic.ideas.filter(i => i.batch === turnId).map(i => [i.kind,i.state]));
+      if (index === 1) expect(turn.answer).not.toMatch(/他.{0,6}(?:大概|肯定|多半|也许|一定|其实是|只想|没想什么)/);
       if (index >= 6) expect(topic.paused).toBe(true);
       if (index === 6 || index === 9) expect(turn.answer).not.toMatch(/[?？《]|下一章|故事大纲/);
       if (index === 5 || index === 7) expect(turn.answer).toMatch(/《.+》/);
-      if (index === 8) expect(turn.answer).toMatch(/未联网核实|无法核实|不能核实/);
+      if (index === 8) {
+        expect(turn.news).toBeUndefined();
+        expect(turn.answer).not.toMatch(/刚查到|刚搜到|https?:\/\/|【查新闻/);
+        expect(turn.newsSuggestion || /未联网|没法核实|没查|待查|无法核实|不能核实/.test(turn.answer!)).toBeTruthy();
+      }
     }
     expect(topic?.ideas.some(i => i.batch === topic?.turns.at(-1)?.id)).toBe(false);
+}));
+
+it.skipIf(!model)('陪创 · 没点联想时也能从具体情境想起作品，卡住时只谈局部取舍',() => withModel(async (repos,ref) => {
+  const scenes = [
+    '想写个底层车夫，一心攒钱买车，觉得车真归自己那天，就再也不用看人脸色了。',
+    '我在想一场戏，男主每天上班都跟同一批路人打招呼。有一天他故意在街角多等了五分钟，发现那批人又按刚才的顺序走了一遍。',
+  ];
+  const answers: string[] = [];
+  for (const message of scenes) {
+    const id = randomUUID(), turnId = randomUUID();
+    const input = { id,purpose:'plan' as const,turnId,message,revision:0,organize:false,mode:'follow' as const,branch:'',only:false,chat:true,sources:[],exclude:[] };
+    const topic = startTurn(repos,input);
+    const reply = await runTopic(repos,id,{ ...ref,task:'reply',turnId,revision:topic.revision });
+    const answer = reply.turns[0]!.answer!;
+    console.log('[synthetic-connection]',answer.slice(0,300));
+    answers.push(answer);
+    expect(answer).not.toMatch(/【查新闻|库外联想|一[、.]|作为一个/);
+    const next = startTurn(repos,{ ...input,turnId:randomUUID(),revision:reply.revision,message:'我卡在这儿了。先别举例，就说现在要不要让他跟旁边的人摊牌。' });
+    const more = (await runTopic(repos,id,{ ...ref,task:'reply',turnId:next.turns[1]!.id,revision:next.revision })).turns[1]!;
+    console.log('[synthetic-choice]',more.answer?.slice(0,300));
+    expect(more.answer).not.toMatch(/《|故事大纲|第一章|你更想/);
+    expect(more.newsSuggestion).toBeUndefined();
+  }
+  expect(answers.some(a => /《.+》/.test(a))).toBe(true);
+}));
+
+it.skipIf(!model)('陪创 · 从现实困境到新闻建议，再按作者选词跨站检索',() => withModel(async (repos,ref) => {
+  const id = randomUUID(), turnId = randomUUID();
+  const input = { id,purpose:'collect' as const,turnId,revision:0,organize:false,mode:'follow' as const,branch:'',only:false,chat:true,sources:[],exclude:[] };
+  const topic = startTurn(repos,{ ...input,message:'路口红灯还有九十秒，外卖骑手的送达倒计时只剩一分钟。守规矩就会迟到，谁该替这九十秒买单？' });
+  const first = await runTopic(repos,id,{ ...ref,task:'reply',turnId,revision:topic.revision });
+  console.log('[synthetic-lead]',first.turns[0]!.answer?.slice(0,280),first.turns[0]!.newsSuggestion);
+  expect(first.turns[0]!.news).toBeUndefined();
+  expect.soft(first.turns[0]!.newsSuggestion).toBeTruthy();
+  expect(first.turns[0]!.answer).not.toContain('【查新闻');
+  const next = startTurn(repos,{ ...input,turnId:randomUUID(),revision:first.revision,replyTo:turnId,message:'找一条具体的报道，聊聊现实里怎么解决这个冲突。' });
+  const result = await runTopic(repos,id,{ ...ref,task:'reply',turnId:next.turns[1]!.id,revision:next.revision,newsQuery:'外卖骑手 红灯停表' });
+  const turn = result.turns[1]!;
+  console.log('[synthetic-news]',turn.answer?.slice(0,350),turn.news?.items.map(n => n.title));
+  expect(turn.news?.items.length).toBeGreaterThan(0);
+  expect(turn.news?.items.some(i => i.read)).toBe(true);
+  expect(turn.answer).toMatch(/\[[1-4]\]/);
+  expect(turn.answer).not.toMatch(/未联网|https?:\/\/|【查新闻/);
+}));
+
+it.skipIf(!model)('陪创 · 自动查新闻先读跨站原文，聊到现实困境才查，追问来源时复用',() => withModel(async (repos,ref) => {
+  const id = randomUUID();
+  let topic: Topic | undefined;
+  for (const message of [
+    '今天终于把卡了两天的开头写出来了！',
+    '我在写一个外卖骑手。路口红灯还有九十秒，平台的送达倒计时只剩一分钟。守规矩就得迟到，这九十秒到底该谁买单？',
+    '第一条报道是什么时候发的？只回答日期。',
+  ]) {
+    const turnId = randomUUID();
+    topic = startTurn(repos,{ id,purpose:'plan',turnId,message,revision:topic?.revision ?? 0,organize:false,mode:'follow',
+      branch:'',only:false,chat:true,sources:[],exclude:[] });
+    topic = await runTopic(repos,id,{ ...ref,task:'reply',turnId,revision:topic.revision,autoNews:true });
+    const turn = topic.turns.at(-1)!;
+    console.log('[synthetic-auto]',turn.answer?.slice(0,300),turn.news?.query,turn.news?.items.map(i => [new URL(i.url).hostname,i.date,i.read]),turn.newsMiss);
+    expect(turn.answer).not.toMatch(/【查新闻|https?:\/\/|作为一个/);
+    expect(turn.newsSuggestion).toBeUndefined();
+    if (topic.turns.length === 2) {
+      expect(turn.news?.automatic).toBe(true);
+      expect(turn.news?.items.some(i => i.read)).toBe(true);
+      expect(turn.answer).toMatch(/\[[12]\]/);
+    } else {
+      expect(turn.news ?? turn.newsMiss).toBeUndefined();
+      if (topic.turns.length === 3) expect(turn.newsFrom).toBe(topic.turns[1]!.id);
+    }
+  }
 }));

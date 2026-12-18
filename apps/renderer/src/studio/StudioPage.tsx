@@ -36,6 +36,14 @@ function Studio({ view, topics, initial, workspace }: { view: StudioView; topics
   const topic = topics.find(t => t.id === id);
   const prefix = 'inkframe:studio:' + workspace + ':' + purpose + ':';
   const base = prefix + (topic?.id ?? view.planId ?? 'new');
+  const newsKey = 'inkframe:studio:' + workspace + ':auto-news';
+  const [autoNews, setAutoNews] = useState(() => readLocal(newsKey) === 'yes');
+  function changeAutoNews(enabled: boolean) {
+    setAutoNews(enabled);
+    if (!storeLocal(newsKey,enabled ? 'yes' : '')) {
+      useUi.getState().showToast({ message:'未能保存自动查新闻偏好。下次打开话题时，请确认开关状态。' });
+    }
+  }
   const models = useTopicModel(base);
   const personas = useTopicPersonas(base,workspace);
   const [branch, branchState] = useState(() => view.branch ?? readLocal(base + ':branch'));
@@ -177,7 +185,7 @@ function Studio({ view, topics, initial, workspace }: { view: StudioView; topics
       document.querySelector<HTMLElement>(target)?.focus();
     });
   }
-  async function send(input: TopicStart | TopicTurn, task: 'reply'|'organize' = 'reply') {
+  async function send(input: TopicStart | TopicTurn, task: 'reply'|'organize' = 'reply', newsQuery?: string) {
     if (busy || useTopicRuns.getState().pending[id]) return;
     if (input.chat && task === 'reply' && !personas.request) return;
     const model = models.current?.ref;
@@ -192,9 +200,10 @@ function Studio({ view, topics, initial, workspace }: { view: StudioView; topics
         current = await api.startTurn(input);
         install(current);
         // 原话成功落库后再清理提交的草稿，不覆盖在别处继续输入的新内容。
-        if (readLocal(draftKey) === input.message) {
+        if ((readLocal(draftKey) || view.initial) === input.message) {
           storeLocal(draftKey,'');
           storeLocal(replyKey,'');
+          storeLocal(base + ':news:' + branch,'');
         }
         if (mounted.current) {
           models.saved(prefix + current.id);
@@ -205,9 +214,16 @@ function Studio({ view, topics, initial, workspace }: { view: StudioView; topics
       if (!current || !input.chat || !model || request.signal.aborted) return;
       const turnId = 'turnId' in input ? input.turnId : input.id;
       const run = async (t: Topic, step: 'reply' | 'organize') => {
-        progress(step === 'reply' ? '正在回复' : '回复已保存，正在整理', true);
+        const search = step === 'reply' && newsQuery;
+        const automatic = step === 'reply' && !search && autoNews && !input.sources.length;
+        const retryKey = prefix + id + ':news-retry:' + turnId;
+        if (search) storeLocal(retryKey,search);
+        progress(search ? '正在查找、阅读报道并回复' : automatic ? '正在回复，必要时会查阅新闻' :
+          step === 'reply' ? '正在回复' : '回复已保存，正在整理', true);
         const updated = await api.runTopic(id,{ ...model, revision:t.revision, turnId, task:step,
+          ...(search ? { newsQuery:search } : automatic ? { autoNews:true } : {}),
           ...(step === 'reply' && personas.request ? { persona:personas.request } : {}) },request.signal);
+        if (search) storeLocal(retryKey,'');
         install(updated);
         return updated;
       };
@@ -279,7 +295,7 @@ function Studio({ view, topics, initial, workspace }: { view: StudioView; topics
             {!focus && <span className="meta">{branch ? '只带本分支和共享决定' : '不发送其他分支的私有谈话'}</span>}
           </div>}
           {error && <div role="alert" className="studio-alert">{error} <button className="btn-text" onClick={() => { fail(''); if (!pending) updateRun(id); }}>知道了</button></div>}
-          <Talk {...{ topic, topics, purpose, branch, focus, target, busy, message, replyTo, write, unsaved, sources, attach, send, edit, inspect, cycle, id, base }}
+          <Talk {...{ topic, topics, purpose, branch, focus, target, busy, message, replyTo, write, unsaved, sources, attach, send, edit, inspect, cycle, id, base, autoNews, changeAutoNews }}
             planId={view.planId ?? topic?.planId} models={models} personas={personas} running={!!pending?.stoppable} stop={() => pending?.controller.abort()} />
         </section>
         {topic && onBoard && <IdeaBoard {...{ topic, topics, branch, edit, inspect, busy, choose, base }} target={view.target}

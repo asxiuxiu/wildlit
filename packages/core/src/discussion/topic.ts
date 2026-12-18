@@ -13,6 +13,10 @@ export function scrubTopic(topic: Topic, id: string): boolean {
     turn.sources = turn.sources.filter(source => !hasRoot(source, id));
     delete turn.answer;
     delete turn.personaName;
+    delete turn.news;
+    delete turn.newsSuggestion;
+    delete turn.newsFrom;
+    delete turn.newsMiss;
     turn.cleared = true;
     turn.excluded = true;
     turn.done = true;
@@ -46,10 +50,17 @@ export function topicContext(topic: Topic, turn: TopicTurn) {
   const selected = new Set<string>();
   let budget = 10000;
   const newest = [...ordered].reverse();
+  // 点名旧回复或紧接着追问某条报道时，沿用可见的检索摘要，不重复发送检索词和网址。
+  const follow = turn.replyTo ? ordered.find(t => t.id === turn.replyTo)
+    : /报道|[这那]篇|第.{1,3}条|出处|来源|摘要|\[\d+\]/.test(turn.message) ? newest[0] : undefined;
+  const origin = follow?.newsFrom ? ordered.find(t => t.id === follow.newsFrom) : follow;
+  const reports = follow?.answer && !wrong.has(follow.id) && origin?.answer && !wrong.has(origin.id)
+    ? origin.news?.items.map(({ url: _url,...report }) => report) : undefined;
   // 只在本轮允许的范围内优先保留作者点中的回复。
   for (const t of [...newest.filter(t => t.id === turn.replyTo), ...newest.filter(t => t.correction), ...newest]) {
     if (selected.has(t.id)) continue;
-    const size = t.message.length + (t.answer?.length ?? 0);
+    const size = t.message.length + (t.answer?.length ?? 0) +
+      (reports && t === origin ? JSON.stringify(reports).length : 0);
     if (size > budget) continue;
     budget -= size;
     selected.add(t.id);
@@ -58,6 +69,7 @@ export function topicContext(topic: Topic, turn: TopicTurn) {
     id: t.id, message: t.message, ...(!wrong.has(t.id) && t.answer ? { answer: t.answer } : {}), correction: t.correction,
     ...(!wrong.has(t.id) && t.answer && t.personaName ? { personaName:t.personaName } : {}),
     ...(t.id === turn.replyTo && !wrong.has(t.id) && t.answer ? { selected: true as const } : {}),
+    ...(reports && t === origin ? { reports } : {}),
   }));
   const known = new Set(history.map(t => t.id));
   const board = topic.ideas.filter(i => !turn.only && !excluded.has(i.id) && !i.blocked

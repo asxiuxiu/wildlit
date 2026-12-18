@@ -4,6 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFil
 import { app, BrowserWindow, dialog, ipcMain, net, safeStorage, shell } from 'electron';
 import { registerUpdates } from './updates';
 import { desktopRelease } from './release';
+import { savedNewsPage } from './news';
 
 interface Handshake {
   port: number;
@@ -439,6 +440,14 @@ ipcMain.handle('inkframe:open-external', async (_event, target: unknown) => {
   if (url.protocol !== 'https:' || url.hostname !== 'github.com') return false;
   await shell.openExternal(url.toString());
   return true;
+});
+
+ipcMain.handle('inkframe:open-news', async (event, target: unknown, topic: unknown, turn: unknown) => {
+  const session = handshake;
+  if (!session || windowRef?.webContents !== event.sender || event.senderFrame !== event.sender.mainFrame) return false;
+  const url = await savedNewsPage(session,target,topic,turn);
+  if (!url || handshake !== session) return false;
+  return shell.openExternal(url).then(() => true, () => false);
 });
 
 ipcMain.handle('inkframe:pick-backup', async () => {

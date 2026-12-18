@@ -110,6 +110,8 @@ INKFRAME_CONFIG_DIR="$HOME/.inkframe/dev" pnpm test:real
 
 先运行服务端用例，再跑[桌面分析流程](e2e/analysis.real.spec.ts)。缺少真实书或模型时检查跳过记录。结合[评审样例](docs/design/lens-rubrics/)核对原文证据和结论，检查讨论、练习、方法草稿及界面截图。截图可能包含原文，分享前检查内容。
 
+只改积累或构思对话时，构建后按上文指定模型配置目录，运行 `pnpm exec vitest run --config vitest.real.config.ts packages/server/test/topics.real.test.ts`。这组测试使用合成对话，不需要真实书。新闻用例包括手动指定「外卖骑手 红灯停表」和模型从合成场景中提炼关键词的自动检索。关键词提交给 360 资讯，必要时改查央视网。本地服务还会读取公开新闻网站的报道正文，最多两篇、每篇 6,000 字交给所选模型。检查角色口吻、纠正后的反应、联想的具体联系、原文阅读状态和来源编号。普通桌面测试 `pnpm exec playwright test e2e/studio-news.spec.ts` 使用模拟新闻和模型，不需要外网。
+
 ## 备份、导出与诊断的位置
 
 桌面应用把它们放在工作区之外的 `userData` 下：`backups/`、`exports/`、`restored/`、`diag.log`；切换过的工作区记在 `userData/workspace.json`。独立运行本地服务时放在工作区目录旁边（`<工作区>-backups` 等），也可以用 `INKFRAME_BACKUP_DIR` / `INKFRAME_EXPORT_DIR` / `INKFRAME_RESTORE_DIR` / `INKFRAME_DIAG_FILE` 指定。

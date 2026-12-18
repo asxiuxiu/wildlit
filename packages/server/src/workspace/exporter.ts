@@ -176,6 +176,12 @@ export function renderMarkdown(doc: ExportDoc): string {
       out.push('### ' + turn.at + ' ' + turn.branch, '', '我 · ' + turn.message, '');
       for (const src of turn.sources) out.push('> ' + src.attribution + ' · ' + src.excerpt, '');
       if (turn.answer) out.push('AI · ' + turn.answer, '');
+      if (turn.news) {
+        out.push((turn.news.automatic ? '自动查新闻' : '查新闻') + ' · ' + turn.news.query, '');
+        turn.news.items.forEach((item,i) => out.push('- [' + (i+1) + '] ' + (item.dateApprox ? '约' : '') + item.date + ' ' +
+          item.title + ' · ' + (item.partial ? '已读原文节选' : item.read ? '已读原文' : item.snippet ? '标题与摘要' : '仅标题') + ' <' + item.url + '>'));
+        out.push('');
+      }
     }
     for (const card of topic.ideas) out.push('- ' + IDEA_KINDS[card.kind] + ' · ' + IDEA_STATES[card.state] + ' · ' +
       ({ author: '我', ai: 'AI', source: '引用' })[card.origin] + ' · ' + card.branch + ' ' + card.body, '');

@@ -18,6 +18,7 @@
     "@inkframe/core": "workspace:*",
     "@inkframe/db": "workspace:*",
     "@inkframe/shared": "workspace:*",
+    "htmlparser2": "10.0.0",
     "zod": "3.25.76"
   }
 }
