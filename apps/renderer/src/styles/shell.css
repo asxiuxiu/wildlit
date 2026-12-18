@@ -15,8 +15,7 @@
   width: 28px; height: 27px; border-radius: 7px; color: var(--if-text-3);
 }
 .title-action:enabled:hover, .brand:hover { color: var(--if-text); background: var(--if-hover); }
-.brand { width: auto; padding-inline: 8px; margin-left: 4px; gap: 7px; font-weight: 600; color: var(--if-text-2); }
-.brand-mark { width: 18px; height: 18px; filter: saturate(.3); }
+.brand { width: auto; padding-inline: 8px; margin-left: 4px; font-weight: 600; color: var(--if-text-2); }
 .topbar-divider { width: 1px; height: 13px; margin: 0 10px 0 3px; background: var(--if-border-strong); }
 .topbar-context { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar-spacer { flex: 1; min-width: 8px; }

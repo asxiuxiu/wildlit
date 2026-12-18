@@ -1,4 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../lib/api';
+import { viewOf } from '../records/RecordsPage';
 import type { Topic } from '@inkframe/shared';
 import { AutoTextarea } from '../components/AutoTextarea';
 import { isChatSubmit } from '../components/DiscussionControls';
@@ -70,49 +73,82 @@ function QuickStart({ prefix }: { prefix: string }) {
   </div>;
 }
 
-export function StudioHome({ workspace, children }: { workspace:string; children: ReactNode }) {
-  const all = useTopics();
+const recentLimit = 4;
+
+function RecentActivity({ prefix }: { prefix: string }) {
+  const records = useQuery({ queryKey: ['records'], queryFn: api.records, staleTime: 0 });
+  const topics = useTopics();
   const memory = useMemory().data;
-  const list = all.data?.filter(t => !t.archived) ?? [];
+  const list = topics.data?.filter(t => !t.archived) ?? [];
   const [hidden, hide] = useState('');
   const [error, fail] = useState(false);
   const setView = useUi(s => s.setView);
-  const prefix = 'inkframe:studio:' + workspace + ':';
-  function last(purpose:Topic['purpose']) {
+
+  // 为两类对话各保留一个入口，首页不展示话题名称或正文。
+  const conversations = purposes.flatMap(purpose => {
     const key = readLocal(prefix + purpose + ':last');
-    return list.find(t => t.id === key) ?? list.find(t => t.purpose === purpose);
-  }
-  const current = [last('plan'),last('collect')].filter((item):item is Topic => !!item).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt))[0];
-  const prior = current && reminder(list,memory,current.question || current.turns.at(-1)?.message || '',current,true);
-  const update = (next:NonNullable<typeof memory>) => void saveMemory(next).catch(() => fail(true));
-  return <section className="studio-home" aria-label="交流与构思">
+    const item = list.find(t => t.purpose === purpose && t.id === key) ?? list.find(t => t.purpose === purpose);
+    return item ? [item] : [];
+  }).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const current = conversations[0];
+  const prior = current && reminder(list, memory, current.question || current.turns.at(-1)?.message || '', current, true);
+  const update = (next: NonNullable<typeof memory>) => {
+    fail(false);
+    void saveMemory(next).catch(() => fail(true));
+  };
+  const recovery = records.data?.recovery ?? [];
+  const recent = (records.data?.recent ?? []).filter(item =>
+    !['topic', 'story', 'plan'].includes(item.kind) && !recovery.some(point => point.runId && point.runId === item.runId));
+  const others = [...recovery, ...recent]
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, recentLimit - conversations.length);
+  if (!current && !others.length && !records.isError && !topics.isError) return null;
+
+  return <section className="desk-recent" aria-label="最近使用">
+    <div className="desk-recent-head">
+      <h2>最近</h2>
+      <button onClick={() => setView({ kind: 'records' })}>全部记录<Icon name="right" /></button>
+    </div>
+    {conversations.map(item => {
+      const purpose = item.purpose;
+      const path = prefix + purpose + ':' + item.id;
+      const branch = readLocal(path + ':branch');
+      const pending = readLocal(path + ':draft:' + branch);
+      const detail = [branch && '恢复上次分支', item.question && '留有问题', pending && '有草稿', relativeTime(item.updatedAt)].filter(Boolean).join(' · ');
+      return <button key={purpose} className="desk-row" onClick={() => setView({ kind: 'studio', purpose, id: item.id, back: { kind: 'home' } })}>
+        <Icon name={purpose === 'plan' ? 'plan' : 'chat'} />
+        <span>{purpose === 'plan' ? '回到讨论画布' : '接着上次聊'}</span>
+        <span className="meta" title={detail}>{detail}</span>
+      </button>;
+    })}
+    {others.map(item => {
+      const detail = item.detail + ' · ' + relativeTime(item.at);
+      return <button className="desk-row" key={item.kind + item.id} onClick={() => setView(viewOf(item))}>
+        <Icon name={item.kind === 'reading' ? 'library' : item.kind === 'reflection' ? 'bookmark' : item.kind === 'method' ? 'method' : 'records'} />
+        <span title={item.title}>{item.title}</span><span className="meta" title={detail}>{detail}</span>
+      </button>;
+    })}
+    {topics.isError && <button className="desk-row" onClick={() => void topics.refetch()}>话题读取失败，重试</button>}
+    {records.isError && <button className="desk-row" onClick={() => void records.refetch()}>记录加载失败，重试</button>}
+    {memory && prior && hidden !== prior.idea.id && <details className="desk-reminder">
+      <summary>你曾留下 · {prior.reason}</summary>
+      <p>{prior.idea.body}</p>
+      <div className="row-actions">
+        <button className="btn-text" onClick={() => setView({ kind: 'studio', purpose: prior.topic.purpose, id: prior.topic.id, target: prior.idea.id, back: { kind: 'home' } })}>查看原话</button>
+        <button className="btn-text" onClick={() => hide(prior.idea.id)}>这次略过</button>
+        <button className="btn-text" onClick={() => update({ ...memory, hidden: [...memory.hidden, prior.idea.id] })}>不相关，不再提示</button>
+        <button className="btn-text" onClick={() => update({ ...memory, home: false })}>关闭首页旧事提示</button>
+      </div>
+      {error && <span role="alert">未能保存设置，请重试。</span>}
+    </details>}
+  </section>;
+}
+
+export function StudioHome({ workspace, children }: { workspace: string; children: ReactNode }) {
+  const prefix = 'inkframe:studio:' + workspace + ':';
+  return <>
     <QuickStart prefix={prefix} />
     {children}
-    {current && <div className="studio-home-entries">{purposes.map(purpose => {
-      const item = last(purpose);
-      if (!item) return null;
-      const path = prefix + purpose + ':';
-      const branch = readLocal(path + item.id + ':branch');
-      const pending = readLocal(path + item.id + ':draft:' + branch);
-      return <button type="button" key={purpose} className="desk-row" onClick={() => setView({ kind:'studio',purpose,id:item.id,back:{ kind:'home' } })}>
-        <Icon name={purpose === 'plan' ? 'plan' : 'records'} />
-        <span>{purpose === 'plan' ? '回到讨论画布' : '接着上次聊'}</span>
-        <span className="meta">{[branch && '恢复上次分支',item.question && '留有问题',pending && '有草稿',relativeTime(item.updatedAt)].filter(Boolean).join(' · ')}</span>
-        <Icon name="right" />
-      </button>;
-    })}</div>}
-    {memory?.home && memory.enabled && <div className="desk-block ink-flow">
-      {prior && hidden !== prior.idea.id && <>
-        <strong>你曾留下 · {prior.reason}</strong><p>{prior.idea.body}</p>
-        <div className="ink-actions">
-          <button className="btn-text" onClick={() => setView({ kind:'studio',purpose:prior.topic.purpose,id:prior.topic.id,target:prior.idea.id,back:{ kind:'home' } })}>查看原话</button>
-          <button className="btn-text" onClick={() => hide(prior.idea.id)}>这次略过</button>
-          <button className="btn-text" onClick={() => update({ ...memory,hidden:[...memory.hidden,prior.idea.id] })}>不相关，不再提示</button>
-        </div>
-      </>}
-      <button className="btn-text" onClick={() => update({ ...memory,home:false })}>关闭首页旧事提示</button>
-      {error && <span role="alert">未能保存设置，请重试。</span>}
-    </div>}
-    {all.isError && <button type="button" className="desk-row" onClick={() => void all.refetch()}>话题读取失败，重试</button>}
-  </section>;
+    <RecentActivity prefix={prefix} />
+  </>;
 }

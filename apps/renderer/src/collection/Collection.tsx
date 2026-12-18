@@ -15,19 +15,6 @@ const listQuery = { queryKey: ['reflections'], queryFn: () => api.listReflection
 const time = (item: Reflection) => new Date(item.updatedAt).toLocaleString('zh-CN', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const meta = (item: Reflection) => [REFLECTION_KINDS[item.kind], REFLECTION_ORIGINS[item.origin], STANCES[item.stance]].join(' · ');
 
-export function RecentThoughts() {
-  const notes = useQuery({ queryKey: ['reflections', 'recent'], queryFn: () => api.listReflections(3), staleTime: 0 });
-  const setView = useUi(state => state.setView);
-  return <section className="panel">
-    <div className="panel-head">我的积累<button className="btn-text" onClick={() => setView({ kind: 'collection' })}>全部积累</button></div>
-    {notes.isError && <button className="desk-row" onClick={() => void notes.refetch()}>读取失败，重试</button>}
-    {notes.data?.map(item => <button key={item.id} className="desk-row" onClick={() => setView({ kind: 'collection', id: item.id })}>
-      <span>{item.title}</span><span className="meta">{meta(item)} · {relativeTime(item.updatedAt)}</span>
-    </button>)}
-    {notes.data && !notes.data.length && <div className="desk-block"><h3>今天有什么细节让你停了一下？</h3><p className="meta">记下观察、对话或疑问，以后再和书里的故事对照。</p></div>}
-  </section>;
-}
-
 function Notebook() {
   const notes = useQuery(listQuery);
   const methods = useQuery({ queryKey: ['methods', 'collection'], queryFn: () => api.listMethods({}), staleTime: 0 });

@@ -5,6 +5,15 @@
 .filter-option:hover { background: var(--if-hover); }
 .filter-option[aria-pressed='true'] { background: var(--if-selected); color: var(--if-accent); font-weight: 600; }
 
+.method-list-page .page-heading { flex: none; }
+.method-empty {
+  flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  margin: auto; padding: 24px 12px clamp(32px, 15vh, 144px); text-align: center;
+}
+.method-empty > .ui-icon { width: 26px; height: 26px; margin-bottom: 4px; color: var(--if-text-3); }
+.method-empty h2 { font-size: 15px; font-weight: 550; }
+.method-empty p { max-width: 30em; font-size: 13px; color: var(--if-text-2); text-wrap: balance; }
+.method-empty .btn { margin-top: 8px; }
 .method-cards { margin: 0 8px; display: flex; flex-direction: column; }
 .method-card { position: relative; margin: 8px 12px 0; padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; border-radius: var(--radius-control); background: var(--if-subtle); text-align: left; transition: background var(--if-motion-instant); animation: if-fade var(--if-motion-normal) var(--if-ease); }
 .method-card:last-child { margin-bottom: 12px; }

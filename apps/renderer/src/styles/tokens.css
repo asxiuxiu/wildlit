@@ -9,10 +9,9 @@
   --ok: var(--if-success); --warn: var(--if-warning); --danger: var(--if-danger);
   --font-ui: var(--if-font-ui); --font-mono: var(--if-font-mono);
   --fs-meta: 11px; --fs-sm: 12px; --fs-body: 13px; --fs-title: 16px; --fs-page: 22px;
-  --radius-overlay: 10px; --mochi-body: #484550; --mochi-face: #fff4e5; --mochi-cheek: #eda7a2;
+  --radius-overlay: 10px;
   --reader-font-size: 18px; --reader-line-height: 1.8; --reader-width-chars: 46;
 }
-[data-mode='dark'] { --mochi-body: #c9c1d2; --mochi-face: #fff4e5; }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 body { background: var(--if-frame); color: var(--if-text); font-family: var(--if-font-ui); font-size: 14px; line-height: 21px; overflow: hidden; }
@@ -101,8 +100,6 @@ h1, h2, h3, p { margin: 0; }
 .page-heading > div:first-child { flex: 1; min-width: 0; }
 .page-heading h1 { font-size: 21px; line-height: 30px; font-weight: 600; letter-spacing: -.02em; }
 .page-heading p { margin-top: 3px; color: var(--if-text-2); font-size: 12px; }
-.mochi { width: 144px; height: 144px; flex: 0 0 auto; }
-.mochi-compact { width: 88px; height: 88px; }
 
 .wizard { height: 100%; min-height: 0; display: flex; flex-direction: column; padding: 8px; }
 .wizard-heading { flex: 0 0 auto; }
@@ -198,10 +195,6 @@ h1, h2, h3, p { margin: 0; }
 .dialog h3 { margin: 0; font-size: 16px; }
 .dialog p { margin: 0; color: var(--if-text-2); font-size: 13px; line-height: 22px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
-.intro-content { margin: 8px; padding: 40px; display: flex; align-items: center; justify-content: center; gap: 32px; }
-.intro-content > div { max-width: 480px; }
-.intro-content h2 { font-size: 18px; margin-bottom: 12px; }
-.intro-content p { color: var(--if-text-2); line-height: 24px; margin-bottom: 20px; }
 .fatal-empty { padding: 48px; }
 .drawer-layer { position: fixed; inset: var(--title-height) 0 0 var(--rail-width); z-index: 35; }
 .drawer-scrim { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--if-scrim); }
@@ -292,7 +285,6 @@ h1, h2, h3, p { margin: 0; }
   .wizard-foot { flex-wrap: wrap; }
   .wizard-foot .meta { flex-basis: 100%; }
   .status-technical { display: none; }
-  .intro-content { flex-direction: column; padding: 24px; text-align: center; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

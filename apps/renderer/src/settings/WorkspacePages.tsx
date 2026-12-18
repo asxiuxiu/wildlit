@@ -5,7 +5,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { api, ApiError, pickBackup, pickImport, showItem, switchWorkspace } from '../lib/api';
 import { formatBytes, relativeTime } from '../lib/format';
 import { useUi } from '../store';
-import { Mochi } from '../workbench/Mochi';
+import { Icon } from '../workbench/Icon';
 
 const errorText = (error: unknown): string => (error instanceof ApiError ? `${error.message}（${error.code}）` : '操作失败，请重试');
 
@@ -26,8 +26,7 @@ function TaskProgress({ label }: { label: string }) {
 function SafetyPanel({ items }: { items: string[] }) {
   return (
     <section className="panel settings-section" aria-label="本地安全">
-      <h2>本地安全</h2>
-      <Mochi />
+      <h2 className="row"><Icon name="privacy" />本地安全</h2>
       <ul className="check-list" data-tone="include">{items.map((item) => <li key={item}>{item}</li>)}</ul>
     </section>
   );

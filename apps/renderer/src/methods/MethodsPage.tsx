@@ -1,5 +1,5 @@
 import { Capture } from '../collection/Editor';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { useQuery } from '@tanstack/react-query';
 import type { MethodDetail, MethodLink, MethodSourceKind } from '@inkframe/shared';
@@ -7,13 +7,14 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { api, ApiError } from '../lib/api';
 import { useGraphUi } from '../graph/state';
 import { useUi } from '../store';
-import { Mochi } from '../workbench/Mochi';
+import { Icon } from '../workbench/Icon';
 import { DraftCard } from './MethodEditor';
 import { invalidateMethods, openMethodEditor, useMethod, useMethodDrafts, useMethods, type MethodFilter } from './data';
 
 const SOURCE_LABELS: Record<MethodSourceKind, string> = { conclusion: '用户结论', thread: '讨论整理', review: '历史摘录', manual: '直接新建' };
 
-const useMethodFilter = create<{ filter: MethodFilter; set: (patch: MethodFilter) => void }>((set) => ({
+const useMethodFilter = create<{ text: string; filter: MethodFilter; set: (patch: MethodFilter) => void }>((set) => ({
+  text: '',
   filter: {},
   set: (patch) => set((state) => ({ filter: { ...state.filter, ...patch } })),
 }));
@@ -27,11 +28,12 @@ export function MethodFilters() {
   const setView = useUi((state) => state.setView);
   const all = useMethods();
   const books = useQuery({ queryKey: ['books'], queryFn: api.listBooks, staleTime: 30_000 });
-  const [text, setText] = useState(filter.q ?? '');
+  const text = useMethodFilter((state) => state.text);
   useEffect(() => {
+    if (text.trim() === (filter.q ?? '')) return;
     const timer = window.setTimeout(() => setFilter({ q: text.trim() }), 200);
     return () => window.clearTimeout(timer);
-  }, [text, setFilter]);
+  }, [text, filter.q, setFilter]);
   const counts = (all.data ?? []).reduce<Record<string, number>>((sum, method) => ({ ...sum, [method.source.kind]: (sum[method.source.kind] ?? 0) + 1 }), {});
   const choose = (patch: MethodFilter): void => { setFilter(patch); setView({ kind: 'method' }); };
   return (
@@ -40,7 +42,7 @@ export function MethodFilters() {
       <div className="method-sidebar-scroll">
         <label className="form-field">
           <span>搜索方法</span>
-          <input className="input" value={text} placeholder="名称、主张或条件" onChange={(event) => setText(event.target.value)} data-testid="method-search" />
+          <input className="input" value={text} placeholder="名称、主张或条件" onChange={(event) => useMethodFilter.setState({ text: event.target.value })} data-testid="method-search" />
         </label>
         <section className="method-block">
           <h3>来源</h3>
@@ -73,6 +75,7 @@ export function MethodsPage({ methodId }: { methodId?: string }) {
 }
 
 function MethodList() {
+  const heading = useRef<HTMLHeadingElement>(null);
   const filter = useMethodFilter((state) => state.filter);
   const methods = useMethods(filter);
   const setView = useUi((state) => state.setView);
@@ -80,19 +83,24 @@ function MethodList() {
   return (
     <div className="page method-list-page" data-testid="method-list">
       <div className="page-heading">
-        <div><button type="button" className="btn-text" onClick={() => setView({ kind: 'collection' })}>‹ 全部积累</button><h1>方法</h1><p>从结论和讨论中留下的写法，每条都带适用与不适用条件。</p></div>
+        <div><button type="button" className="btn-text" onClick={() => setView({ kind: 'collection' })}>‹ 全部积累</button><h1 ref={heading} tabIndex={-1}>方法</h1><p>从结论和讨论中留下的写法，每条都带适用与不适用条件。</p></div>
         <button type="button" className="btn btn-primary" onClick={() => openMethodEditor({ source: { kind: 'manual' } })} data-testid="method-new">新建方法</button>
       </div>
       {methods.isLoading ? <section className="panel"><div className="list-skeleton">{[80, 60, 70].map((width) => <div key={width} className="skeleton" style={{ width: `${width}%`, height: 48 }} />)}</div></section> : null}
       {methods.isError ? <section className="panel empty" role="alert"><p>没能读取方法库。</p><button type="button" className="btn" onClick={() => void methods.refetch()}>重试</button></section> : null}
       {methods.data && methods.data.length === 0 ? (
-        <section className="panel intro-content">
-          <Mochi />
-          <div>
-            <h2>{filtered ? '没有符合筛选的方法' : '还没有方法'}</h2>
-            <p>{filtered ? '换个关键词或来源试试。' : '在卡片的「我的结论」或讨论里点「存为方法」，写清主张、不适用条件和你自己的解释，就会出现在这里。'}</p>
-            {!filtered ? <button type="button" className="btn" onClick={() => setView({ kind: 'library' })}>去书库</button> : null}
-          </div>
+        <section className="method-empty">
+          <Icon name={filtered ? 'search' : 'method'} />
+          <h2>{filtered ? '没有符合筛选的方法' : '还没有方法'}</h2>
+          {filtered ? (
+            <button type="button" className="btn" onClick={() => {
+              useMethodFilter.setState({ text: '', filter: {} });
+              heading.current?.focus();
+            }}>清空筛选</button>
+          ) : <>
+            <p>在「我的结论」或讨论中选择「存为方法」，就能在这里找到它。</p>
+            <button type="button" className="btn" onClick={() => setView({ kind: 'library' })}>去书库</button>
+          </>}
         </section>
       ) : null}
       {methods.data && methods.data.length > 0 ? (

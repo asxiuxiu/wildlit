@@ -50,6 +50,12 @@ test('方法：从结论保存方法、缺项拒绝、AI 建议只进草稿区�
     await win.getByRole('button', { name: '记录与方法', exact: true }).click();
     await win.getByRole('button', { name: '方法', exact: true }).click();
     await expect(win.getByTestId('method-list')).toContainText('我的方法 · 1');
+    await win.getByTestId('method-search').fill('未收录的写法');
+    await expect(win.getByText('没有符合筛选的方法')).toBeVisible();
+    await win.getByRole('button', { name: '清空筛选' }).click();
+    await expect(win.getByTestId('method-search')).toHaveValue('');
+    await expect(win.getByRole('heading', { name: '方法', exact: true })).toBeFocused();
+    await expect(win.getByTestId('method-list')).toContainText('我的方法 · 1');
     await expect(win.getByTestId('drafts-panel').getByTestId('method-draft')).toContainText('计数期待');
     await win.getByTestId('drafts-panel').getByTestId('draft-adopt').click();
     await expect(win.getByTestId('method-claim')).toHaveValue('');
@@ -78,4 +84,25 @@ test('方法：从结论保存方法、缺项拒绝、AI 建议只进草稿区�
     await app.close().catch(() => undefined);
     await prepared.model.close();
   }
+});
+
+test('空方法库能清除书籍筛选并返回书库', async () => {
+  const { app, win, model } = await prepareAnalyzed('methods-empty');
+  const button = (name: string) => win.getByRole('button', { name, exact: true });
+  try {
+    await size(app, 1280, 820);
+    await button('积累').click();
+    await button('记录与方法').click();
+    await button('方法').click();
+    await expect(win.getByText('还没有方法', { exact: true })).toBeVisible();
+    const byBook = win.getByRole('radiogroup', { name: '按书筛选' });
+    await byBook.getByRole('button').last().click();
+    await expect(win.getByText('没有符合筛选的方法')).toBeVisible();
+    await win.mouse.move(0, 0);
+    await win.screenshot({ path: join(shots, 'methods-empty.png'), animations: 'disabled' });
+    await button('清空筛选').click();
+    await expect(button('全部书')).toHaveAttribute('aria-pressed', 'true');
+    await button('去书库').click();
+    await expect(win.getByTestId('import-book')).toBeVisible();
+  } finally { await app.close(); await model.close(); }
 });

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { WorkspaceStatus } from '@inkframe/shared';
 import { api } from '../lib/api';
-import { Mochi } from '../workbench/Mochi';
+import { Icon } from '../workbench/Icon';
 import { RestorePanel } from './WorkspacePages';
 
 /**
@@ -14,8 +14,7 @@ export function CorruptPage({ status }: { status: WorkspaceStatus }) {
   return (
     <div className="corrupt-page" data-testid="corrupt-page">
       <section className="corrupt-card" role="alert">
-        <Mochi />
-        <h1>{tooNew ? '需要升级墨构' : '工作区数据库已损坏'}</h1>
+        <h1 className="row"><Icon name="info" />{tooNew ? '需要升级墨构' : '工作区数据库已损坏'}</h1>
         <p>{status.problem?.message ?? '数据库无法打开。'}</p>
         {tooNew ? <p>安装最新版本的墨构后重新打开即可继续使用。如果是有意装回旧版本，可以从升级前的自动备份（文件名带 pre-migrate）恢复到新目录。</p> : null}
         <p className="meta">原文件没有被改动或清空，位置：</p>

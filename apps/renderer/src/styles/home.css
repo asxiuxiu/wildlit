@@ -3,7 +3,7 @@
   flex: none;
   width: min(744px, 100%);
   margin: auto;
-  padding: clamp(28px, 8vh, 96px) 0 clamp(50px, 15vh, 180px);
+  padding: 20px 0 clamp(24px, 7vh, 84px);
 }
 .desk-intro h1 {
   margin: 0 0 24px;
@@ -57,56 +57,99 @@
 .desk-shortcuts > span { position: relative; }
 .desk-shortcuts > span > svg { position: absolute; top: 50%; transform: translateY(-50%); left: 12px; pointer-events: none; }
 .desk-shortcuts .desk-capture { padding-left: 34px; }
-.studio-home-entries { margin-top: 32px; }
-.desk .panel {
-  margin-top: 28px;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  overflow: visible;
-}
-.desk .panel-head {
-  height: auto;
-  min-height: 36px;
-  padding: 0 10px 6px;
-  border: 0;
-  color: var(--if-text-2);
-}
-.desk .panel-head .select { max-width: 65%; font-weight: 400; min-height: 28px; }
-.desk .panel-head .btn-text { color: var(--if-text-2); font-weight: 400; }
-.desk-thoughts:not(:has(.desk-row)) { display: none; }
-.desk-project { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px; }
-.desk-project h2 { font-size: 17px; line-height: 1.55; margin-bottom: 4px; overflow-wrap: anywhere; }
-.desk-current { padding: 0 10px; color: var(--if-text-2); overflow-wrap: anywhere; }
-.desk-note, .desk-block { padding: 12px 10px; }
-.desk-note textarea { resize: vertical; min-height: 64px; width: 100%; }
-.desk-block h3 { font-size: 13px; font-weight: 550; margin-bottom: 8px; color: var(--if-text-2); }
-.desk-row, .desk-chapter {
+.desk-recent { margin-top: clamp(24px, 5vh, 50px); }
+.desk-recent-head, .desk-project, .desk-row, .desk-chapter {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+.desk-recent-head {
+  justify-content: space-between;
+  margin: 0 0 4px 10px;
+  color: var(--if-text-3);
+  font-size: 13px;
+}
+.desk-recent-head h2 { font-weight: 550; }
+.desk-recent-head button, .desk-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.desk-recent-head button .ui-icon { width: 14px; }
+.desk-row, .desk-chapter {
   width: 100%;
-  text-align: left;
   padding: 10px;
+  text-align: left;
   border-radius: 9px;
   overflow-wrap: anywhere;
 }
-.desk-row .ui-icon { flex: none; color: var(--if-text-3); }
+.desk-row .ui-icon, .desk-project > .ui-icon { flex: none; color: var(--if-text-3); }
 .desk-row .meta { margin-left: auto; text-align: right; max-width: 50%; }
-.desk-row:hover, .desk-chapter:hover { background: var(--if-hover); }
+.desk-recent .desk-row span, .desk-project-info > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk-recent .desk-row .meta { flex: none; }
+.desk-row:hover, .desk-chapter:hover, .desk-recent-head button:hover, .desk-progress:hover {
+  background: var(--if-hover);
+  color: var(--if-text);
+}
 .desk-row:focus-visible { outline-offset: -2px; }
-.desk-chapters { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(170px,100%),1fr)); gap: 8px; }
+.desk-reminder { padding: 8px 10px; color: var(--if-text-2); font-size: 13px; overflow-wrap: anywhere; }
+.desk-reminder summary { cursor: pointer; }
+.desk-reminder p { margin-block: 8px; white-space: pre-wrap; }
+.desk-project { margin: 34px 10px 0; }
+.desk-recent + .desk-project {
+  margin-top: 18px;
+  padding-top: 21px;
+  border-top: 1px solid var(--if-border);
+}
+.desk-project-info { min-width: 0; flex: 1; }
+.desk-project-info h2, .desk-project-info select { font-size: 14px; font-weight: 550; }
+.desk-project-info select { field-sizing: content; max-width: 100%; border-radius: 5px; cursor: pointer; background: transparent; }
+.desk-project-info select:hover { background: var(--if-hover); }
+.desk-project-info option { background: var(--if-raised); color: var(--if-text); }
+.desk-project-info .meta { margin-top: 3px; }
+.desk-progress { color: var(--if-text-2); }
+.desk-project button { flex: none; white-space: nowrap; }
+.desk-details > * { flex: none; overflow-wrap: anywhere; }
+.desk-details h2 { font-size: 16px; font-weight: 550; margin-bottom: 4px; }
+.desk-details p.meta { color: var(--if-text-3); font-size: 12px; }
+.desk-note textarea { resize: vertical; min-height: 64px; width: 100%; }
+.desk-block h3 { font-size: 13px; font-weight: 550; margin-bottom: 8px; color: var(--if-text-2); }
+.desk-chapters { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(160px,100%),1fr)); gap: 8px; }
 .desk-chapter { flex-direction: column; align-items: start; gap: 4px; background: var(--if-subtle); }
-.desk-promises { max-height: 320px; overflow-y: auto; }
-.desk-promises > p { line-height: 1.65; margin-top: 8px; }
+.desk-promises { padding: 8px 12px; }
+.desk-promises > p { margin: 4px; }
+/* 让长草稿在输入框内滚动，保留最近记录和作品的操作空间。 */
+@media (min-width: 600px) and (min-height: 620px) {
+  .desk-content { display: flex; flex-direction: column; max-height: 100%; }
+  .desk-content > *, .desk-controls { flex: none; }
+  .desk-intro { display: contents; }
+  .desk-composer { display: flex; flex-direction: column; min-height: 124px; }
+}
+@media (max-height: 720px) {
+  .desk-content { padding-block: 14px 22px; }
+  .desk-intro h1 { font-size: 24px; margin-bottom: 16px; }
+  .desk-composer textarea { min-height: 48px; margin-bottom: 5px; }
+  .desk-shortcuts { margin-top: 10px; }
+  .desk-recent { margin-top: 20px; }
+  .desk-recent .desk-row { padding-block: 8px; }
+  .desk-recent + .desk-project { margin-top: 12px; padding-top: 14px; }
+}
 @media (max-width: 550px) {
-  .desk-content { padding-block: 24px; }
   .desk-controls, .desk-controls [role=group], .desk-shortcuts { gap: 2px; }
   .desk-controls [role=group] button, .desk-shortcuts button { padding-inline: 7px; }
   .desk-shortcuts > span > svg { left: 7px; }
   .desk-shortcuts .desk-capture { padding-left: 29px; }
-  .desk-row { flex-wrap: wrap; gap: 4px 8px; }
-  .desk-row .meta { max-width: none; }
+  .desk-project { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+  .desk-project-info { flex-basis: calc(100% - 26px); }
+  .desk-row { gap: 6px; }
+  .desk-recent .desk-row .meta { max-width: 43%; }
 }
 .card-check { margin-top: 16px; border-block: 1px solid var(--if-border); padding: 12px 0; }
 .card-check summary { cursor: pointer; color: var(--if-accent); font-weight: 600; }

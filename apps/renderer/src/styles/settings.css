@@ -128,9 +128,10 @@
 .record-filter { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 
 /* 工作区损坏：不进工作台，只给事实与恢复入口 */
-.corrupt-page { height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--if-app); }
+.corrupt-page { height: 100%; display: flex; align-items: safe center; justify-content: center; overflow: auto; padding: 24px; background: var(--if-app); }
 .corrupt-card { width: min(640px, 100%); padding: 28px 32px; display: flex; flex-direction: column; gap: 14px; background: var(--if-panel); border: 1px solid var(--if-border); border-radius: var(--radius-panel); }
 .corrupt-card h1 { font-size: 20px; line-height: 28px; }
+.corrupt-card h1 .ui-icon { width: 20px; height: 20px; color: var(--if-text-2); }
 
 @media (max-width: 959px) {
   .settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }

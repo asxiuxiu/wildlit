@@ -5,8 +5,6 @@ export function applyTheme(theme: Theme): void {
   if (root.dataset.mode !== theme) window.inkframe?.setTitleTheme?.(theme);
   root.dataset.theme = theme;
   root.dataset.mode = theme;
-  root.dataset.companion = 'mochi';
-  root.dataset.ambience = 'quiet';
 }
 
 export function applyTypography(typography: Typography): void {

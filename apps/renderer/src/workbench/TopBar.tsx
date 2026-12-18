@@ -52,7 +52,6 @@ export function TopBar() {
       }}><Icon name="left" /></button>
       <button type="button" className="title-action" aria-label="前进" title="前进" disabled={!canForward} onClick={() => travel('forward')}><Icon name="right" /></button>
       <button type="button" className="brand" onClick={() => useUi.getState().setView({ kind: 'library' })} aria-label="返回书库" title="返回书库">
-        <img className="brand-mark" src={new URL('../../../../site/inkframe.svg', import.meta.url).href} alt="" draggable={false} />
         墨构
       </button>
       <span className="topbar-divider" />

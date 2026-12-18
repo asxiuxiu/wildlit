@@ -10,7 +10,12 @@ test('关于与更新：手动查询、拒绝不匹配的安装包、离线后�
     const win = await app.firstWindow();
     await size(app, 1024, 640);
     await expect(win.getByTestId('import-book')).toBeVisible();
-    await expect.poll(() => win.locator('.brand-mark').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    const brand = win.getByRole('button', { name: '返回书库', exact: true });
+    await expect(brand).toHaveText('墨构');
+    await expect(brand.locator('img')).toHaveCount(0);
+    await brand.click();
+    await expect(win.getByTestId('home')).toHaveCount(0);
+    await expect(win.getByTestId('import-book')).toBeVisible();
     await app.evaluate(({ net }) => {
       let calls = 0;
       net.fetch = async () => {
