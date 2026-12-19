@@ -1,7 +1,7 @@
 import { bootstrap as start } from '../src/main';
 import { buildRouter, serve } from '../src/app';
-import { registerExerciseRoutes } from '../src/routes/exercises';
-import { registerAttemptRoutes } from '../src/routes/attempts';
+import { registerExerciseRoutes } from './legacy/exercises';
+import { registerAttemptRoutes } from './legacy/attempts';
 
 /** 仅历史数据回归测试使用的旧版路由，不在桌面或生产服务注册。 */
 export function bootstrap(dir: string) {

@@ -7,7 +7,7 @@ import type { ArtifactVersion, ArtifactVersionDetail, Attempt, Comparison, Exerc
 import { bootstrap } from './legacyServer';
 import { commitInspection, inspectFile } from '../src/services/library';
 import { locateInBook } from '../src/services/nodeEdit';
-import { feedbackInFlight } from '../src/services/practice';
+import { feedbackInFlight } from './legacy/practice';
 
 const cleanups: Array<() => void | Promise<void>> = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0)) await cleanup(); });

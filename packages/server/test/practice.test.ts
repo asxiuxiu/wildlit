@@ -11,9 +11,9 @@ import { bootstrap } from './legacyServer';
 import { commitInspection, inspectFile } from '../src/services/library';
 import { createInMemoryBackend, setSecretsBackend } from '../src/secrets';
 import { locateInBook } from '../src/services/nodeEdit';
-import { feedbackInFlight } from '../src/services/practice';
-import { findGhostwriting } from '../src/agent/practice/feedbackGuard';
-import { parseTarget } from '../src/agent/practice/feedbackPrompt';
+import { feedbackInFlight } from './legacy/practice';
+import { findGhostwriting } from '../src/services/ghostwriting';
+import { parseTarget } from './legacy/feedbackPrompt';
 
 const cleanups: Array<() => void | Promise<void>> = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0)) await cleanup(); setSecretsBackend(null); });

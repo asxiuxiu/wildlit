@@ -1,7 +1,7 @@
 import type { AttemptRow, Repos, VersionRow } from '@inkframe/db';
 import { getArtifactDef, parseArtifactContent } from '@inkframe/core';
 import type { ArtifactContent, ArtifactKind, ArtifactVersion, ArtifactVersionDetail, Attempt, Comparison, ComparisonSide, RecoveryItem } from '@inkframe/shared';
-import { HttpError, badRequest, notFound } from '../http';
+import { HttpError, badRequest, notFound } from '../../src/http';
 import { assertWritable, currentContent, exerciseOfAttempt, getAttempt, kindOrThrow, parseContent } from './practice';
 
 /**

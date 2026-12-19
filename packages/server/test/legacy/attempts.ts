@@ -1,9 +1,9 @@
 import { AutosaveRequestSchema, CompareRefSchema, CreateArtifactRequestSchema, FreezeAttemptRequestSchema, ReviewRequestSchema, SubmitAttemptRequestSchema } from '@inkframe/shared';
-import type { AppContext } from '../context';
-import { badRequest } from '../http';
-import type { Router } from '../router';
-import { autosaveAttempt, createArtifact, getAttempt, getFeedback, retryFeedback, submitAttempt } from '../services/practice';
-import { compareVersions, discardAutosave, freezeAttempt, getVersionDetail, listAttemptVersions, reopenAttempt, writeReview } from '../services/practiceVersions';
+import type { AppContext } from '../../src/context';
+import { badRequest } from '../../src/http';
+import type { Router } from '../../src/router';
+import { autosaveAttempt, createArtifact, getAttempt, getFeedback, retryFeedback, submitAttempt } from './practice';
+import { compareVersions, discardAutosave, freezeAttempt, getVersionDetail, listAttemptVersions, reopenAttempt, writeReview } from './practiceVersions';
 
 export function registerAttemptRoutes(router: Router, ctx: AppContext): void {
   router.get('/v1/attempts/:id', (request) => getAttempt(ctx.repos, request.params.id!));

@@ -18,14 +18,14 @@ import {
   type FeedbackReport,
   type ModelRef,
 } from '@inkframe/shared';
-import { HttpError, badRequest, notFound } from '../http';
-import { completeChat as defaultCompleteChat, type ChatRequest, type ChatResponse } from '../providers/chat';
-import { decryptApiKey } from '../secrets';
-import { buildFeedbackPrompt, parseFeedbackOutput } from '../agent/practice/feedbackPrompt';
-import { guardFeedback } from '../agent/practice/feedbackGuard';
-import { discussionModel } from './discussion';
-import { buildRunGraph } from './graph';
-import { modelFailure } from './modelFailure';
+import { HttpError, badRequest, notFound } from '../../src/http';
+import { completeChat as defaultCompleteChat, type ChatRequest, type ChatResponse } from '../../src/providers/chat';
+import { decryptApiKey } from '../../src/secrets';
+import { buildFeedbackPrompt, parseFeedbackOutput } from './feedbackPrompt';
+import { guardFeedback } from './feedbackGuard';
+import { discussionModel } from '../../src/services/discussion';
+import { buildRunGraph } from '../../src/services/graph';
+import { modelFailure } from '../../src/services/modelFailure';
 
 /**
  * 练习。写入路径：

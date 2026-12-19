@@ -1,9 +1,9 @@
 import { CreateAttemptRequestSchema, CreateExerciseRequestSchema, ExerciseDraftQuerySchema, RewriteRequestSchema } from '@inkframe/shared';
-import type { AppContext } from '../context';
-import { badRequest } from '../http';
-import type { Router } from '../router';
-import { createAttempt, createExercise, exerciseDraft, getExercise, listExercises } from '../services/practice';
-import { closeExercise, listExerciseVersions, listRecovery, rewriteExercise } from '../services/practiceVersions';
+import type { AppContext } from '../../src/context';
+import { badRequest } from '../../src/http';
+import type { Router } from '../../src/router';
+import { createAttempt, createExercise, exerciseDraft, getExercise, listExercises } from './practice';
+import { closeExercise, listExerciseVersions, listRecovery, rewriteExercise } from './practiceVersions';
 
 export function registerExerciseRoutes(router: Router, ctx: AppContext): void {
   // 默认练习定义：由镜头与节点类型推导，不调用模型（G7）
