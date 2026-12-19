@@ -9,7 +9,7 @@ export const BACKUP_FORMAT_VERSION = 1;
 export const EXPORT_FORMAT_VERSION = 1;
 
 /** manifest 里比对的计数：恢复后逐项核对 */
-export const BACKUP_COUNTED = ['book', 'chapter', 'block', 'run', 'node', 'edge', 'evidence', 'thread', 'message', 'conclusion', 'exercise', 'attempt', 'artifact', 'artifact_version', 'feedback', 'method', 'method_link', 'reflection', 'reflection_revision', 'reflection_dialogue', 'topic', 'topic_erasure', 'writing_plan', 'writing_plan_revision'] as const;
+export const BACKUP_COUNTED = ['book', 'chapter', 'block', 'run', 'node', 'edge', 'evidence', 'thread', 'message', 'conclusion', 'exercise', 'attempt', 'artifact', 'artifact_version', 'feedback', 'method', 'method_link', 'reflection', 'reflection_revision', 'reflection_dialogue', 'topic', 'topic_erasure', 'studio_reference', 'media_asset', 'writing_plan', 'writing_plan_revision'] as const;
 export type BackupCounted = (typeof BACKUP_COUNTED)[number];
 
 export const BackupManifestSchema = z.object({

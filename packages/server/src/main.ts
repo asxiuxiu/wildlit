@@ -14,6 +14,7 @@ import { registerRecoveryRoutes } from './routes/workspace';
 import { listenLocal } from './listen';
 import { devKeyForSource, ensureDevSources } from './devSources';
 import { setDevKeyResolver } from './secrets';
+import { retryMediaKeyCleanup } from './services/media';
 import { createBackupSync } from './workspace/backup';
 import { SyncService, type SyncOptions } from './sync/service';
 
@@ -65,7 +66,7 @@ export function bootstrap(dataDir = defaultDataDir(), options: { sync?: SyncOpti
     const plan = migrationPlan(db);
     if (plan.tooNew) {
       db.close();
-      throw new WorkspaceCorruptError(`这个工作区的数据版本是 v${plan.current}，当前墨构只认识到 v${plan.known}。它来自更新版本的墨构，请升级后再打开；数据没有被改动。`, 'WORKSPACE_TOO_NEW');
+      throw new WorkspaceCorruptError(`这个工作区的数据版本是 v${plan.current}，当前象外只认识到 v${plan.known}。它来自更新版本的象外，请升级后再打开；数据没有被改动。`, 'WORKSPACE_TOO_NEW');
     }
     if (plan.pending.length > 0 && plan.current > 0) {
       try {
@@ -96,6 +97,7 @@ export function bootstrap(dataDir = defaultDataDir(), options: { sync?: SyncOpti
   diag('server.start', { ms: performance.now() - started, count: repos.books.list().length, v: VERSION });
 
   failInterruptedRuns(repos);
+  void retryMediaKeyCleanup(repos);
   repos.practice.failPendingFeedback(JSON.stringify({ code: 'INTERRUPTED', message: '旧版反馈未完成，已保留当时的作答' }));
   repos.methods.failPendingDrafts(JSON.stringify({ code: 'INTERRUPTED', message: '上次生成建议时应用退出了，可以重新请 AI 建议' }));
 

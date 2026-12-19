@@ -4,7 +4,7 @@ import { badRequest } from '../http';
 
 export function checkpoint(topic: Topic, reason: string) {
   const { ideas, ties, revision, updatedAt: at } = topic;
-  topic.versions.push(structuredClone({ ideas, ties, revision, at, reason }));
+  topic.versions.push(structuredClone({ ideas, ties, revision, at, reason, changedAt:new Date().toISOString() }));
 }
 
 export function addIdea(topic: Topic, turn: TopicTurn, values: Partial<Idea> & Pick<Idea, 'kind' | 'body' | 'origin'>) {
@@ -87,12 +87,57 @@ export function editBoard(topic: Topic, action: TopicAction) {
     return;
   }
   if (action.op === 'exclude') { message(action.id).excluded = action.value; return; }
+  if (action.op === 'develop') {
+    const turn = action.id ? message(action.id) : undefined;
+    const at = new Date().toISOString();
+    if (turn?.excluded || turn?.cleared) throw badRequest('这轮谈话已被排除或清理，请换一轮。');
+    if (action.name !== undefined) {
+      const name = action.name.trim();
+      if (!turn || !name) throw badRequest('请选择分岔的起点，给新分支取个名字。');
+      // 历史分支即使已收起，原来的谈话仍带着它的名称。重用会误接另一条路。
+      if (topic.branches.includes(name) || topic.forks?.some(f => f.name === name) ||
+          topic.turns.some(t => t.branch === name) || topic.ideas.some(i => i.branch === name)) {
+        throw badRequest('这个话题中已经用过这个名字，请给新分支换个名字。');
+      }
+      topic.branches.push(name);
+      (topic.forks ??= []).push({name,turnId:turn.id,at});
+    }
+    if (topic.purpose === 'collect') {
+      topic.purpose = 'plan';
+      topic.developed = { at, turnId:turn?.id ?? topic.turns.at(-1)?.id };
+    }
+    return;
+  }
   if (action.op === 'branch') {
     if (!action.name) throw badRequest('请写下分支名称。');
     if (action.remove) {
+      if (topic.ideas.some(i => i.branch === action.name && i.state !== 'wrong' && i.state !== 'parked')) {
+        checkpoint(topic,'收起分支前');
+      }
       topic.branches = topic.branches.filter(b => b !== action.name);
       for (const i of topic.ideas) if (i.branch === action.name && i.state !== 'wrong') i.state = 'parked';
     } else if (!topic.branches.includes(action.name)) topic.branches.push(action.name);
+    return;
+  }
+  if (action.op === 'adopt') {
+    const turn = message(action.id);
+    if (topic.purpose !== 'plan' && !action.develop) throw badRequest('请先展开构思，再采纳选中的内容。');
+    if (turn.excluded || turn.cleared || turn.studioNote || turn.sources.length ||
+        topic.ideas.some(i => i.blocked && i.turns.includes(turn.id))) {
+      throw badRequest('这轮含私密内容、一次性材料或画布笔记，不能直接采纳。');
+    }
+    const original = action.speaker === 'author' ? turn.message : turn.answer;
+    const start = original?.indexOf(action.body) ?? -1;
+    if (start < 0) throw badRequest('选中文字和原来的谈话对不上，请重新选择。');
+    if (topic.purpose === 'collect') {
+      topic.purpose = 'plan';
+      topic.developed = { at:new Date().toISOString(),turnId:turn.id };
+    }
+    checkpoint(topic, '采纳前');
+    const adopted = { start, end:start + action.body.length, at:new Date().toISOString() };
+    for (const body of action.bodies) addIdea(topic,turn,{
+      kind:action.kind, body, adopted, origin:action.speaker, state:'kept', touched:true,
+    });
     return;
   }
   checkpoint(topic, '修改前');

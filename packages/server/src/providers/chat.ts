@@ -24,6 +24,8 @@ export interface ChatRequest {
   model: string;
   system: string;
   messages: ChatMessage[];
+  /** 只供参考板的一次性单轮请求，内容为已确认的 WebP base64。 */
+  webpImages?: string[];
   tools: ToolDefinition[];
   maxTokens: number;
   timeoutMs?: number;
@@ -46,6 +48,8 @@ export interface ChatResponse {
 }
 
 export function completeChat(request: ChatRequest): Promise<ChatResponse> {
+  if (request.webpImages && (request.messages.length !== 1 || request.messages[0]?.role !== 'user' ||
+      typeof request.messages[0].content !== 'string' || request.tools.length)) throw providerError('BAD_RESPONSE');
   return request.protocol === 'anthropic-chat'
     ? completeAnthropic(request)
     : completeOpenAi(request);
@@ -81,6 +85,7 @@ async function postJson(
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(body),
+        ...(request.webpImages ? { redirect:'error' } : {}),
         signal: controller.signal,
       });
     } catch (error) {
@@ -131,7 +136,10 @@ async function completeAnthropic(request: ChatRequest): Promise<ChatResponse> {
     messages: request.messages.map((message) => ({
       role: message.role,
       content: typeof message.content === 'string'
-        ? message.content
+        ? request.webpImages ? [
+            ...request.webpImages.map(data => ({ type:'image',source:{ type:'base64',media_type:'image/webp',data } })),
+            { type:'text',text:message.content },
+          ] : message.content
         : message.content.map((part) => {
             if (part.type === 'text') return part;
             if (part.type === 'tool_use') return part;
@@ -191,7 +199,10 @@ async function completeOpenAi(request: ChatRequest): Promise<ChatResponse> {
   const messages: unknown[] = [{ role: 'system', content: request.system }];
   for (const message of request.messages) {
     if (typeof message.content === 'string') {
-      messages.push({ role: message.role, content: message.content });
+      messages.push({ role: message.role, content: request.webpImages ? [
+        ...request.webpImages.map(data => ({ type:'image_url',image_url:{ url:'data:image/webp;base64,' + data } })),
+        { type:'text',text:message.content },
+      ] : message.content });
       continue;
     }
     if (message.role === 'assistant') {

@@ -70,7 +70,7 @@ export function encryptFile(dek: Buffer, path: string, plain: Buffer): Buffer {
 }
 
 export function decryptFile(dek: Buffer, path: string, data: Buffer): Buffer {
-  if (data.length < MAGIC.length || !data.subarray(0, MAGIC.length).equals(MAGIC)) throw new SyncCryptoError('不是墨构同步文件，或格式版本更新');
+  if (data.length < MAGIC.length || !data.subarray(0, MAGIC.length).equals(MAGIC)) throw new SyncCryptoError('无法识别象外同步文件，请检查文件和应用版本');
   const zipped = open(dek, data.subarray(MAGIC.length), `${path}|${keyId(dek)}`);
   try {
     return gunzipSync(zipped);

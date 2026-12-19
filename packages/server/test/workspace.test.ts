@@ -97,6 +97,7 @@ describe('备份与恢复', () => {
     const repos = context.server.boot.ctx.repos;
     const story = startTurn(repos,{ id:crypto.randomUUID(),turnId:crypto.randomUUID(),revision:0,message:'无名故事的第一句话',
       chat:false,mode:'follow',purpose:'plan',branch:'可能甲',only:false,organize:false,sources:[],exclude:[] });
+    const reference = repos.studioReferences.save(story.id,{ id:crypto.randomUUID(),revision:0,link:'https://example.org/view',keep:'天空的颜色',avoid:'' });
     repos.settings.putMany({ topicMemory: JSON.stringify({ enabled:true,home:true,allowed:[story.id],hidden:[] }) });
     const backup = (await context.server.call<CreateBackupResponse>('POST', '/v1/backup')).data;
     // 不得覆盖当前工作区，也不接受非空目录
@@ -126,6 +127,7 @@ describe('备份与恢复', () => {
     const restored = await serve(target);
     expect(countRows(restored.boot.ctx.repos.db)).toEqual(counts);
     expect(restored.boot.ctx.repos.topics.get(story.id)).toEqual(story);
+    expect(restored.boot.ctx.repos.studioReferences.list(story.id)).toEqual([reference]);
     expect(restored.boot.ctx.repos.settings.getAll().topicMemory).toBeUndefined();
     // 搜索索引在恢复时重建；白名单设置写回
     expect((await restored.call<SearchHit[]>('GET', `/v1/books/${context.bookId}/search?q=${encodeURIComponent('数着什么')}`)).data.length).toBeGreaterThan(0);
@@ -189,7 +191,7 @@ describe('备份与恢复', () => {
     expect(status).toMatchObject({ state: 'corrupt', problem: { code: 'WORKSPACE_TOO_NEW' } });
   });
 
-  it.each([14,15])('升级保护：从 v%i 先自动备份，再迁移；新库不备份', async (old) => {
+  it.each([14,15,16,17])('升级保护：从 v%i 先自动备份，再迁移；新库不备份', async (old) => {
     const context = await seeded();
     context.server.stop();
     const { backupDir } = workspaceDirs(context.dataDir);
@@ -199,7 +201,9 @@ describe('备份与恢复', () => {
     db.close();
     // 在临时测试库中还原旧版本的表结构，验证旧工作区升级。
     const raw = openSqlite(join(context.dataDir, 'inkframe.db'));
-    raw.exec('DROP TABLE topic; DROP TABLE topic_erasure;');
+    raw.exec('DROP TABLE media_asset;');
+    if (old < 17) raw.exec('DROP TABLE studio_reference;');
+    if (old < 16) raw.exec('DROP TABLE topic; DROP TABLE topic_erasure;');
     if (old === 14) raw.exec('DROP INDEX idx_passage_offset; DROP TABLE reflection_dialogue; DROP TABLE reflection_revision; DROP TABLE reflection;');
     raw.close();
     const again = await serve(context.dataDir);

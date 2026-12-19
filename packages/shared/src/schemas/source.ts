@@ -52,6 +52,7 @@ export const SourceSummarySchema = z.object({
 export type SourceSummary = z.infer<typeof SourceSummarySchema>;
 
 export const SourceCreateSchema = z.object({
+  presetKey: z.string().min(1).optional(),
   name: z.string().min(1),
   protocol: ProviderProtocolSchema,
   baseUrl: z.string().url(),

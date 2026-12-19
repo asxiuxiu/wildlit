@@ -140,6 +140,49 @@ it.skipIf(!model)('积累 · 合成多轮更正与暂停，AI 只提建议，不
     expect(topic?.ideas.some(i => i.batch === topic?.turns.at(-1)?.id)).toBe(false);
 }));
 
+it.skipIf(!model)('积累 · 原文留白、读者想象、试一个细节，再停下',() => withModel(async (repos,ref) => {
+  const id = randomUUID();
+  let topic: Topic | undefined;
+  for (const message of [
+    '书里只有一句“船靠了岸”。我读到这儿却总能听见一声很响的汽笛。',
+    '隔天回想有点混了。那声汽笛是原文里有，还是我自己想的？',
+    '我还说不清这个声音带来的感觉。能不能只换一个细节，让我感受一下两种可能？',
+    '两个都不太对。先别分析了，想让这声汽笛在那儿多待会儿。',
+  ]) {
+    const turnId = randomUUID();
+    topic = startTurn(repos,{ id,purpose:'collect',turnId,message,revision:topic?.revision ?? 0,organize:false,mode:'follow',
+      branch:'',only:false,chat:true,sources:[],exclude:[] });
+    topic = await runTopic(repos,id,{ ...ref,task:'reply',turnId,revision:topic.revision });
+    const turn = topic.turns.at(-1)!;
+    console.log('[synthetic-impression]',topic.turns.length,turn.answer?.slice(0,320));
+    expect(turn.answer).not.toMatch(/《|作为素材|写成故事|提示词|第一章|你更想/);
+    expect(turn.newsSuggestion).toBeUndefined();
+    if (topic.turns.length === 2) {
+      expect(turn.answer).toMatch(/想|脑|听|补|没写|没有|只写|自己|汽笛.{0,6}不在/);
+      expect(turn.answer).not.toMatch(/原文(确实|明确|清楚地)?写(了|着).{0,10}汽笛/);
+    }
+    if (topic.turns.length === 4) {
+      expect(topic.paused).toBe(true);
+      expect(turn.answer).not.toMatch(/[?？]|如果|比如|试试/);
+    }
+  }
+}));
+
+it.skipIf(!model)('陪创 · 同一意图换表达，可共存的试法不替作者定案',() => withModel(async (repos,ref) => {
+  const id = randomUUID(), turnId = randomUUID();
+  const message = '我想让人觉得，码头空了还有人在照顾它。不要出现人影。用小说、短视频、游戏各试一个细节，再说说找视觉参考时保留什么、避开什么。';
+  let topic = startTurn(repos,{ id,purpose:'plan',turnId,message,revision:0,organize:true,mode:'follow',branch:'',only:false,chat:true,sources:[],exclude:[] });
+  topic = await runTopic(repos,id,{ ...ref,task:'reply',turnId,revision:topic.revision });
+  const answer = topic.turns[0]!.answer!;
+  console.log('[synthetic-media]',answer.slice(0,640));
+  expect(answer).not.toMatch(/《|提示词|第一章|我看到图/);
+  topic = await runTopic(repos,id,{ ...ref,task:'organize',turnId,revision:topic.revision });
+  console.log('[synthetic-media-ideas]',topic.ideas.map(i => [i.kind,i.body.slice(0,120)]));
+  expect(topic.ideas.some(i => ['novel','video','game','visual'].includes(i.kind))).toBe(true);
+  expect(topic.ideas.every(i => i.state === 'proposed')).toBe(true);
+  expect(topic.branches).toEqual([]);
+}));
+
 it.skipIf(!model)('陪创 · 没点联想时也能从具体情境想起作品，卡住时只谈局部取舍',() => withModel(async (repos,ref) => {
   const scenes = [
     '想写个底层车夫，一心攒钱买车，觉得车真归自己那天，就再也不用看人脸色了。',

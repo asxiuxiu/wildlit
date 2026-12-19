@@ -1,7 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import type { Repos } from '@inkframe/db';
-import { isCorrection, isPause, topicContext } from '@inkframe/core';
-import { ERROR_MESSAGES, IDEA_KINDS, IDEA_RELATIONS, TopicOutputSchema, TurnSchema, type TopicNews,
-  type Topic, type TopicAction, type TopicRequest, type TopicSource, type TopicStart, type TopicTurn } from '@inkframe/shared';
+import { previewConversation } from './topicRecall';
+import { groundingCheck, needsGroundingCheck, revisionReason } from './conversation';
+import { isCorrection, isPause } from '@inkframe/core';
+import { ERROR_MESSAGES, IDEA_KINDS, IDEA_RELATIONS, TopicOutputSchema, TurnSchema, pathIdeas, workItems, type TopicNews,
+  type Topic, type TopicAction, type TopicOutput, type TopicRequest, type TopicSource, type TopicStart, type TopicTurn } from '@inkframe/shared';
 import { badRequest, notFound } from '../http';
 import { completeChat, type ChatMessage } from '../providers/chat';
 import { ProviderError } from '../providers/errors';
@@ -14,6 +17,8 @@ import { readNewsArticle } from './newsReader';
 import { publicNewsQuery, researchNews } from './topicResearch';
 import { readReply, replyMessages, replyPrompt, topicBoundaries } from './topicReply';
 import { resolvePersona } from './topicPersonas';
+import { plainGuide, requestedGuide } from './creativeGuide';
+import { asksForProse, authorship, editorOnly, editorialQuestion, guardedAnswer } from './authorship';
 
 export function currentTopic(repos: Repos, id: string, revision?: number) {
   const topic = repos.topics.get(id);
@@ -38,6 +43,7 @@ export function sourceNow(repos: Repos, link: TopicSource): TopicSource | undefi
   if (!excerpt || idea?.state === 'wrong' || original?.cleared) return;
   const roots = new Set([source.id]);
   for (const turn of source.turns) if (turn.id === link.item || idea?.turns.includes(turn.id)) {
+    for (const ref of turn.recalled ?? []) roots.add(ref.topicId);
     for (const attachment of turn.sources) if (attachment.kind === 'topic') {
       roots.add(attachment.id);
       for (const root of attachment.roots ?? []) roots.add(root);
@@ -55,8 +61,8 @@ function verify(repos: Repos, source: TopicSource) {
   return { ...now, excerpt: source.excerpt };
 }
 
-function checkedContext(topic: Topic, turn: TopicTurn) {
-  const context = topicContext(topic,turn);
+function checkedContext(repos:Repos,topic: Topic, turn: TopicTurn, permit = true) {
+  const context = previewConversation(repos,topic,turn,permit);
   if (turn.replyTo && !context.history.some(t => t.selected)) {
     throw badRequest('所选回复已不可用、超出本轮范围或过长。请移除引用，或改选其他回复。');
   }
@@ -73,22 +79,41 @@ export function startTurn(repos: Repos, input: TopicStart, preview = false) {
   const at = new Date().toISOString();
   const topic: Topic = existing ?? { id, purpose, ...(planId ? { planId } : {}), revision, updatedAt: at, title: (plan && plan.title) || message.trim().split('\n')[0]!.slice(0,36),
     ideas: [], ties: [], turns: [], archived: false, paused: false, versions: [], question: '', branches: [] };
-  if (input.focus && !topic.ideas.some(i => i.id === input.focus && (!i.branch || i.branch === branch))) throw staleReflection();
-  const pause = isPause(message) || input.mode === 'listen' || input.mode === 'quiet';
+  if (input.focus && !pathIdeas(topic,branch).some(i => i.id === input.focus)) throw staleReflection();
+  const pause = !input.note && (isPause(message) || input.mode === 'listen' || input.mode === 'quiet');
   if (pause) topic.paused = true;
   if (branch && !topic.branches.includes(branch)) topic.branches.push(branch);
   const sources = input.sources.map(s => verify(repos, s));
   if (sources.some(s => s.kind === 'topic' && (s.id === topic.id || s.roots?.includes(topic.id)))) throw badRequest('不能循环引用这一话题。');
   const active = input.chat && input.organize && !topic.paused;
-  const turn = TurnSchema.parse({ ...input, id: turnId, at, sources, excluded: false, correction: isCorrection(message),
+  const turn = TurnSchema.parse({ ...input, id: turnId, at, sources, excluded: false, correction: !input.note && isCorrection(message),
+    ...(input.note ? { studioNote:true } : {}),
     mode: pause ? 'quiet' : input.mode, organize: active, done: !active });
   topic.turns.push(turn);
-  if (turn.replyTo) checkedContext(topic,turn);
+  if (turn.replyTo) checkedContext(repos,topic,turn);
   if (preview) return topic;
   if (sources.length || (purpose === 'plan' && !input.chat)) {
-    checkpoint(topic, '加入材料前');
+    checkpoint(topic, input.note ? '写入创作笔记前' : '加入材料前');
     for (const source of sources) addIdea(topic, turn, { kind: 'reference', origin: 'source', source, body: source.excerpt, state: 'kept', touched: true });
-    if (purpose === 'plan' && !input.chat) addIdea(topic, turn, { kind: 'quote', body: message, origin: 'author', state: 'kept', touched: true });
+    if (!input.chat && purpose === 'collect' && sources.some(s => s.kind === 'passage')) {
+      addIdea(topic, turn, { kind:'quote', body:message, origin:'author', state:'kept', touched:true });
+    }
+    if (purpose === 'plan' && !input.chat) {
+      const dependencies = new Set(input.note?.dependsOn);
+      const targets = new Set([...dependencies,...(input.note?.fromIdeas ?? [])]);
+      const materials = new Map((targets.size ? workItems(topic,branch) : []).map(i => [i.id,i]));
+      const idea = addIdea(topic, turn, { kind: input.note?.kind ?? 'quote', body: message, origin: 'author', state: 'kept', touched: true });
+      for (const target of targets) {
+        const parent = materials.get(target);
+        const depends = dependencies.has(target);
+        if (!parent || parent.check || (depends && parent.state !== 'decided')) {
+          throw badRequest('所选材料不在当前范围或需要复核，请重新选择。');
+        }
+        topic.ties.push({ id:randomUUID(), from:idea.id, to:parent.id, type:depends ? 'depends' : 'from',
+          note:depends ? '创作笔记依据这条已定设定。' : '从这条材料发展而来。',
+          branch, batch:turn.id, touched:true, accepted:true });
+      }
+    }
   }
   return save(repos, topic);
 }
@@ -104,11 +129,21 @@ export function changeTopic(repos: Repos, id: string, revision: number, action: 
   return save(repos,topic);
 }
 
-function organizePrompt(topic: Topic, hasReports: boolean, read: boolean) {
-  return topicBoundaries + '【墨构·整理】只输出 JSON 对象 {"ideas":[],"ties":[],"revise":[]}，允许全空。只整理本轮新增发现，不要替作者定案。' +
-    'ideas 每项含 kind、body。最多四条。kind 可用 ' + JSON.stringify(IDEA_KINDS) +
+function organizePrompt(topic: Topic, turn: TopicTurn, hasReports: boolean, read: boolean) {
+  // 同一想法并排试法时仅收集候选，不引入没有依据的连线和分支。
+  const parallel = [/小说|文字叙述/,/视频|影像|短片|分镜/,/游戏|玩法/].filter(re => re.test(turn.message));
+  if (topic.purpose === 'plan' && parallel.length > 1 && !hasReports && !turn.correction &&
+      !/分支|互斥|二选一|不同结局/.test(turn.message)) {
+    return topicBoundaries + '【象外·整理】不同媒介可以共存。只提取本轮回复里的具体尝试，不补写、不定案。' +
+      '只返回一个 JSON 对象 {"ideas":[{"kind":"novel","body":"一句具体试法"}],"ties":[],"revise":[]}。' +
+      '每种试法只留一条，kind 取 novel（小说）、video（镜头）、game（玩法）、visual（视觉）、sound（声音）之一。' +
+      '作者明确的共同意图也可用 intent。每条 body 在 100 字以内，无内容时 ideas 为 []。不要额外字段，ties 和 revise 始终为空数组。';
+  }
+  return topicBoundaries + '【象外·整理】只输出 JSON 对象 {"ideas":[],"ties":[],"revise":[]}，允许全空。只整理本轮新增发现，不要替作者定案。' +
+    'ideas 每项只需 kind、body。最多四条，每条用一句话。kind 可用 ' + JSON.stringify(IDEA_KINDS) +
     '。quote 必须逐字取自本轮 message，保留猜测与否定。其他均为 AI 建议。文学、影视、新闻联想用 reading，新闻注明' + (read ? '已读报道，保留回复中的编号。' : hasReports ? '仅检索标题或摘要，未核对全文。' : '未联网核实。') + '不要把追问指令整理成作者观点。歧义不要强行解释。' +
-    (topic.purpose === 'plan' ? '作者明确提出互斥解释时分项，并给每项 branch 短名和可选 time。共同前提 branch 为空串。不能擅自补后果。' : '') +
+    (topic.purpose === 'plan' ? '作者明确想传达什么用 intent，明确要避开什么用 avoid，保留适用范围。小说、分镜、玩法、画面、声音的具体设想分别用 novel、video、game、visual、sound，只留本轮提到的。不同媒介可以共存，不能据此分支或改写共同前提。跨媒介构思时每种表达最多一条，优先保留不同试法。它们之间不连线，不填 branch 和 time。' +
+      '仅当作者明确提出互斥解释时分项，并给每项 branch 短名和可选 time。共同前提 branch 为空串。不能擅自补后果。' : '') +
     'ties 每项含 from、to（新项用从0起的字符串序号，旧项用 board 的 id）、type、note（具体写明如何相关）。类型 ' +
     JSON.stringify(IDEA_RELATIONS) + '。kind、type 只用上面的英文键，各字段值用字符串，不能用数字或 null。先后不等于因果，无依据不连。' +
     'revise 只允许填 board 里被更正的旧项 UUID 字符串，如无则为 []。不要填对象、历史轮次或序号。';
@@ -134,12 +169,18 @@ export async function runTopic(repos: Repos, id: string, input: TopicRequest, si
   if (organizing && (turn.model !== input.modelId || (turn.replySourceId && turn.replySourceId !== input.sourceId))) {
     throw badRequest('请切回这条回复使用的来源和模型，再重试整理。');
   }
+  const permit = !organizing && !input.autoNews && !input.newsQuery;
+  const context = checkedContext(repos,topic,turn,permit);
+  const recheck = !!turn.recall || topic.turns.some(t => t.recalled?.length);
   const validate = () => {
     if (signal?.aborted) throw badRequest('已停止，原话保留。');
     currentTopic(repos,id,input.revision);
     for (const source of turn.sources) verify(repos,source);
+    if (recheck && JSON.stringify(previewConversation(repos,topic,turn,permit)) !== JSON.stringify(context)) {
+      throw badRequest('旧话题或授权已变化。请检查本轮范围后重试。');
+    }
   };
-  const context = checkedContext(topic,turn);
+  const guide = requestedGuide(turn);
   const persona = organizing ? undefined : resolvePersona(repos,input.persona);
   const key = await decryptApiKey(provider.id).catch(() => { throw badRequest('无法读取当前来源的密钥，请在设置中检查来源或换一个模型。'); });
   validate();
@@ -148,7 +189,7 @@ export async function runTopic(repos: Repos, id: string, input: TopicRequest, si
     try {
       const result = await complete({
         model: input.modelId, baseUrl: provider.baseUrl, apiKey: key, protocol: provider.protocol, headers: provider.headers,
-        system, messages, tools: [], maxTokens: 3600, timeoutMs: 100000, ...(signal ? { signal } : {}),
+        system, messages, tools: [], maxTokens: guide && !organizing ? 6000 : 3600, timeoutMs: 100000, ...(signal ? { signal } : {}),
       });
       return result.text.trim();
     } catch (error) {
@@ -157,25 +198,58 @@ export async function runTopic(repos: Repos, id: string, input: TopicRequest, si
       throw badRequest(reason + (organizing ? '整理中断。回复已保存，可以只重试整理。' : '未收到回复。原话已保存，可切换模型后重试。'));
     }
   };
-  if (!persona) {
-    const sources = turn.news?.items ?? previous?.reports;
-    const text = await generate(organizePrompt(topic,!!sources,!!sources?.some(s => s.read)),
-      [{ role:'user',content:JSON.stringify({ ...context,answer:turn.answer }) }]);
+  if (persona && asksForProse(turn.message,turn.guide === 'novel')) {
+    const axis = await generate(authorship + editorOnly,replyMessages(context,persona));
     validate();
+    turn.answer = editorialQuestion(axis);
+    turn.done = true;
+    turn.organize = false;
+    turn.model = input.modelId;
+    turn.replySourceId = provider.id;
+  } else if (!persona) {
+    const sources = turn.news?.items ?? previous?.reports;
+    const text = await generate(organizePrompt(topic,turn,!!sources,!!sources?.some(s => s.read)),
+      // 整理是独立任务。含旧话的答复只在获准的随聊中出现，整理仅处理作者本轮原话。
+      [{ role:'user',content:JSON.stringify({ ...context,answer:turn.recalled?.length ? undefined : turn.answer }) }]);
+    validate();
+    let parsed: TopicOutput;
     try {
-      const parsed = TopicOutputSchema.parse(JSON.parse(text.replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi,'')));
-      organize(topic,turn,parsed,new Set(context.board.map(i => i.id)));
+      parsed = TopicOutputSchema.parse(JSON.parse(text.replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi,'')));
     } catch { throw badRequest('整理格式不完整。回复已保留，可单独重试整理。'); }
+    // 原话由 organize 逐字验证；模型新增的文字在关联其他卡片、写入历史版本前统一检查。
+    const drafts = [...parsed.ideas.filter(i => i.kind !== 'quote').map(i => i.body), ...parsed.ties.map(t => t.note)];
+    if (drafts.some(body => guardedAnswer(body,turn.message,guide === 'novel') !== body)) {
+      throw badRequest('整理中有疑似代写的段落，没有写入画布。原回复已保留，可单独重试整理。');
+    }
+    organize(topic,turn,parsed,new Set(context.board.map(i => i.id)));
   } else {
     let news: TopicNews | undefined;
     let bodies: string[] = [];
     let query = input.newsQuery;
     let parsed: ReturnType<typeof readReply> | undefined;
     if (!query) {
-      // 正常聊天只调用一次模型。只有当本轮允许且模型提出可用的公共词组时才检索。
+      // 普通聊天一次请求。明确越界时在同一授权范围内尝试一次改答，不把废稿带进历史。
       const prompt = replyPrompt(topic,turn,context,persona,{ automatic:input.autoNews });
-      const draft = readReply(await generate(prompt.system,replyMessages(context,persona)),prompt.canSuggestNews || prompt.canAutoSearch);
+      const messages = replyMessages(context,persona);
+      let draft = readReply(await generate(prompt.system,messages),prompt.canSuggestNews || prompt.canAutoSearch);
       validate();
+      if (prompt.casual && draft.answer && !draft.newsSuggestion) {
+        const issue = revisionReason(context,turn,draft.answer);
+        if (issue) {
+          draft = readReply(await generate(prompt.system + '\n请重新作答。' + issue,messages),false);
+          validate();
+        } else if (needsGroundingCheck(context) && draft.answer.length <= 12000 &&
+          guardedAnswer(draft.answer,turn.message) === draft.answer) {
+          // 不增加旧话、检索或权限。稿件只给同一模型核对一次，数据库中只保留最终回复。
+          const checked = await generate(topicBoundaries + '\n' + groundingCheck,[
+            {role:'user',content:JSON.stringify({messages,candidate:draft.answer})},
+          ]);
+          validate();
+          if (!/^KEEP[。.！!]?$/i.test(checked)) draft = readReply(checked,false);
+        }
+        if (!draft.answer || revisionReason(context,turn,draft.answer)) throw badRequest('这次回复未通过检查。原话已保留，请重试。');
+      }
+      if (prompt.recording && /[?？]/.test(draft.answer)) draft.answer = '嗯，记在这儿。';
       if (prompt.canAutoSearch) query = publicNewsQuery(draft.newsSuggestion,context,persona);
       if (!query && draft.answer) parsed = prompt.canSuggestNews ? draft : { answer:draft.answer };
     }
@@ -196,16 +270,23 @@ export async function runTopic(repos: Repos, id: string, input: TopicRequest, si
       parsed = readReply(await generate(prompt.system,replyMessages(context,persona,news,bodies)),false);
       validate();
     }
+    if (guide && !news) parsed.answer = plainGuide(parsed.answer);
     if (!parsed.answer || parsed.answer.length > 12000) throw badRequest('回复为空或过长。原话已保留，可以重试。');
     const reports = news?.items ?? (turn.newsMiss ? [] : previous?.reports);
     if (reports && (/https?:\/\//i.test(parsed.answer) || [...parsed.answer.matchAll(/\[(\d+)\]/g)].some(([,n]) => !reports[Number(n)-1]))) {
       throw badRequest('回复中的新闻出处与检索结果不符。原话已保存，请重试。');
     }
-    turn.answer = parsed.answer;
+    turn.answer = guardedAnswer(parsed.answer,turn.message,turn.guide === 'novel');
+    if (turn.answer !== parsed.answer) {
+      turn.done = true;
+      turn.organize = false;
+      delete parsed.newsSuggestion;
+    }
+    if (context.recalled?.length) turn.recalled = context.recalled.map(({topicId,turnId}) => ({topicId,turnId}));
     if (news) turn.news = news;
     else if (previous && !turn.newsMiss) turn.newsFrom = previous.id;
     if (parsed.newsSuggestion) turn.newsSuggestion = parsed.newsSuggestion;
-    if (persona && persona.id !== 'mochi') turn.personaName = persona.name;
+    if (turn.answer === parsed.answer && persona.id !== 'mochi') turn.personaName = persona.name;
     turn.model = input.modelId;
     turn.replySourceId = provider.id;
   }

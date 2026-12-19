@@ -370,7 +370,7 @@ export class SyncService {
     if (this.phase() !== 'needs_key') throw step('现在不能设置同步口令');
     const remote = this.remote(null);
     const view = await this.wrapNetwork(() => this.initializedView(remote));
-    if (view.files.has(PATHS.key)) throw step('这个仓库里已有墨构数据，请输入同步口令或恢复码');
+    if (view.files.has(PATHS.key)) throw step('这个仓库里已有象外数据，请输入同步口令或恢复码');
     const dek = randomKey();
     const recovery = newRecoveryCode();
     const keyFile = await buildKeyFile(dek, passphrase, recovery.bytes, knownSchemaVersion(), this.scrypt);
@@ -389,7 +389,7 @@ export class SyncService {
     const remote = this.remote(null);
     const view = await this.wrapNetwork(() => remote.view());
     const keyFile = await this.wrapNetwork(() => remote.keyFile(view));
-    if (!keyFile) throw step('这个仓库里还没有墨构数据，请设置新的同步口令');
+    if (!keyFile) throw step('这个仓库里还没有象外数据，请设置新的同步口令');
     checkVersionHttp(keyFile);
     let dek: Buffer;
     try {

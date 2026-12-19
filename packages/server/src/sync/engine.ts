@@ -23,7 +23,7 @@ export const PATHS = {
   device: (id: string) => `devices/${id}.enc`,
 } as const;
 
-export const README = '# 墨构 INKFRAME 同步仓库\n\n这个仓库保存墨构的多设备同步数据。除本说明和 `inkframe-sync.json`（密钥包装信息，不含明文密钥）外，所有文件都经过加密。\n\n请不要手动修改、移动或删除这里的文件。\n';
+export const README = '# 象外 WILDLIT 同步仓库\n\n这个仓库保存象外的多设备同步数据。除本说明和 `inkframe-sync.json`（密钥包装信息，不含明文密钥）外，所有文件都经过加密。\n\n请不要手动修改、移动或删除这里的文件。\n';
 
 /** 加密后超过这个大小的原文不上传（GitHub 单文件上限 100MB） */
 const SOURCE_LIMIT = 90 * 1024 * 1024;
@@ -115,7 +115,7 @@ export class Remote {
 
 export function checkVersion(doc: { format?: number; schema?: number }, what: string): void {
   if ((doc.format ?? 1) > SYNC_FORMAT_VERSION || (doc.schema ?? 0) > knownSchemaVersion()) {
-    throw new SyncHalt('upgrade_required', 'SYNC_UPGRADE', `${what}来自更新版本的墨构，升级后继续同步`);
+    throw new SyncHalt('upgrade_required', 'SYNC_UPGRADE', `${what}来自更新版本的象外，升级后继续同步`);
   }
 }
 
@@ -213,9 +213,9 @@ async function attemptRound(env: RoundEnv, state: { backedUp: boolean }): Promis
   const { ctx, store, remote } = env;
   const db = ctx.repos.db;
   const view = await remote.view();
-  if (!view.head) throw new SyncHalt('error', 'SYNC_REPO_ACCESS', '同步仓库是空的：墨构的数据可能被手动删除了，可以在设置里重置云端数据');
+  if (!view.head) throw new SyncHalt('error', 'SYNC_REPO_ACCESS', '同步仓库是空的：象外的数据可能被手动删除了，可以在设置里重置云端数据');
   const keyFile = await remote.keyFile(view);
-  if (!keyFile) throw new SyncHalt('error', 'SYNC_DECRYPT', '仓库里没有 inkframe-sync.json：墨构的数据可能被手动删除了，可以在设置里重置云端数据');
+  if (!keyFile) throw new SyncHalt('error', 'SYNC_DECRYPT', '仓库里没有 inkframe-sync.json：象外的数据可能被手动删除了，可以在设置里重置云端数据');
   checkVersion(keyFile, '云端数据');
   if (!remote.dek || keyFile.keyId !== keyId(remote.dek)) throw new SyncHalt('needs_passphrase', 'SYNC_KEY_CHANGED', '同步口令已在其他设备更改，请输入新口令');
 

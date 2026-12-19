@@ -113,7 +113,7 @@ export class GitHubClient {
   }
 
   async createRepo(name: string): Promise<RepoInfo> {
-    return toRepo((await this.call<RawRepo>('POST', '/user/repos', { name, private: true, auto_init: true, description: '墨构 INKFRAME 加密同步数据（请勿手动修改）' })).data);
+    return toRepo((await this.call<RawRepo>('POST', '/user/repos', { name, private: true, auto_init: true, description: '象外 WILDLIT 加密同步数据（请勿手动修改）' })).data);
   }
 
   async repo(fullName: string): Promise<RepoInfo> {

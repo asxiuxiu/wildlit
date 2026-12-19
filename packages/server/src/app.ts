@@ -23,6 +23,7 @@ import { registerRecheckRoutes } from './routes/recheck';
 import { registerMethodRoutes } from './routes/methods';
 import { registerWorkspaceRoutes } from './routes/workspace';
 import { registerOutlineRoutes } from './routes/outline';
+import { registerMediaRoutes } from './routes/media';
 import { registerTopicRoutes } from './routes/topics';
 import { registerReflectionRoutes } from './routes/reflections';
 import { registerPlanRoutes } from './routes/plans';
@@ -35,8 +36,6 @@ const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Headers': 'Content-Type, X-Inkframe-Token, If-Unmodified-Since',
   'Access-Control-Max-Age': '86400',
 };
-
-const UNAUTHENTICATED = new Set(['/v1/health']);
 
 const DOMAIN_STATUS: Record<string, number> = {
   CHAPTER_COVERAGE: 409,
@@ -111,6 +110,7 @@ export function buildRouter(ctx: AppContext): Router {
   registerPlanRoutes(router, ctx);
   registerReflectionRoutes(router, ctx);
   registerTopicRoutes(router, ctx);
+  registerMediaRoutes(router, ctx);
   registerSyncRoutes(router, ctx);
   return router;
 }
@@ -136,7 +136,7 @@ export function serve(ctx: Pick<AppContext, 'token' | 'version'>, router: Router
       return;
     }
 
-    if (url.pathname.startsWith('/v1/') && !UNAUTHENTICATED.has(url.pathname)) {
+    if (/^\/+v1\//.test(url.pathname)) {
       const header = req.headers['x-inkframe-token'];
       const token = Array.isArray(header) ? header[0] : header;
       if (!token || !safeEqual(token, ctx.token)) {

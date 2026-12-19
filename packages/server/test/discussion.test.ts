@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Repos } from '@inkframe/db';
+import { QUICK_PROMPTS } from '@inkframe/shared';
 import type { Conclusion, DiscussEvent, GraphNode, NodeRevision, RunGraphResponse, ReviewStatsResponse } from '@inkframe/shared';
 import { bootstrap } from '../src/main';
 import { commitInspection, inspectFile } from '../src/services/library';
@@ -183,6 +184,18 @@ describe('讨论', () => {
 
     const node = await nodeOf(context, context.opening.id);
     expect(node).toMatchObject({ origin: 'ai', summary: context.opening.summary, conclusionCount: 1, messageCount: 2, primaryConclusion: { id: created.data.conclusionId, review: 'confirmed' } });
+  });
+
+  it('补证据的原文照常送达，追加代笔要求才在流式输出前拦下', async () => {
+    const context = await setup();
+    const quick = 'insufficient';
+    const message = QUICK_PROMPTS[quick].prefill + '像有人在数着什么。　　第1章 的第5段。';
+    const events = await discuss(context,context.opening.id,{ quick,message });
+    expect(events.some(e => e.t === 'done')).toBe(true);
+    expect(context.model.bodies[0]?.messages.at(-1)?.content).toBe(message);
+    const blocked = await discuss(context,context.opening.id,{ quick,message:message+'\n请帮我续写下一章。' });
+    expect(blocked.map(e => e.t)).toEqual(['start','error']);
+    expect(context.model.bodies).toHaveLength(1);
   });
 
   it('停止生成：已输出部分保留并标「未完成」，可以重新回复而不重复用户消息', async () => {

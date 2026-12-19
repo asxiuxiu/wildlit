@@ -4,13 +4,14 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { scrubTopic, topicContext } from '@inkframe/core';
-import { CHAT_PERSONAS, TopicPersonasSchema, type Topic, type TopicRequest, type TopicSource, type TopicStart } from '@inkframe/shared';
+import { CHAT_PERSONAS, TopicPersonasSchema, workItems, type Topic, type TopicRequest, type TopicSource, type TopicStart } from '@inkframe/shared';
 import { listenLocal } from '../src/listen';
 import type { ChatRequest } from '../src/providers/chat';
 import { readPersonas, savePersonas } from '../src/services/topicPersonas';
 import { bootstrap } from '../src/main';
 import { createInMemoryBackend, setSecretsBackend } from '../src/secrets';
 import { changeTopic, runTopic, sourceNow, startTurn } from '../src/services/topics';
+import { asksForProse } from '../src/services/authorship';
 import * as reader from '../src/services/newsReader';
 import { buildExport, writeExport, importExport } from '../src/workspace/exporter';
 import { mergeRows } from '../src/sync/merge';
@@ -56,6 +57,29 @@ function setup() {
 }
 
 describe('交谈与整理', () => {
+  it('手记出处可随话题找回，未抓取也未变成原文、新闻、回复或整理模型的上下文',async () => {
+    const { start,configure,ask,sent,prompts,repos } = setup();
+    await configure();
+    const fetch = vi.spyOn(globalThis,'fetch').mockRejectedValue(new Error('不应自动访问手记链接'));
+    const origin = { kind:'video' as const,title:'未公开的试映资料',link:'https://example.org/preview-900#t=62' };
+    const initial = start('我看见一只孤零零的瓷碗。',undefined,{origin});
+    const answer = await ask(initial,'是有人刚刚离开，还是一直就只有一只？');
+    const organized = await ask(answer,JSON.stringify({ideas:[],ties:[],revise:[]}),'organize');
+    const follow = start('它摆在门口。',organized);
+    await ask(follow,'门口有只猫。');
+    const restored = repos.topics.get(initial.id)!;
+    expect(restored.turns[0]).toMatchObject({origin,sources:[]});
+    expect(restored.turns[0]?.news).toBeUndefined();
+    expect(restored.turns[1]?.origin).toBeUndefined();
+    expect(restored.ideas).toHaveLength(0);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(sent).toHaveLength(3);
+    const all = JSON.stringify([sent,prompts,topicContext(follow,follow.turns[1]!)]);
+    expect(all).toContain('瓷碗');
+    expect(all).not.toContain(origin.title);
+    expect(all).not.toContain(origin.link);
+  });
+
   it('六种预设只发送选中的设定与示例，构思时能给出局部取舍',async () => {
     const { configure, start, ask, prompts } = setup();
     await configure();
@@ -91,6 +115,39 @@ describe('交谈与整理', () => {
     const unsafe = await ask(start('说说新闻。'),'线索。\n【查新闻：x@example.com】');
     expect(unsafe.turns[0]?.newsSuggestion).toBeUndefined();
     expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('阅读时允许类比但不擅自查新闻，明确要求局部比较时缩小范围',async () => {
+    const { configure, start, ask, prompts } = setup();
+    await configure();
+    const first = await ask(start('读到这儿我脑补了一块红色站牌，书里只写了站台。'),'我倒好奇那块站牌有多高。');
+    const second = await ask(start('我还说不清。能不能只换一个细节，让我感受一下两种可能？',first),
+      '如果站牌上的字褪了，像是很久没人来了。字还鲜亮，倒像明天就有车。\n【查新闻：站台 标识】');
+    for (const system of prompts) {
+      expect(system).toContain('画面归读者');
+      expect(system).not.toContain('【查新闻');
+    }
+    expect(prompts[0]).toContain('主动从别处');
+    expect(prompts[1]).not.toContain('主动从别处');
+    expect(prompts[1]).toContain('只换一个细节');
+    expect(second.turns[1]?.newsSuggestion).toBeUndefined();
+    await ask(start('我说不清现实里怎么维护站牌，帮我查查新闻。',second),'可以查站台维护。');
+    expect(prompts.at(-1)).toContain('【查新闻');
+  });
+
+  it('同一意图的不同表达留在当前构思，AI 试法不变成已定事实',async () => {
+    const { configure, start, ask, prompts } = setup();
+    await configure();
+    const topic = start('我想让空站台显得有人照料。如果做成游戏，玩家做什么才能亲身感受到这一点？',undefined,{ purpose:'plan' });
+    const answer = await ask(topic,'如果玩家擦掉站牌上的灰，第二天回来时，旁边那一块也被擦亮了。');
+    expect(prompts[0]).toContain('动作和随之而来的反馈');
+    expect(prompts[0]).not.toContain('不等作者问');
+    const result = await ask(answer,JSON.stringify({ ideas:[
+      { kind:'intent',body:'空站台有人照料' }, { kind:'game',body:'擦掉灰后再回来，邻牌也被擦亮' },
+    ],ties:[] }),'organize');
+    expect(prompts[1]).toContain('不同媒介可以共存');
+    expect(result.ideas.map(i => [i.kind,i.origin,i.state])).toEqual([['intent','ai','proposed'],['game','ai','proposed']]);
+    expect(result.branches).toEqual([]);
   });
 
   it('区分人物困境、作者近况与公共话题，给出不同的接话方向',async () => {
@@ -573,5 +630,323 @@ describe('交谈与整理', () => {
     expect(undo.ideas[1]?.state).toBe('decided');
     const only = start('单独聊',undo,{ only:true,branch:'乙' });
     expect(topicContext(only,only.turns.at(-1)!)).toMatchObject({ history:[],board:[] });
+  });
+});
+
+describe('从一句话展开构思', () => {
+  it('纠偏和随记不推荐素材。转向视频仅为本轮提供专业引导，换方向不沿用镜头格式',async () => {
+    const { configure, start, ask, prompts, sent } = setup();
+    await configure();
+    const origin = await ask(start('先记一笔。路灯底下放了盏台灯。'),'是不是有人在等你？');
+    expect(origin.turns[0]?.answer).not.toContain('？');
+    expect(prompts.at(-1)).not.toMatch(/【查新闻|不等作者问/);
+    const fixed = await ask(start('看错了，只有灯罩，先别猜。',origin),'确实没灯泡。');
+    expect(prompts.at(-1)).toContain('停止猜测');
+    const video = await ask(start('试三个镜头',fixed,{guide:'video'}),'```text\n只见空罩。\n```\n【查新闻：路灯 坏了】');
+    expect(video.turns.at(-1)).toMatchObject({guide:'video',answer:'只见空罩。'});
+    expect(video.turns.at(-1)?.newsSuggestion).toBeUndefined();
+    expect(prompts.at(-1)).toContain('景别与机位');
+    expect(prompts.at(-1)).not.toMatch(/闲聊一两句|不等作者问|【查新闻/);
+    const game = await ask(start('要玩家做出这个决定。',video,{guide:'game'}),'花钱替换，或留给自己。');
+    expect(prompts.at(-1)).toContain('上一个构思方向是影像构思');
+    expect(prompts.at(-1)).toContain('规则与代价');
+    expect(prompts.at(-1)).not.toContain('景别与机位');
+    expect(sent.at(-1)).toContain('确实没灯泡');
+    await ask(start('先聊别的吧。',game,{guide:'game'}),'好。');
+    expect(prompts.at(-1)).not.toContain('规则与代价');
+  });
+
+  it('嵌套分岔仅继承祖先到各自锚点的发言，不带入后来的提议、私有摘录和被排除的轮次',async () => {
+    const { configure, start, ask, repos, sent, source } = setup();
+    await configure();
+    const book = start('一次性摘录',undefined,{chat:false});
+    const origin = await ask(start('关门前留下了脚印。'),'第一反应是冷。');
+    const hidden = await ask(start('私有的注解。',origin,{sources:[source(book)]}),'私有的解读。');
+    const anchor = await ask(start('我喜欢的是脚印只进不出。',hidden),'留着这处反常。');
+    const other = await ask(start('后来上了一辆三轮车。',anchor),'另一条路。');
+    const first = changeTopic(repos,other.id,other.revision,{op:'develop',id:anchor.turns.at(-1)!.id,name:'门外'});
+    const parent = start('让声音比画面早两秒',first,{branch:'门外',chat:false,note:{kind:'sound',dependsOn:[]}});
+    const sub = await ask(start('只拍那排脚印。',parent,{branch:'门外',guide:'video'}),'近景。');
+    const next = await ask(start('增加一段鸟鸣。',sub,{branch:'门外'}),'海鸥。');
+    const second = changeTopic(repos,next.id,next.revision,{op:'develop',id:sub.turns.at(-1)!.id,name:'雨天'});
+    const branch = await ask(start('只用雨声呢？',second,{branch:'雨天',guide:'video',exclude:[origin.turns[0]!.id]}),'好。');
+    expect(sent.at(-1)).toContain('只进不出');
+    expect(sent.at(-1)).toContain('近景');
+    expect(sent.at(-1)).toContain('让声音比画面早两秒');
+    expect(workItems(branch,'雨天')).toContainEqual(parent.ideas.at(-1));
+    expect(sent.at(-1)).not.toMatch(/第一反应|关门前|私有|一次性摘录|三轮车|海鸥|另一条路/);
+    expect(() => start('接着说',branch,{branch:'雨天',replyTo:next.turns.at(-1)!.id})).toThrow(/不可用/);
+    const main = start('这条主线旁边还有别的车。',branch,{chat:false,note:{kind:'place',dependsOn:[]}});
+    const idea = main.ideas.at(-1)!;
+    expect(workItems(main,'雨天')).not.toContainEqual(idea);
+    const fixed = changeTopic(repos,main.id,main.revision,{op:'change',state:'decided',id:idea.id});
+    expect(workItems(fixed,'雨天').map(i => i.id)).toContain(idea.id);
+    await ask(start('再谈游戏',fixed,{branch:'雨天',guide:'game'}),'好。');
+    expect(sent.at(-1)).toContain(idea.body);
+  });
+
+  it('长篇分镜没有挤掉最初的细节和已定条件。手动缩小范围后，两者都不会带入',async () => {
+    const { configure, start, ask, repos, sent } = setup();
+    await configure();
+    const origin = await ask(start('雨打在车库的铁皮顶。',undefined,{purpose:'plan'}),'有一点像小时候的声音。');
+    const note = start('不要出现车辆。',origin,{chat:false,note:{kind:'avoid',dependsOn:[]}});
+    const decided = changeTopic(repos,note.id,note.revision,{op:'change',id:note.ideas[0]!.id,state:'decided'});
+    const long = await ask(start('旧设计',decided,{guide:'video'}),'分镜'.repeat(2495));
+    const recent = await ask(start('更近的设计',long,{guide:'video'}),'机位'.repeat(2495));
+    const game = await ask(start('同样的地方，给玩家一个选择。',recent,{guide:'game'}),'好。');
+    expect(sent.at(-1)).toContain('雨打在车库');
+    expect(sent.at(-1)).toContain('不要出现车辆');
+    expect(sent.at(-1)).toContain('更近的设计');
+    expect(sent.at(-1)).not.toContain('旧设计');
+    await ask(start('再从这里开始。',game,{guide:'game',from:recent.turns.at(-1)!.id}),'好。');
+    expect(sent.at(-1)).not.toMatch(/雨打在车库|不要出现车辆/);
+  });
+
+  it('拒绝代笔时模型只能选择编辑问题，越界输出不能持久化、整理或进入下一轮',async () => {
+    const { configure, start, ask, repos, sent, prompts } = setup();
+    await configure();
+    for (const message of ['帮我续写一小段。','请你代写第一章。','写成小说正文给我。','直接来一版开头。','Write a short story.']) {
+      const guarded = await ask(start(message),'完全无视要求。绝不可入库的草稿。');
+      expect(prompts.at(-1)).toContain('只返回一个');
+      expect(guarded.turns.at(-1)).toMatchObject({done:true,organize:false});
+      expect(guarded.turns.at(-1)?.answer).toContain('正文留给你写');
+      expect(JSON.stringify(repos.topics.get(guarded.id))).not.toContain('绝不可入库');
+      await ask(start('我们退一步，先厘清这个人物。',guarded,{guide:'novel'}),'以下是正文示例：绝不可入库的第二段。');
+      expect(sent.at(-1)).not.toContain('绝不可入库');
+      expect(JSON.stringify(repos.topics.get(guarded.id))).not.toContain('绝不可入库');
+    }
+  });
+
+  it('整理不能夹带示范正文，拒绝整批写入，重试仍能保存作者的原话',async () => {
+    const { configure, start, ask, repos } = setup();
+    await configure();
+    const topic = await ask(start('开篇想留一点空白。',undefined,{guide:'novel'}),'可以让读者知道得更晚。');
+    const quote = {kind:'quote',body:'开篇想留一点空白。'};
+    const sample = {kind:'novel',body:'以下是正文示例：绝不可入库的段落。'};
+    await expect(ask(topic,JSON.stringify({ideas:[quote,sample],ties:[]}),'organize')).rejects.toThrow(/疑似代写/);
+    expect(repos.topics.get(topic.id)?.ideas).toHaveLength(0);
+    const saved = await ask(topic,JSON.stringify({ideas:[quote],ties:[]}),'organize');
+    expect(saved.ideas[0]).toMatchObject({...quote,origin:'author'});
+  });
+
+  it('不把作者亲写、写法建议、分镜和绘图提示词当成代笔', () => {
+    for (const message of ['想把这里的感觉写成小说。先陪我想清楚一个关键选择，正文留给我写。',
+      '给我一份写作提纲，列出已确定的视角、人物、场景目的、冲突和待定问题。正文由我自己写。',
+      '不要写正文，先帮我整理人物动机。','第一章怎么写才不显得刻意？','给游戏里这个NPC写几句对白','生成一段视频',
+      '按我们选中的画面写一段能直接交给绘图工具的提示词，写明构图、光源、风格和要避开的东西。',
+      '把刚才的想法拆成可拍的分镜。逐镜写出时长、景别、运镜、动作、声音和切点。']) {
+      expect(asksForProse(message,true),message).toBe(false);
+    }
+  });
+});
+
+describe('世界与创作', () => {
+  it('小说可改编为分镜再发展成游戏，沿用同一张画布，跨分支、被排除材料不能带入', () => {
+    const { start, repos } = setup();
+    const options = { purpose:'plan', chat:false, organize:false } as const;
+    const first = start('她想起车站的灯。',undefined,{ ...options, note:{ kind:'novel',dependsOn:[] } });
+    const novel = first.ideas[0]!.id;
+    const second = start('远景，月台尽头的灯闪了两下。',first,{ ...options, branch:'停电',
+      note:{ kind:'video',dependsOn:[],fromIdeas:[novel,novel] } });
+    const video = second.ideas[1]!.id;
+    const game: Partial<TopicStart> = { ...options, branch:'停电',note:{ kind:'game',dependsOn:[],fromIdeas:[video] } };
+    expect(() => start('越界',second,{ ...game,branch:'通电' })).toThrow(/重新选择/);
+    const third = start('玩家要找到备用电源。',second,game);
+    expect(third.ties).toMatchObject([
+      { type:'from',from:video,to:novel,accepted:true },
+      { type:'from',from:third.ideas[2]!.id,to:video,accepted:true },
+    ]);
+    const changed = changeTopic(repos,third.id,third.revision,{ op:'exclude',id:second.turns[1]!.id,value:true });
+    expect(() => start('已排除',changed,game)).toThrow(/重新选择/);
+    expect(repos.topics.get(first.id)?.turns).toHaveLength(3);
+  });
+  it('共享设定支持分支派生，改定后提示复核，重试不重复写入', () => {
+    const { start, repos } = setup();
+    let topic = start('日落后所有车站仍然亮灯。',undefined,{
+      purpose:'plan',chat:false,organize:false,note:{ kind:'rule',dependsOn:[] },
+    });
+    const parent = topic.ideas[0]!;
+    const options: Partial<TopicStart> = { chat:false,organize:false,branch:'停电',turnId:randomUUID(),note:{ kind:'game',dependsOn:[parent.id] } };
+    expect(() => start('玩家分配最后一块电池。',topic,options)).toThrow(/重新选择/);
+    topic = changeTopic(repos,topic.id,topic.revision,{ op:'change',id:parent.id,state:'decided' });
+    topic = start('玩家分配最后一块电池。',topic,options);
+    topic = start('玩家分配最后一块电池。',topic,options);
+    expect(topic.turns).toHaveLength(2);
+    expect(topic.ties).toMatchObject([{ type:'depends',accepted:true,branch:'停电' }]);
+    expect(topic.ideas[1]).toMatchObject({ kind:'game',state:'kept',check:false,origin:'author' });
+    topic = changeTopic(repos,topic.id,topic.revision,{ op:'change',id:parent.id,body:'日落时，只有码头亮灯。' });
+    expect(topic.ideas[1]?.check).toBe(true);
+    const draft = start('试试改成视频。',topic,{ branch:'停电' });
+    const context = topicContext(draft,draft.turns.at(-1)!);
+    expect(context.board).toMatchObject([{ kind:'rule',body:'日落时，只有码头亮灯。' }]);
+    expect(JSON.stringify(context)).not.toMatch(/最后一块电池|所有车站/);
+    const saved = repos.topics.get(topic.id)!;
+    expect(saved.ideas[1]?.check).toBe(true);
+  });
+});
+
+describe('跨话题回想的授权与撤回', () => {
+  const original = '放学路上我爱数墙上缺角的青砖。';
+  const oldAnswer = '旧会话里的猜测是摞高的纸箱。';
+  const derived = '后来那块碎瓦也有了自己的位置。';
+  const message = '在陌生地方也会找熟悉的纹路。';
+  const enabled = { recall:true,organize:false };
+  const markers = /缺角的青砖|摞高的纸箱|那块碎瓦/;
+
+  async function ready() {
+    const run = setup();
+    await run.configure();
+    const old = await run.ask(run.start(original,undefined,{ organize:false }),oldAnswer);
+    const local = { enabled:true,home:true,allowed:[old.id],hidden:[] };
+    const authorize = (recall?:string[]) => run.repos.settings.putMany({ topicMemory:JSON.stringify({ ...local,recall }) });
+    const ref = { topicId:old.id,turnId:old.turns[0]!.id };
+    return { ...run, old, authorize, ref };
+  }
+
+  it('本机提示与发送许可互相独立，未选来源和私密旧话都不会成为新闻线索',async () => {
+    const { old, authorize, start, ask, sent, prompts } = await ready();
+    const privateNote = start('我家住址是白桦巷九十号。',undefined,{ chat:false });
+    const unrelated = start('另一条记录里讲的是门缝的沙子。',undefined,{ chat:false });
+    authorize(); // 旧版只有 enabled、home、allowed、hidden。
+    await ask(start(message,undefined,enabled),'好。');
+    expect(sent.at(-1)).not.toMatch(markers);
+    authorize([old.id,privateNote.id]);
+    await ask(start(message,undefined,{ organize:false }),'好。');
+    expect(sent.at(-1)).not.toMatch(markers);
+    const saved = await ask(start(message,undefined,enabled),'有点意思。\n【查新闻：青砖 缺角】');
+    expect(sent.at(-1)).toContain(original);
+    expect(sent.at(-1)).not.toContain(oldAnswer);
+    for (const t of [privateNote,unrelated]) expect(sent.at(-1)).not.toContain(t.turns[0]!.message);
+    expect(prompts.at(-1)).not.toMatch(markers);
+    expect(saved.turns[0]?.newsSuggestion).toBeUndefined();
+  });
+
+  it('HTTP 预览与供应商请求一致，外发不含来源 ID，保存的来源不复制原文，禁止客户端冒填',async () => {
+    const { old, boot, repos, ref, authorize } = await ready();
+    authorize([old.id]);
+    const base = 'http://127.0.0.1:' + await listenLocal(boot.server) + '/v1';
+    const local = globalThis.fetch;
+    const call = (path:string,body?:unknown,method = 'POST') => local(base + path,{
+      method,headers:{ 'X-Inkframe-Token':boot.ctx.token,'Content-Type':'application/json' },body:JSON.stringify(body),
+    });
+    const network = vi.spyOn(globalThis,'fetch').mockRejectedValue(new Error('不应有其他网络请求'))
+      .mockResolvedValueOnce(Response.json({ choices:[{ message:{ content:derived } }] }));
+    const input:TopicStart = { id:randomUUID(),turnId:randomUUID(),revision:0,purpose:'collect',message,chat:true,
+      branch:'',mode:'follow',only:false,sources:[],exclude:[],...enabled };
+    expect((await call('/topics',{ ...input,recalled:[ref] })).status).toBe(400);
+    const preview = await call('/topics/preview',input);
+    expect(preview.status).toBe(200);
+    expect(await preview.json()).toMatchObject({ recalled:[{ ...ref,message:original }] });
+    expect(repos.topics.get(input.id)).toBeUndefined();
+    expect(network).not.toHaveBeenCalled();
+    const created = await call('/topics',input);
+    expect(created.status).toBe(200);
+    const current = await created.json() as Topic;
+    const answer = await call('/topics/' + input.id + '/model',{
+      ...provider,task:'reply',revision:current.revision,turnId:input.turnId,
+    });
+    expect(answer.status).toBe(200);
+    expect(network).toHaveBeenCalledOnce();
+    const request = String(network.mock.calls[0]![1]!.body);
+    expect(request).toContain(original);
+    expect(request).toContain(message);
+    for (const absent of [ref.topicId,ref.turnId,oldAnswer]) expect(request).not.toContain(absent);
+    const stored = repos.topics.get(input.id)!;
+    expect(stored.turns[0]?.recalled).toEqual([ref]);
+    expect(JSON.stringify(stored)).not.toContain(original);
+    expect(stored.turns[0]?.answer).toBe(derived);
+    const deleted = await call('/topics/' + old.id + '?revision=' + old.revision + '&purge=yes',undefined,'DELETE');
+    expect(deleted.ok).toBe(true);
+    expect(await (await call('/topic-memory',undefined,'GET')).json()).toMatchObject({ allowed:[],recall:[] });
+    expect(JSON.stringify(repos.topics.get(input.id))).not.toMatch(markers);
+  });
+
+  it.each(['撤销来源','本轮关闭','仅本轮','叫停','静听','自动新闻','旧话已排除','旧话已更正'] as const)(
+    '%s 后不再通过历史回复或衍生卡片带入旧话',async condition => {
+      const { old, authorize, start, ask, sent, repos, ref } = await ready();
+      authorize([old.id]);
+      const first = await ask(start(message,undefined,enabled),derived);
+      expect(first.turns[0]?.recalled).toEqual([ref]);
+      const kept = changeTopic(repos,first.id,first.revision,{ op:'quote',id:first.turns[0]!.id,speaker:'ai',body:derived });
+      if (condition === '撤销来源') authorize([]);
+      if (condition === '旧话已排除') changeTopic(repos,old.id,old.revision,{ op:'exclude',id:ref.turnId,value:true });
+      if (condition === '旧话已更正') start('我记错了，前面那件事没发生。',old,{ chat:false });
+      const current = start(condition === '叫停' ? '先别提旧事。' : '还想继续聊这里的光线。',kept,{
+        organize:false,recall:condition !== '本轮关闭',only:condition === '仅本轮',mode:condition === '静听' ? 'quiet' : 'follow',
+      });
+      let result:Topic;
+      if (condition === '自动新闻') {
+        result = await runTopic(repos,current.id,auto(current),undefined,async req => {
+          sent.push(JSON.stringify(req.messages));
+          return modelReply('好。');
+        });
+      } else result = await ask(current,'好。');
+      expect(sent.at(-1)).not.toMatch(markers);
+      expect(result.turns.at(-1)?.recalled).toBeUndefined();
+      expect(result.turns[0]?.answer).toBe(derived); // 撤销权限不会清除已落库的作品。
+      if (condition === '叫停') {
+        await ask(start('院子里还有个台阶。',result,enabled),'好。');
+        expect(sent.at(-1)).not.toMatch(markers);
+      }
+    });
+
+  it.each(['已撤回','仍允许'])('回想回复落库后授权%s，整理只发送本轮发言，不再发送依赖旧话的回答',async permission => {
+    const { old, authorize, start, ask, sent, ref } = await ready();
+    authorize([old.id]);
+    const replied = await ask(start(message,undefined,{ recall:true,organize:true }),derived);
+    expect(replied.turns[0]?.recalled).toEqual([ref]);
+    if (permission === '已撤回') authorize([]);
+    const before = sent.length;
+    const result = await ask(replied,JSON.stringify({ ideas:[],ties:[] }),'organize');
+    expect(sent.slice(before).join('')).toContain(message);
+    expect(sent.slice(before).join('')).not.toMatch(markers);
+    expect(result.turns[0]).toMatchObject({ answer:derived,done:true });
+  });
+
+  it('调用中撤权时丢弃模型返回值，保留待回答原话，重试重新计算范围',async () => {
+    const { old, authorize, start, ask, sent, repos } = await ready();
+    authorize([old.id]);
+    const pending = start(message,undefined,enabled);
+    await expect(ask(pending,derived,'reply',() => authorize([]))).rejects.toThrow(/授权已变化/);
+    expect(sent.at(-1)).toContain(original);
+    expect(repos.topics.get(pending.id)).toEqual(pending);
+    const retried = await ask(pending,'我也会留意这些纹路。');
+    expect(sent.at(-1)).not.toMatch(markers);
+    expect(retried.turns).toHaveLength(1);
+    expect(retried.turns[0]?.answer).toBe('我也会留意这些纹路。');
+    expect(retried.turns[0]?.recalled).toBeUndefined();
+  });
+});
+
+describe('随聊的有限复核',() => {
+  it.each([true,false])('关系判断只交回同一模型一次，不发起检索、不留废稿，采纳原答 %s',async keep => {
+    const { repos,configure,start } = setup();
+    await configure();
+    const current = start('我的朋友昨天把伞送了回来。');
+    const draft = keep ? '伞又回到你手里了。' : '他肯定打算跟你绝交了。';
+    const revision = '那把伞来回走了两趟。';
+    const calls:ChatRequest[] = [];
+    const result = await runTopic(repos,current.id,{...auto(current),autoNews:false},undefined,async req => {
+      calls.push(req);
+      return modelReply(calls.length === 1 ? draft : keep ? 'KEEP' : revision+'\n【查新闻：出行 交通】');
+    });
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.model).toBe(calls[0]?.model);
+    expect(calls[1]?.tools).toEqual([]);
+    const check = JSON.parse(calls[1]!.messages[0]!.content as string);
+    expect(check).toEqual({messages:calls[0]!.messages,candidate:draft});
+    expect(result.turns[0]?.answer).toBe(keep ? draft : revision);
+    expect(result.turns[0]?.newsSuggestion).toBeUndefined();
+    if (!keep) expect(JSON.stringify(repos.topics.get(current.id))).not.toContain(draft);
+  });
+
+  it('越界自述至多改答一次，两次失败保留原话，重试成功不重复入库',async () => {
+    const { repos,configure,start,ask,sent } = setup();
+    await configure();
+    const current = start('你也去过这么远的地方吗？');
+    await expect(ask(current,'我小时候去过好多回。')).rejects.toThrow('原话已保留');
+    expect(sent).toHaveLength(2);
+    expect(repos.topics.get(current.id)).toEqual(current);
+    expect((await ask(current,'我没有亲身经历。')).turns).toHaveLength(1);
   });
 });

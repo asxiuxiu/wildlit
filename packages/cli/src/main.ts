@@ -335,7 +335,7 @@ async function runAnalysis(repos: Repos, options: Options): Promise<number> {
 }
 
 function printHelp(): void {
-  console.log(`墨构 · 命令行工具
+  console.log(`象外 · 命令行工具
 
 用法：
   inkframe anchors verify --book <bookId> [--sample 200] [--db <path>]

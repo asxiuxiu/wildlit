@@ -122,7 +122,7 @@ function renderLegacyDraft(out: string[], raw: unknown): void {
 
 export function renderMarkdown(doc: ExportDoc): string {
   const t = doc.tables;
-  const out: string[] = ['# 墨构 INKFRAME 导出', '', `导出于 ${doc.exportedAt} · 应用版本 ${doc.appVersion}`, ''];
+  const out: string[] = ['# 象外 导出', '', `导出于 ${doc.exportedAt} · 应用版本 ${doc.appVersion}`, ''];
   for (const book of t.book ?? []) {
     out.push(`## ${book.title as string}`, '', `${(book.char_count as number).toLocaleString('zh-CN')} 字 · 编码 ${book.source_charset as string}`, '');
     const chapters = (t.chapter ?? []).filter((row) => row.book_id === book.id).sort((a, b) => (a.ordinal as number) - (b.ordinal as number));
@@ -283,7 +283,7 @@ export function importExport(db: Db, path: string, onImported: (bookIds: string[
   const started = performance.now();
   let doc: ExportDoc;
   try { doc = JSON.parse(readFileSync(path, 'utf8')) as ExportDoc; } catch { throw invalid('不是 JSON'); }
-  if (doc?.format !== 'inkframe-export' || typeof doc.version !== 'number' || !doc.tables || typeof doc.tables !== 'object') throw invalid('不是墨构的导出文件');
+  if (doc?.format !== 'inkframe-export' || typeof doc.version !== 'number' || !doc.tables || typeof doc.tables !== 'object') throw invalid('不是象外的导出文件');
   if (doc.version > EXPORT_FORMAT_VERSION) throw invalid(`格式 v${doc.version} 比当前应用新`);
   // 只认白名单里的表与列，多余的一律不写
   for (const spec of TABLES) {

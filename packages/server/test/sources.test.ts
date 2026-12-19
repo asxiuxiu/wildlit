@@ -186,19 +186,34 @@ describe('模型来源', () => {
     expect(list.data).toHaveLength(0);
   });
 
-  it('测试连接：来源配置的自定义请求头用于模型列表和对话探测，且不在列表接口返回', async () => {
+  it('手动从预设添加后，模型列表和对话探测都携带服务端预设头，前端收不到私有头', async () => {
     const harness = await startHarness();
-    const created = await call<{ id: string }>(harness, 'POST', '/v1/sources', {
-      name: '自定义请求头',
+    const preset: ProviderPreset = {
+      key: 'mock-go',
+      label: '模拟网关',
       protocol: 'openai-chat',
       baseUrl: 'https://headers.local/v1',
-      apiKey: 'sk-headers',
-      models: [{ id: 'header-model', displayName: 'Header Model', contextWindow: 128000 }],
-    });
-    const id = created.data.id;
-    harness.ctx.repos.sources.update(id, {
       headers: { 'x-opencode-session': 'header-session-1', 'x-provider-token': 'header-secret-value' },
+      models: [{ id: 'header-model', displayName: 'Header Model', contextWindow: 128000 }],
+    };
+    writeFileSync(join(harness.dir, 'models.json'), JSON.stringify({ presets: [preset] }));
+    const available = await call<ProviderPreset[]>(harness, 'GET', '/v1/providers/presets');
+    expect(available.data.find(p => p.key === preset.key)).not.toHaveProperty('headers');
+    expect(available.raw).not.toContain('header-secret-value');
+    const created = await call<{ id: string }>(harness, 'POST', '/v1/sources', {
+      name: '改过名的网关',
+      presetKey: preset.key,
+      protocol: preset.protocol,
+      baseUrl: preset.baseUrl,
+      apiKey: 'sk-headers',
+      models: preset.models,
+      headers: { 'x-opencode-session': 'overridden-by-client' },
     });
+    expect(created.status).toBe(200);
+    const id = created.data.id;
+    const edit = await call<SourceSummary>(harness, 'PATCH', `/v1/sources/${id}`, { baseUrl: preset.baseUrl, name: '新名称' });
+    expect(edit.status).toBe(200);
+    expect(edit.raw).not.toContain('header-secret-value');
 
     const requests: Array<{ url: string; headers: Headers }> = [];
     const originalFetch = globalThis.fetch;
@@ -223,8 +238,35 @@ describe('模型来源', () => {
 
       const list = await call<SourceSummary[]>(harness, 'GET', '/v1/sources');
       expect(list.raw).not.toContain('header-secret-value');
+
+      const moved = await call<SourceSummary>(harness, 'PATCH', `/v1/sources/${id}`, { baseUrl: preset.baseUrl + '/different' });
+      expect(moved.status).toBe(200);
+      expect((await call<SourceTestResponse>(harness, 'POST', `/v1/sources/${id}/test`)).data.ok).toBe(true);
+      expect(requests).toHaveLength(4);
+      for (const { headers } of requests.slice(2)) {
+        expect(headers.has('x-opencode-session')).toBe(false);
+        expect(headers.has('x-provider-token')).toBe(false);
+      }
     } finally {
       globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('自定义来源、预设标识或协议不匹配、同主机不同路径时均不继承请求头', async () => {
+    const harness = await startHarness();
+    const preset = { key: 'mock-go', label: '模拟网关', protocol: 'openai-chat', baseUrl: 'https://headers.local/v1',
+      headers: { 'x-opencode-session': 'local-test' }, models: [] };
+    writeFileSync(join(harness.dir, 'models.json'), JSON.stringify({ presets: [preset] }));
+    for (const change of [
+      { presetKey: undefined }, { presetKey: 'unknown' }, { protocol: 'anthropic-chat' },
+      { baseUrl: preset.baseUrl + '/' }, { baseUrl: 'https://other.local/v1' },
+    ]) {
+      const created = await call<{ id: string }>(harness, 'POST', '/v1/sources', {
+        name: preset.label, presetKey: preset.key, protocol: preset.protocol, baseUrl: preset.baseUrl,
+        apiKey: 'sk-test', models: [], ...change,
+      });
+      expect(created.status).toBe(200);
+      expect(harness.ctx.repos.sources.get(created.data.id)?.headers).toEqual({});
     }
   });
 

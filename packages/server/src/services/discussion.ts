@@ -1,4 +1,5 @@
 import type { MessageRow, Repos } from '@inkframe/db';
+import { asksForProse, authorship, editorialQuestion } from './authorship';
 import { assembleDiscussionContext, blockTextOf, extractQuotes, type DiscussionContextInput } from '@inkframe/core';
 import { ModelRefSchema, QUICK_PROMPTS, RunScopeSchema, type DiscussEvent, type DiscussRequest, type MessageRef, type ModelRef, type ThreadMessage } from '@inkframe/shared';
 import { decryptApiKey } from '../secrets';
@@ -124,6 +125,11 @@ export async function discussNode(repos: Repos, nodeId: string, request: Discuss
     return;
   }
   const history = all.slice(0, lastUser + 1);
+  // 核对原文的追问按流式返回，展示第一段前就需要挡住代笔请求。
+  if (asksForProse(history.at(-1)!.content)) {
+    options.emit({t:'error',code:'BAD_REQUEST',message:editorialQuestion()});
+    return;
+  }
   const context = assembleDiscussionContext(contextInputFor(repos, nodeId, history, request.quick ? QUICK_PROMPTS[request.quick].hint : undefined));
 
   let text = '';
@@ -135,7 +141,7 @@ export async function discussNode(repos: Repos, nodeId: string, request: Discuss
       return { baseUrl: source.baseUrl, protocol: source.protocol, apiKey: await decryptApiKey(model.sourceId), headers: source.headers };
     })();
     const result = await (options.stream ?? defaultStreamChat)({
-      ...provider, model: model.modelId, system: context.system, messages: context.messages, maxTokens: REPLY_MAX_TOKENS, signal: options.signal,
+      ...provider, model: model.modelId, system: context.system + '\n' + authorship, messages: context.messages, maxTokens: REPLY_MAX_TOKENS, signal: options.signal,
     }, (delta) => {
       text += delta;
       options.emit({ t: 'delta', text: delta });

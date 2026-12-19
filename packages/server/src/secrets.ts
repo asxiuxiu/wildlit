@@ -106,7 +106,8 @@ const ipcBackend: SecretsBackend = {
   },
   async deleteApiKey(sourceId) {
     const response = await call('delete', sourceId);
-    if (!response.available) return;
+    // 删除密文不需要解密能力。只在桌面明确确认删除或文件已不存在时视为成功。
+    if (!response.ok && !response.available) throw new Error('SECRET_UNAVAILABLE');
     if (!response.ok) throw new Error(response.error ?? 'delete failed');
   },
 };
@@ -185,4 +186,9 @@ export const hasApiKey: SecretsBackend['hasApiKey'] = async (sourceId) => {
 export const deleteApiKey: SecretsBackend['deleteApiKey'] = async (sourceId) => {
   if (!backend) return;
   return backend.deleteApiKey(sourceId);
+};
+
+/** 需要重试删除的凭证不能将服务未连接误判为已删除。 */
+export const deleteApiKeyConfirmed: SecretsBackend['deleteApiKey'] = async (sourceId) => {
+  return requireBackend().deleteApiKey(sourceId);
 };

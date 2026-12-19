@@ -60,7 +60,10 @@ async function toSummary(row: SourceRow, dataDir: string): Promise<SourceSummary
 }
 
 export function registerSourceRoutes(router: Router, ctx: AppContext): void {
-  router.get('/v1/providers/presets', () => readAllPresets(ctx.dataDir));
+  // 私有请求头只留在服务端，表单只需回传预设标识。
+  router.get('/v1/providers/presets', () => readAllPresets(ctx.dataDir).map(
+    ({ key, label, protocol, baseUrl, models }) => ({ key, label, protocol, baseUrl, models }),
+  ));
 
   router.get('/v1/sources', async () => {
     // 配置文件可能在应用运行期间改过：打开设置页时按最新配置同步来源
@@ -73,6 +76,9 @@ export function registerSourceRoutes(router: Router, ctx: AppContext): void {
     const parsed = SourceCreateSchema.safeParse(request.body);
     if (!parsed.success) throw badRequest('来源参数不合法', parsed.error.issues);
     const input = parsed.data;
+    const preset = input.presetKey ? readAllPresets(ctx.dataDir).find((item) =>
+      item.key === input.presetKey && item.protocol === input.protocol && item.baseUrl === input.baseUrl,
+    ) : undefined;
     const id = randomUUID();
     try {
       await encryptApiKey(id, input.apiKey);
@@ -87,6 +93,7 @@ export function registerSourceRoutes(router: Router, ctx: AppContext): void {
       name: input.name,
       protocol: input.protocol,
       baseUrl: input.baseUrl,
+      headers: preset?.headers,
       models: input.models,
     });
     return { id: row.id };
@@ -114,6 +121,8 @@ export function registerSourceRoutes(router: Router, ctx: AppContext): void {
     const updated = ctx.repos.sources.update(id, {
       name: input.name,
       baseUrl: input.baseUrl,
+      // 同主机不同路径也可能属于其他网关，不能继续携带旧地址的预设头。
+      headers: input.baseUrl !== undefined && input.baseUrl !== existing.baseUrl ? {} : undefined,
       models: input.models,
     });
     if (!updated) throw notFound('来源不存在');
