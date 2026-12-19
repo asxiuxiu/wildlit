@@ -18,7 +18,7 @@ function ModelSkill() {
     },
   });
   const prompt = skill.data?.path
-    ? `请为本机墨构 INKFRAME 导入模型。先读取本机「${skill.data.path}」，按 inkframe-model-config Skill 操作。在该文件所在目录用 Node.js 22+ 运行 scripts/inkframe-models.mjs，每次显式指定 --dir "${skill.data.configDir}"。先确认供应商、默认模型和本机密钥来源，未经确认不要更改已有配置。不要让我把 API Key 发到聊天里，不要输出密钥。保留其他来源，校验模型列表，完成后告诉我导入结果，并提醒我在墨构点击「重新读取配置」。`
+    ? `请为本机象外 导入模型。先读取本机「${skill.data.path}」，按 inkframe-model-config Skill 操作。在该文件所在目录用 Node.js 22+ 运行 scripts/inkframe-models.mjs，每次显式指定 --dir "${skill.data.configDir}"。先确认供应商、默认模型和本机密钥来源，未经确认不要更改已有配置。不要让我把 API Key 发到聊天里，不要输出密钥。保留其他来源，校验模型列表，完成后告诉我导入结果，并提醒我在象外点击「重新读取配置」。`
     : '';
   const copyPrompt = async () => {
     try { await navigator.clipboard.writeText(prompt); setCopy('ok'); }
@@ -31,8 +31,8 @@ function ModelSkill() {
         <button type="button" className="btn" disabled={!prompt} onClick={() => void copyPrompt()}>复制给 Agent 的指令</button>
         <button type="button" className="btn-text" disabled={reload.isPending} onClick={() => reload.mutate()}>{reload.isPending ? '正在读取…' : '重新读取配置'}</button>
       </div>
-      <p>把指令粘贴给能访问本机文件的 Agent。它会读取内置 Skill，确认供应商和默认模型。完成后点「重新读取配置」。</p>
-      <p className="meta">Skill 会将密钥明文保存在本机 models.json。请勿在聊天中发送密钥。需要系统安全存储时，请用「添加供应商」。</p>
+      <p>把指令粘贴给本机 Agent，确认供应商和默认模型后，点「重新读取配置」。</p>
+      <p className="meta">导入的密钥明文保存在本机 models.json，请勿发到聊天中。使用「添加供应商」可改用系统安全存储。</p>
       {prompt ? <>
         {copy === 'ok' ? <p role="status">已复制，粘贴到本机 Agent 的对话中即可。</p> : null}
         {copy === 'manual' ? <p role="alert" className="field-error">无法访问剪贴板，请手动复制下方指令。</p> : null}
@@ -84,7 +84,6 @@ export function SourcesPage() {
         </button>
       </div>
 
-      <ModelSkill />
       <section className="panel sources-panel">
         <div className="panel-head">
           <span>已配置的来源</span>
@@ -107,7 +106,7 @@ export function SourcesPage() {
         ) : (sources.data?.length ?? 0) === 0 ? (
           <div className="empty sources-empty">
             <h2>还没有模型来源</h2>
-            <p>从下方预设开始，或者添加自定义 OpenAI 兼容端点。也可以使用上方的 Agent 指令。</p>
+            <p>选择一个供应商预设，或用下方的指令从本机导入模型。</p>
           </div>
         ) : (
           <ul className="source-list">
@@ -124,6 +123,7 @@ export function SourcesPage() {
         )}
       </section>
 
+      <ModelSkill />
       <section className="panel presets-panel">
         <div className="panel-head">
           <span>供应商预设</span>

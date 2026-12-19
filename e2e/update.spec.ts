@@ -9,11 +9,12 @@ test('关于与更新：手动查询、拒绝不匹配的安装包、离线后�
   try {
     const win = await app.firstWindow();
     await size(app, 1024, 640);
-    await expect(win.getByTestId('import-book')).toBeVisible();
-    const brand = win.getByRole('button', { name: '返回书库', exact: true });
-    await expect(brand).toHaveText('墨构');
-    await expect(brand.locator('img')).toHaveCount(0);
+    await expect(win.getByLabel('写下想法')).toBeVisible();
+    const brand = win.getByRole('button', { name: '返回首页', exact: true });
+    await expect(brand).toHaveText('象外 WILDLIT');
+    await expect(brand.locator('img')).toBeVisible();
     await brand.click();
+    await win.getByRole('button', { name: '书库', exact: true }).click();
     await expect(win.getByTestId('home')).toHaveCount(0);
     await expect(win.getByTestId('import-book')).toBeVisible();
     await app.evaluate(({ net }) => {
@@ -49,7 +50,7 @@ test('正式版更新面板显示后台下载、待安装提示和备份失败�
   const app = await launch(mkdtempSync(join(tmpdir(), 'inkframe-signed-ui-')));
   try {
     const win = await app.firstWindow();
-    await expect(win.getByTestId('home')).toBeVisible();
+    await expect(win.getByLabel('写下想法')).toBeVisible();
     // 用主进程 IPC 模拟签名包状态，不下载、不安装。
     await app.evaluate(({ ipcMain }) => {
       let state = { mode: 'manual', phase: 'idle', version: '2.0.0', message: '' };
@@ -70,7 +71,7 @@ test('正式版更新面板显示后台下载、待安装提示和备份失败�
     await win.getByRole('tab', { name: '关于与更新' }).click();
     await win.getByLabel('Windows 正式版更新').selectOption('auto');
     await expect(win.getByRole('button', { name: '更新已就绪' })).toBeVisible();
-    await win.getByRole('button', { name: '首页', exact: true }).click();
+    await win.getByRole('button', { name: '新对话', exact: true }).click();
     await win.getByRole('button', { name: '更新已就绪' }).click();
     await win.getByRole('button', { name: '备份并安装更新' }).click();
     await expect(win.getByText(/工作区备份失败/)).toBeVisible();

@@ -35,8 +35,19 @@ const application = await electron.launch({
 });
 try {
   const page = await application.firstWindow({ timeout: 30_000 });
-  await expect(page.getByRole('heading', { name: '创作首页', exact: true })).toBeVisible();
-  await expect.poll(() => page.locator('.brand-mark').evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  const button = name => page.getByRole('button',{name,exact:true});
+  const input = page.getByLabel('写下想法',{exact:true});
+  await expect(input).toBeVisible();
+  await expect.poll(() => page.locator('.brand img').evaluate(image=>image.naturalWidth)).toBeGreaterThan(0);
+  await expect(button('展开构思')).toHaveCount(0);
+  await input.fill('列车驶过，站台上只剩下一把干伞。');
+  await button('只记下').click();
+  await button('展开构思').click();
+  await button('视频构思').click();
+  await expect(button('构思稿')).toBeVisible();
+  await button('灵感脉络').click();
+  await expect(page.getByText(/只剩下一把干伞/).last()).toBeVisible();
+  await button('书库').click();
   if (process.env.INKFRAME_SIGNED_RELEASE === '1') {
     const state = await page.evaluate(() => window.inkframe.updates());
     if (state?.mode !== 'manual' || state.phase !== 'idle') throw new Error('正式版更新服务未正确加载。');
@@ -53,7 +64,7 @@ try {
   await page.getByTestId('analysis-empty').getByRole('button', { name: '开始分析' }).click();
   await expect(page.getByText('黄金三章', { exact: true })).toBeVisible();
   if (readFileSync(join(base, 'data', 'inkframe.db')).length === 0) throw new Error('工作区数据库为空。');
-  console.log('安装包冒烟检查通过：启动本地服务、导入 TXT、打开分析并加载内置镜头。');
+  console.log('安装包冒烟检查通过。已验证本地服务、离线记录、视频构思与灵感脉络、TXT 导入及拆书入口。');
 } finally {
   await application.close();
 }

@@ -11,7 +11,7 @@ test('对话中保留下一句草稿，重试后可复制、接话，长消息�
   let fail!: () => void;
   const pending = new Promise<void>(resolve => { fail = resolve; });
   try {
-    await button('积累').click();
+    await button('新对话').click();
     await expect(input).toBeFocused();
     await expect(button('切换对话模型')).toContainText('fake-model');
     await win.route('**/v1/topics/*/model', async route => {
@@ -23,12 +23,12 @@ test('对话中保留下一句草稿，重试后可复制、接话，长消息�
     await expect(turns).toHaveCount(1);
     await expect(button('停止')).toBeVisible();
     await input.fill('这时窗外响起一声汽笛。');
-    await button('＋ 新话题').click();
+    await button('新对话').click();
     await expect(input).toHaveValue('');
     await expect(button('停止')).toHaveCount(0);
     await input.fill('留给另一个话题的草稿。');
     await expect(button('发送')).toBeEnabled();
-    await win.locator('.studio-list .studio-entry').filter({ hasText:'手机一直响' }).click();
+    await win.locator('.rail-line').filter({ hasText:'手机一直响' }).click();
     await expect(button('停止')).toBeVisible();
     await expect(input).toHaveValue('这时窗外响起一声汽笛。');
     fail();
@@ -81,7 +81,11 @@ test('对话中保留下一句草稿，重试后可复制、接话，长消息�
     const log = win.getByRole('log', { name: '对话记录' });
     await expect.poll(() => win.evaluate(() => window.innerWidth)).toBeLessThanOrEqual(560);
     await expect.poll(() => log.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(300);
-    await log.press('Home');
+    // 缩放触发 ResizeObserver 恢复上一轮滚动位置。等布局完成再检查键盘浏览。
+    await log.focus();
+    await expect(log).toBeFocused();
+    await log.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await win.keyboard.press('Home');
     await expect.poll(() => log.evaluate(el => el.scrollTop)).toBeLessThan(1);
     await expect(button('回到最新消息')).toBeInViewport();
     await expect(input).toBeInViewport();
@@ -100,7 +104,7 @@ test('对话中保留下一句草稿，重试后可复制、接话，长消息�
     await size(app, 1100, 760);
     await expect(turns.last().locator('.studio-answer > p')).toBeInViewport();
     await win.screenshot({ path:join(shots,'studio-chat-long.png'),scale:'css' });
-    await button('＋ 新话题').click();
+    await button('新对话').click();
     await expect(input).toHaveValue('留给另一个话题的草稿。');
   } finally {
     fail();

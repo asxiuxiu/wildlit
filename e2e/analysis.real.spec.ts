@@ -36,6 +36,7 @@ async function withRealBook(check: (win: Page) => Promise<void>) {
     await win.waitForLoadState('domcontentloaded');
     await app.evaluate(({ BrowserWindow }) => { const target = BrowserWindow.getAllWindows()[0]; target?.setSize(1440, 900); target?.webContents.setZoomFactor(1); });
 
+    await win.getByRole('button',{name:'书库',exact:true}).click();
     await win.getByTestId('import-book').click();
     await win.getByTestId('choose-file').click();
     await expect(win.getByText('识别章节')).toBeVisible({ timeout: 90_000 });

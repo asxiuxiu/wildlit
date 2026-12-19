@@ -2,47 +2,6 @@
   height: 100%; display: grid; grid-template-rows: var(--title-height) minmax(0, 1fr) auto;
   background: var(--if-frame);
 }
-.topbar {
-  min-width: 0; display: flex; align-items: center; gap: 3px; padding: 0 10px;
-  font-size: 13px; color: var(--if-text-3); user-select: none; -webkit-app-region: drag;
-}
-.shell[data-platform='win32'] .topbar {
-  width: env(titlebar-area-width, calc(100% - 144px));
-}
-.shell[data-platform='darwin'] .topbar { padding-left: 84px; }
-.title-action, .brand {
-  display: inline-flex; align-items: center; justify-content: center; flex: none;
-  width: 28px; height: 27px; border-radius: 7px; color: var(--if-text-3);
-}
-.title-action:enabled:hover, .brand:hover { color: var(--if-text); background: var(--if-hover); }
-.brand { width: auto; padding-inline: 8px; margin-left: 4px; font-weight: 600; color: var(--if-text-2); }
-.topbar-divider { width: 1px; height: 13px; margin: 0 10px 0 3px; background: var(--if-border-strong); }
-.topbar-context { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.topbar-spacer { flex: 1; min-width: 8px; }
-.topbar .sync-indicator { font-size: 12px; padding-inline: 7px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.shell-body { display: flex; min-width: 0; min-height: 0; }
-.rail {
-  display: flex; flex: 0 0 var(--rail-width); width: var(--rail-width); flex-direction: column; justify-content: space-between;
-  align-items: center; padding: 10px 0; margin: 2px 0 9px; border-right: 1px solid var(--if-border);
-}
-.rail-main { display: flex; flex-direction: column; gap: 7px; }
-.rail-item {
-  display: grid; place-items: center; width: 37px; height: 37px; flex: none; padding: 0;
-  border-radius: 9px; color: var(--if-text-3);
-}
-.rail-item .ui-icon { width: 20px; height: 20px; }
-.rail-item:hover, .rail-item:focus-visible { color: var(--if-text); background: var(--if-hover); }
-.rail-item[data-active=true] { color: var(--if-text); background: var(--if-selected); }
-.rail-main .rail-item:first-child[data-active=true] path { fill: currentColor; }
-.rail-item span {
-  position: absolute; z-index: 41; left: calc(var(--rail-width) + 3px); padding: 5px 10px; pointer-events: none;
-  font-size: 12px; color: var(--if-text); border: 1px solid var(--if-border); border-radius: 8px;
-  background: var(--if-raised); box-shadow: var(--if-shadow-overlay); visibility: hidden;
-}
-.rail-item:is(:hover,:focus-visible) span { visibility: visible; transition: visibility 0s linear .25s; }
-.shell-content { background: var(--if-app); border: 1px solid var(--if-border); border-radius: 13px 0 0 13px; overflow: hidden; margin-left: 8px; }
-.shell:is([data-page=studio],[data-page=settings]) .shell-content { margin-left: 0; background: transparent; border: none; border-radius: 0; }
-.shell:is([data-page=studio],[data-page=settings],[data-page=home],[data-page=library]) .workbench-panels { padding: 0; }
 .statusbar {
   display: flex; align-items: center; gap: 16px; padding: 0 16px 0 calc(var(--rail-width) + 20px); min-height: 28px;
   font-size: 12px; white-space: nowrap; overflow: hidden; color: var(--if-text-3);
@@ -52,19 +11,57 @@
 .statusbar .ui-icon { width: 14px; height: 14px; }
 .statusbar button { height: 26px; color: var(--if-text-2); }
 .statusbar button:hover { color: var(--if-text); }
-@media (max-height: 460px), (max-width: 660px) {
-  :root { --rail-width: 44px; }
-  .rail { margin-block: 0; padding-block: 4px; }
-  .rail-main { gap: 3px; }
-  .rail-item { width: 32px; height: 32px; }
-  .rail-item .ui-icon { width: 18px; height: 18px; }
-  .shell-content { margin-left: 3px; }
-  .statusbar { padding: 0 10px; gap: 9px; font-size: 11px; }
+.shell { --rail-width:222px; --title-height:42px; }
+.shell[data-folded=true] { --rail-width:48px; }
+.shell-body { display:flex; min-width:0; min-height:0; }
+.shell-content { background:var(--if-app); overflow:hidden; }
+.shell:is([data-page=studio],[data-page=trails],[data-page=settings],[data-page=world],[data-page=worlds],[data-page=media],[data-page=library],[data-page=progress]) .workbench-panels { padding:0; }
+.topbar {
+  display:flex; min-width:0; align-items:center; gap:3px; padding-right:12px; font-size:13px; color:var(--if-text-3);
+  -webkit-app-region:drag; user-select:none; background:var(--if-app);
 }
-@media (max-width: 600px) {
-  .topbar { gap: 1px; padding-inline: 4px; }
-  .topbar-divider, .topbar-context { display: none; }
+.shell[data-platform=win32] .topbar { padding-right:calc(100% - env(titlebar-area-width, calc(100% - 144px))); }
+.rail-window-buttons { display:flex; gap:1px; align-items:center; height:100%; padding-inline:10px; min-width:var(--rail-width); flex:none; background:var(--if-frame); }
+.shell[data-platform=darwin] .rail-window-buttons { padding-left:86px; }
+.shell[data-folded=true] .rail-window-buttons { background:transparent; padding-right:0; }
+.title-action,.rail-item,.rail-line,.brand { display:flex; align-items:center; min-width:0; border-radius:7px; color:var(--if-text-2); }
+.title-action { flex:none; width:27px; height:27px; justify-content:center; }
+.title-action:disabled { opacity:.35; }
+.title-action:enabled:hover,button.topbar-context:hover,.rail-item:hover,.rail-line:hover,.desk-find button:hover { background:var(--if-hover); color:var(--if-text); }
+.topbar-context { font-size:13px; font-weight:550; color:var(--if-text); margin-left:14px; }
+.topbar-context,.topbar .sync-indicator,.rail-line > span,.desk-find span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; min-width:0; }
+.topbar-spacer,#conversation-tools { flex:1; min-width:0; }
+.topbar .sync-indicator { font-size:12px; padding-inline:6px; max-width:150px; }
+.rail { display:flex; flex-direction:column; width:var(--rail-width); flex:none; padding:8px 9px; gap:12px; overflow-y:auto; }
+.brand { margin:4px 8px 3px; gap:8px; font-size:17px; font-weight:590; color:var(--if-text); align-self:flex-start; }
+.brand img { width:23px; height:23px; }
+.brand span { font-size:10px; font-weight:500; letter-spacing:.13em; color:var(--if-text-3); }
+.rail-stack,.rail-more-items { display:flex; flex-direction:column; gap:1px; }
+.rail-item,.rail-line { width:100%; padding:0 10px; gap:10px; min-height:34px; text-align:left; font-size:13px; }
+.rail-item { color:var(--if-text); }
+.rail-item .ui-icon,.title-action .ui-icon { width:17px; height:17px; flex:none; }
+.rail-item kbd { margin-left:auto; font:11px var(--if-font-ui); color:var(--if-text-3); }
+.rail [aria-current=page] { background:var(--if-selected); color:var(--if-text); }
+.rail-recent { flex:1; min-height:84px; overflow-y:auto; scrollbar-width:thin; }
+.rail-recent > div,.rail-recent > p { padding:8px 10px; font-size:12px; color:var(--if-text-3); }
+.rail-recent > p { font-size:12px; opacity:.78; }
+.rail-line { min-height:32px; justify-content:space-between; }
+.rail-line small { white-space:nowrap; font-size:11px; flex:none; color:var(--if-text-3); }
+.rail footer { margin-top:auto; padding-top:4px; }
+.shell[data-folded=true] .rail { padding-inline:6px; }
+.shell[data-folded=true] .rail :is(.brand,.rail-recent,kbd,.rail-item span) { display:none; }
+.shell[data-folded=true] .rail-item { justify-content:center; padding:0; }
+.desk-find { display:flex; flex-direction:column; gap:6px; }
+.desk-find > * { flex:none; }
+.desk-find button { text-align:left; display:grid; gap:3px; padding:7px 10px; border-radius:7px; }
+.desk-find small { font-size:12px; color:var(--if-text-3); white-space:pre-line; overflow-wrap:anywhere; }
+@media(max-width:780px) {
+  .topbar { padding-right:5px; gap:1px; }
+  .topbar .sync-indicator { font-size:0; gap:0; max-width:24px; }
+  .shell[data-folded=false] { --rail-width:194px; }
+  .shell[data-folded=false] .rail { position:fixed; top:var(--title-height); bottom:0; left:0; z-index:26; background:var(--if-frame); box-shadow:var(--if-shadow-overlay); }
 }
-@media (max-height: 285px) {
-  .rail { overflow-y: auto; }
+@media(max-width:570px) {
+  .topbar .rail-window-buttons .title-action:nth-child(3),.topbar [data-testid=open-glossary] { display:none; }
+  .shell[data-platform=darwin] .rail-window-buttons { padding-left:76px; }
 }

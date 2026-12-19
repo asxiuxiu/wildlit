@@ -12,12 +12,12 @@ test('工作台后退与前进保留话题草稿，窄屏键盘可切换列表�
     const button = (name: string) => win.getByRole('button', { name, exact: true });
     const input = win.getByLabel('写下想法');
     const turns = win.getByTestId('studio-turn');
-    const list = win.getByRole('complementary', { name: '话题列表' });
-    const search = win.getByRole('searchbox', { name: '搜索话题' });
+    const list = win.locator('.rail-recent');
+    const search = win.getByRole('searchbox', { name: '搜索对话内容' });
     const key = (letter: string) => win.keyboard.press('ControlOrMeta+' + letter);
 
     await expect(button('后退')).toBeDisabled();
-    await button('积累').click();
+    await expect(input).toBeFocused();
     await input.fill('第一班车到站时，站台的灯还亮着。');
     await button('只记下').click();
     await expect(turns).toHaveCount(1);
@@ -27,13 +27,13 @@ test('工作台后退与前进保留话题草稿，窄屏键盘可切换列表�
     await key('f');
     await expect(search).toBeFocused();
     await search.fill('第一班车');
-    await expect(list.locator('.studio-entry')).toHaveCount(1);
+    await expect(win.getByRole('dialog').getByRole('button', {name:/第一班车/})).toHaveCount(1);
     await search.press('Enter');
     await expect(turns).toBeFocused();
     await key('f');
     await expect(search).toBeFocused();
     await search.press('Escape');
-    await expect(button('搜索话题')).toBeFocused();
+    await expect(search).toHaveCount(0);
     await key('n');
     await expect(input).toBeFocused();
     await expect(input).toHaveValue('');
@@ -45,13 +45,16 @@ test('工作台后退与前进保留话题草稿，窄屏键盘可切换列表�
     await expect(input).toHaveValue('夜班售票员的故事');
     await expect(turns).toHaveCount(0);
     await button('后退').click();
-    await button('记录').click();
+    await button('更多').click();
+    await button('最近记录').click();
     await expect(button('前进')).toBeDisabled();
     await expect(win.locator('.topbar-context')).toHaveText('记录');
-    await expect(win.getByText(/第一班车/).first()).toBeVisible();
+    await expect(win.getByText(/第一班车/).last()).toBeVisible();
     await win.mouse.move(0, 0);
     await win.screenshot({ path: join(shots, 'workspace-records.png'), scale: 'css', animations: 'disabled' });
     await button('数据与设置').click();
+    await expect(win.getByTestId('settings-page-ai')).toBeVisible();
+    await win.screenshot({ path:join(shots,'wildlit-settings.png'),scale:'css' });
     await win.getByTestId('settings-page-ai').press('ArrowDown');
     await expect(win.getByTestId('settings-page-appearance')).toBeFocused();
     await win.keyboard.press('ArrowDown');
@@ -68,10 +71,9 @@ test('工作台后退与前进保留话题草稿，窄屏键盘可切换列表�
     await button('后退').click();
     await button('后退').click();
     await expect(input).toHaveValue('她把车票在手心里折了两次。');
-    await button('话题').click();
-    await expect(list).toBeVisible();
-    await win.keyboard.press('Escape');
-    await expect(button('话题')).toBeFocused();
+    await button('展开侧栏').click();
+    await expect(button('收起侧栏')).toBeVisible();
+    await button('收起侧栏').click();
     await expect(list).toBeHidden();
     await noHorizontalOverflow(win);
   } finally { await app.close(); }

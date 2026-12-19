@@ -78,7 +78,6 @@
 .draft-fields dt { color: var(--if-text-3); white-space: nowrap; }
 .draft-fields dd { margin: 0; color: var(--if-text); }
 .draft-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
-.review-actions { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .hint-info { background: var(--if-accent-soft); color: var(--if-accent); }
 
 @media (max-width: 959px) {

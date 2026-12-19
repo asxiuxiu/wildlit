@@ -99,10 +99,10 @@ export async function startFakeModel(stepDelayMs = 350, streamDelayMs = 90): Pro
       const parsed = JSON.parse(body || '{}') as { messages?: Array<{ role: string; content?: unknown }>; stream?: boolean };
       const messages = parsed.messages ?? [];
       const system = typeof messages[0]?.content === 'string' ? messages[0].content : '';
-      if (system.includes('【墨构·')) {
+      if (system.includes('【象外·')) {
         const last = String(messages.at(-1)?.content);
-        const text = system.includes('【墨构·整理】') ? (JSON.parse(last) as { message:string }).message : last;
-        const content = system.includes('【墨构·整理】') ? JSON.stringify({
+        const text = system.includes('【象外·整理】') ? (JSON.parse(last) as { message:string }).message : last;
+        const content = system.includes('【象外·整理】') ? JSON.stringify({
           ideas: text.includes('两种解释') ? [{ kind:'possibility', body:'他在等一个约定', branch:'约定' },{ kind:'possibility',body:'他害怕回去',branch:'逃避' }] :
             [{ kind:'quote',body:text },{ kind:'question',body:'他想得到什么？' }],
           ties:[{ from:'1',to:'0',type:text.includes('两种解释') ? 'other':'from',note:'同一个动作允许不同动机' }],

@@ -1,0 +1,14 @@
+.atlas-shell { width:min(100%,800px); margin-inline:auto; padding:24px; }
+.atlas-shell header, .atlas-search, .atlas-title { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.atlas-shell h1 { font-size:17px; font-weight:600; }
+.atlas-shell h2 { font-size:14px; font-weight:500; }
+.atlas-new, .atlas-shelf { display:grid; gap:12px; margin-top:16px; }
+.atlas-shell summary { cursor:pointer; width:fit-content; margin-top:12px; color:var(--if-text-2); }
+.atlas-new > button { justify-self:start; }
+.atlas-search label { white-space:nowrap; }
+.atlas-entry { border-top:1px solid var(--if-border); padding-block:12px 4px; }
+.atlas-title { width:100%; text-align:left; }
+.atlas-title strong { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500; }
+.atlas-title span,.atlas-tabs,.atlas-empty { display:flex; flex-wrap:wrap; gap:14px; align-items:center; color:var(--if-text-3); font-size:12px; }
+.atlas-tabs:not(:empty) { margin-top:8px; }
+.atlas-tabs button:hover, .atlas-title:hover { color:var(--if-text); text-decoration:underline; }

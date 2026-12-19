@@ -18,7 +18,8 @@ if (requested === 'mac' && process.platform !== 'darwin') {
   throw new Error('macOS 安装包必须在 macOS 环境构建。');
 }
 
-const signed = process.env.INKFRAME_SIGNED_RELEASE === '1';
+const preview = requested === 'mac' && process.argv.includes('--local-preview');
+const signed = !preview && process.env.INKFRAME_SIGNED_RELEASE === '1';
 const publisher = process.env.INKFRAME_PUBLISHER?.trim();
 const targetArch = process.arch === 'arm64' ? 'arm64' : 'x64';
 if (signed && requested === 'windows' && (!publisher || !process.env.WIN_CSC_LINK || !process.env.WIN_CSC_KEY_PASSWORD)) {
@@ -29,7 +30,7 @@ if (signed && requested === 'mac' && (!publisher || !process.env.CSC_LINK || !pr
 }
 
 const root = resolve(import.meta.dirname, '..');
-const output = join(root, 'release');
+const output = preview ? join(root, 'release', 'wildlit-preview') : join(root, 'release');
 mkdirSync(output, { recursive: true });
 const stage = mkdtempSync(join(output, 'stage-'));
 const appDir = join(stage, 'app');
@@ -64,7 +65,7 @@ for (const relative of ['apps/desktop/dist', 'apps/renderer/dist']) {
   cpSync(join(root, relative), join(appDir, relative), { recursive: true });
 }
 writeFileSync(join(appDir, 'package.json'), JSON.stringify({
-  name: 'inkframe',
+  name: preview ? 'wildlit-preview' : 'inkframe',
   version,
   main: 'apps/desktop/dist/main.js',
   description: manifest.description,
@@ -86,7 +87,7 @@ function nodeLicense() {
 
 const platform = requested === 'windows'
   ? Platform.WINDOWS.createTarget(['nsis'], Arch.x64)
-  : Platform.MAC.createTarget(['dmg', 'zip'], targetArch === 'arm64' ? Arch.arm64 : Arch.x64);
+  : Platform.MAC.createTarget(preview ? ['dir'] : ['dmg', 'zip'], targetArch === 'arm64' ? Arch.arm64 : Arch.x64);
 const bundleIcon = requested === 'windows'
   ? join(root, 'apps/desktop/assets/inkframe.ico')
   : join(root, 'apps/desktop/assets/inkframe.icns');
@@ -107,8 +108,8 @@ const files = await build({
   targets: platform,
   publish: 'never',
   config: {
-    appId: 'io.github.asxiuxiu.inkframe',
-    productName: '墨构 INKFRAME',
+    appId: preview ? 'io.github.asxiuxiu.wildlit.preview' : 'io.github.asxiuxiu.inkframe',
+    productName: preview ? '象外 WILDLIT 预览版' : '墨构 INKFRAME',
     electronVersion: manifest.devDependencies.electron,
     electronDist,
     directories: { app: appDir, output },
@@ -128,7 +129,7 @@ const files = await build({
       if (requested === 'mac') chmodSync(join(resources, nodeName), 0o755);
     },
     npmRebuild: false,
-    executableName: 'InkFrame',
+    executableName: preview ? 'WildlitPreview' : 'InkFrame',
     forceCodeSigning: signed,
     publish: signed ? [{ provider: 'github', owner: 'asxiuxiu', repo: 'inkframe', releaseType: 'release' }] : null,
     ...(requested === 'windows' ? {
@@ -144,14 +145,15 @@ const files = await build({
     } : {
       mac: {
         icon: bundleIcon,
+        extendInfo: { CFBundleDisplayName: preview ? '象外 WILDLIT 预览版' : '象外 WILDLIT' },
         category: 'public.app-category.productivity',
         identity: signed ? undefined : null,
         hardenedRuntime: signed,
         gatekeeperAssess: false,
         notarize: signed,
-        target: ['dmg', 'zip'],
+        target: preview ? ['dir'] : ['dmg', 'zip'],
       },
-      dmg: { title: '墨构 INKFRAME ${version}', artifactName: artifactNames.dmg },
+      dmg: { title: '象外 WILDLIT ${version}', artifactName: artifactNames.dmg },
       artifactName: artifactNames.zip,
     }),
   },

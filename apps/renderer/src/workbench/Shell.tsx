@@ -45,7 +45,13 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
   const [compact, setCompact] = useState(() => window.innerWidth < 960);
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
   // 上下文面板不窄于 280px（交互契约 §2.4：960–1279px 时上下文 280–320px），面板库只认百分比，按可用宽度换算
-  const contentWidth = Math.max(1, viewportWidth - 56 - 32);
+  const [railOverride, override] = useState<boolean>();
+  const autoFold = viewportWidth < 940 || !!sidebar || !!inspector;
+  const folded = railOverride ?? autoFold;
+  useEffect(() => { override(undefined); },[autoFold]);
+  const activeView = useUi(s=>s.view);
+  useEffect(() => { if (viewportWidth < 780) override(undefined); },[activeView,viewportWidth]);
+  const contentWidth = Math.max(1,viewportWidth - (folded ? 48 : 222) - 32);
   const inspectorMin = Math.min(32, Math.max(19, Math.ceil((280 / contentWidth) * 100)));
   const drawer = useUi((state) => state.drawer);
   const setDrawer = useUi((state) => state.setDrawer);
@@ -146,6 +152,11 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
         }
         return;
       }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='b' && !hasSidebar) {
+        event.preventDefault();
+        override(value=>!(value ?? window.innerWidth<940));
+        return;
+      }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b' && !editable && hasSidebar) {
         event.preventDefault();
         if (window.innerWidth < 960) toggleDrawer('sidebar');
@@ -196,8 +207,8 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
   }, [drawer, hasSidebar, setDrawer]);
 
   return (
-    <div className="shell" data-page={page} data-platform={window.inkframe?.platform}>
-      <TopBar answering={layout === 'answer'} />
+    <div className="shell" data-page={page} data-folded={folded} data-platform={window.inkframe?.platform}>
+      <TopBar folded={folded} toggle={()=>override(!folded)} answering={layout === 'answer'} />
       <div className="shell-body" onClick={(event) => {
         const target = event.target as HTMLElement;
         if (compact && target.closest('.reader-panel-toggle, [data-drawer="sidebar"]')) toggleDrawer('sidebar');

@@ -19,19 +19,22 @@ test('删除历史积累与构思，取消、版本冲突、保留当前草稿�
       await button('只记下').click();
       await expect(win.getByTestId('studio-turn').last()).toContainText(text);
     };
-    await button('积累').click();
+    await button('新对话').click();
     await record('清晨的旧站台');
     const original = (await list())[0]!;
     await api(win,'PUT','/v1/topic-memory',{ enabled:true,home:false,allowed:[original.id],hidden:[] });
-    await button('＋ 新话题').click();
+    await button('新对话').click();
     await record('傍晚的末班车');
     await input().fill('还没写完的半句');
-    const trash = button('删除话题「清晨的旧站台」');
+    await win.locator('.rail-line').filter({ hasText:'清晨的旧站台' }).click();
+    await button('管理').click();
+    const trash = button('删除话题…');
     await trash.click();
     await expect(button('取消')).toBeFocused();
     await win.keyboard.press('Escape');
-    await expect(trash).toBeFocused();
-    await expect(input()).toHaveValue('还没写完的半句');
+    await expect(win.getByRole('dialog')).toHaveCount(0);
+    await expect(win.getByTestId('studio-turn')).toContainText('清晨的旧站台');
+    await button('管理').click();
     await trash.click();
     await api(win,'PUT','/v1/topics/' + original.id,{ revision:original.revision,action:{ op:'settings',title:'刚刚改过的站台' } });
     await button('确认删除').click();
@@ -41,15 +44,20 @@ test('删除历史积累与构思，取消、版本冲突、保留当前草稿�
     await button('重试删除').click();
     await expect(win.getByRole('dialog')).toHaveCount(0);
     expect((await api<{ allowed:string[] }>(win,'GET','/v1/topic-memory')).data.allowed).toEqual([]);
+    await win.locator('.rail-line').filter({ hasText:'傍晚的末班车' }).click();
     await expect(input()).toHaveValue('还没写完的半句');
     await expect(win.getByTestId('studio-turn')).toContainText('傍晚的末班车');
-    await button('构思').click();
+    await button('新对话').click();
+    await button('添加材料').click();
     await button('找旧话').click();
     await win.getByRole('dialog').getByRole('button',{ name:/傍晚的末班车/ }).click();
     await record('倒着走的钟');
-    await button('积累').click();
-    await win.locator('.studio-list .studio-entry').filter({ hasText:'傍晚的末班车' }).click();
-    await button('删除话题').click();
+    await button('展开构思').click();
+    await button('视频构思').click();
+    await expect(button('构思稿')).toBeVisible();
+    await win.locator('.rail-line').filter({ hasText:'傍晚的末班车' }).click();
+    await button('管理').click();
+    await trash.click();
     const purge = win.getByLabel(/同时清理关联摘录/);
     await expect(purge).not.toBeChecked();
     await expect(win.getByRole('dialog')).toContainText('倒着走的钟');
@@ -62,10 +70,10 @@ test('删除历史积累与构思，取消、版本冲突、保留当前草稿�
     expect(remaining).toHaveLength(1);
     expect(remaining[0]!.turns[0]!.cleared).toBe(true);
     expect(JSON.stringify(remaining)).not.toContain('傍晚的末班车');
-    await button('构思').click();
+    await win.locator('.rail-line').filter({ hasText:'倒着走的钟' }).click();
     await size(app,1100,760,1.5);
-    await button('作品').click();
-    await button('删除构思「倒着走的钟」').click();
+    await button('管理').click();
+    await button('删除构思…').click();
     await noHorizontalOverflow(win);
     await button('确认删除').click();
     await expect(win.getByRole('dialog')).toHaveCount(0);
@@ -73,7 +81,7 @@ test('删除历史积累与构思，取消、版本冲突、保留当前草稿�
     app = await launch(dir);
     win = await open(app);
     expect(await list()).toHaveLength(0);
-    await expect(win.getByRole('button',{ name:/接着上次聊|回到讨论画布/ })).toHaveCount(0);
+    await expect(win.locator('.rail-line')).toHaveCount(0);
   } finally { await app.close(); }
 });
 
@@ -83,19 +91,24 @@ test('没有模型时跨重启找回半句话，离线留下第一条构思',asy
   let app = await launch(dir);
   try {
     let win = await open(app);
-    const nav = () => win.getByRole('button',{ name:'构思',exact:true });
-    await nav().click();
+    const button = (name:string) => win.getByRole('button',{ name,exact:true });
+    await expect(button('展开构思')).toHaveCount(0);
     await win.getByLabel('写下想法').fill('雪地里有个人等了三十年');
     await expect(win.getByText(/本机草稿/)).toBeVisible();
     await app.close();
     app = await launch(dir);
     win = await open(app);
-    await nav().click();
     await expect(win.getByLabel('写下想法')).toHaveValue('雪地里有个人等了三十年');
     await expect(win.getByRole('button',{ name:'发送',exact:true })).toBeDisabled();
     await win.getByRole('button',{ name:'只记下' }).click();
     await expect(win.getByTestId('studio-turn')).toContainText('雪地里有个人等了三十年');
-    await expect(win.getByTestId('studio-board').locator('.node-card').first()).toBeVisible();
+    await expect(win.getByTestId('studio-turn')).toContainText('未调用模型');
+    await button('展开构思').click();
+    await button('小说构思').click();
+    await expect(win.getByLabel('写下想法')).toHaveValue(/正文留给我写/);
+    await win.getByLabel('写下想法').fill('第一章只给脚印，不交代谁在等。');
+    await button('只记下').click();
+    await expect(win.getByTestId('studio-turn')).toHaveCount(2);
     await win.screenshot({ path:join(shots,'studio-offline.png'),scale:'css' });
     await size(app,1100,760,2);
     await win.getByRole('button',{ name:/画布 ·/ }).click();
@@ -116,10 +129,12 @@ test('积累默认直接聊天，回车发送、换行和输入法互不干扰�
   try {
     const models = ['fake-model','other-chat','test-a','test-b','test-c','test-d','test-e'].map(id => ({ id,displayName:id,contextWindow:null }));
     expect((await api(win,'PATCH','/v1/sources/' + prepared.sourceId,{ models })).status).toBe(200);
-    await win.getByRole('button',{ name:'积累',exact:true }).click();
+    await win.getByRole('button',{ name:'新对话',exact:true }).click();
     const input = win.getByLabel('写下想法');
     const turns = win.getByTestId('studio-turn');
+    await win.getByRole('button',{name:'添加材料',exact:true}).click();
     await expect(win.getByLabel('自动整理')).not.toBeChecked();
+    await win.keyboard.press('Escape');
     await expect(switcher()).toContainText('fake-model');
     await input.fill('今天挺累的。');
     await input.press('Shift+Enter');
@@ -137,13 +152,13 @@ test('积累默认直接聊天，回车发送、换行和输入法互不干扰�
     await expect(input).toHaveValue('今天挺累的。\n还好下班了。');
     await input.press('Enter');
     await expect(turns).toHaveCount(1);
-    await expect(turns.first()).toContainText('AI · other-chat');
+    await expect(turns.first().locator('.studio-answer small').first()).toHaveAttribute('title','other-chat');
     await expect(win.getByTestId('studio-board')).toHaveCount(0);
     expect((await api(win,'GET','/v1/settings/default-model')).data).toEqual({ sourceId:prepared.sourceId,modelId:'fake-model' });
     await app.close();
     app = await launch(prepared.dataDir);
     win = await open(app);
-    await win.getByRole('button',{ name:/接着上次聊/ }).click();
+    await win.locator('.rail-line').first().click();
     await expect(switcher()).toContainText('other-chat');
     await size(app,1100,760,1.5);
     await switcher().click();
@@ -151,7 +166,7 @@ test('积累默认直接聊天，回车发送、换行和输入法互不干扰�
     await expect(switcher()).toContainText('fake-model');
     await win.getByLabel('写下想法').fill('明天终于能睡个懒觉了。');
     await win.getByLabel('写下想法').press('Control+Enter');
-    await expect(win.getByTestId('studio-turn').last()).toContainText('AI · fake-model');
+    await expect(win.getByTestId('studio-turn').last().locator('.studio-answer small').first()).toHaveAttribute('title','fake-model');
     await noHorizontalOverflow(win);
     await win.screenshot({ path:join(shots,'studio-chat-compact.png'),scale:'css' });
   } finally { await app.close(); await prepared.model.close(); }
@@ -165,7 +180,7 @@ test('对话角色保留草稿，支持借用设定、改名和删除，重启�
   const input = () => win.getByLabel('写下想法');
   const answers = () => win.locator('.studio-answer > b');
   try {
-    await button('积累').click();
+    await button('新对话').click();
     await expect(picker()).toContainText('墨团');
     await input().fill('今天路过了一家便利店。');
     await picker().click();
@@ -198,7 +213,7 @@ test('对话角色保留草稿，支持借用设定、改名和删除，重启�
     await app.close();
     app = await launch(prepared.dataDir);
     win = await open(app);
-    await win.getByRole('button',{ name:/接着上次聊/ }).click();
+    await win.locator('.rail-line').first().click();
     await expect(picker()).toContainText('小潮');
     await size(app,1100,760,1.5);
     await picker().click();
@@ -231,7 +246,7 @@ test('回复后联想，按选中轮次接话，保留草稿与暂停状态',asy
   const input = win.getByLabel('写下想法');
   const turns = win.getByTestId('studio-turn');
   try {
-    await button('积累').click();
+    await button('新对话').click();
     await expect(win.getByLabel('交流方式')).toHaveCount(0);
     await input.fill('手机响了，他把屏幕扣过去。');
     await button('发送').click();
@@ -244,6 +259,8 @@ test('回复后联想，按选中轮次接话，保留草稿与暂停状态',asy
     await link.focus();
     await win.keyboard.press('Enter');
     await expect(button('文学名著')).toBeVisible();
+    await expect(button('游戏体验')).toBeVisible();
+    await expect(button('试两种感觉')).toBeVisible();
     await win.screenshot({ path:join(shots,'studio-associations.png'),scale:'css' });
     const trigger = (await link.boundingBox())!;
     const popup = (await win.getByRole('group',{ name:'从这条回复联想' }).boundingBox())!;
@@ -253,6 +270,11 @@ test('回复后联想，按选中轮次接话，保留草稿与暂停状态',asy
     await expect(link).toBeFocused();
     await expect(input).toHaveValue('只说一个。');
     await size(app,1100,760,1.5);
+    await link.click();
+    await button('试两种感觉').click();
+    await expect(input).toHaveValue(/^只说一个。\n.*只换一个细节/);
+    await expect(turns).toHaveCount(2);
+    await input.fill('只说一个。');
     await link.click();
     await expect(button('影视作品')).toBeInViewport({ ratio:1 });
     await noHorizontalOverflow(win);
@@ -271,8 +293,12 @@ test('回复后联想，按选中轮次接话，保留草稿与暂停状态',asy
     await button('发送').click();
     await expect(turns).toHaveCount(3);
     await expect(turns.last()).toContainText('你还记得他先看了一眼');
+    await button('添加材料').click();
     await button('退出只聊聊').click();
+    await win.keyboard.press('Escape');
+    await win.getByRole('button',{name:'添加材料',exact:true}).click();
     await expect(win.getByLabel('自动整理')).not.toBeChecked();
+    await win.keyboard.press('Escape');
     const topic = (await api<Topic[]>(win,'GET','/v1/topics')).data[0]!;
     expect(topic.turns[2]!.replyTo).toBe(topic.turns[0]!.id);
     expect(topic.turns[2]!.organize).toBe(false);
@@ -284,17 +310,31 @@ test('回复后联想，按选中轮次接话，保留草稿与暂停状态',asy
   } finally { await app.close(); await model.close(); }
 });
 
-test('积累随口聊，暂停整理，回原话，带入构思，保留两个分支',async () => {
+test('先随口聊，按需整理，两次从同一处重新想，分支和草稿互不覆盖',async () => {
   const { app,win,model } = await prepareAnalyzed('studio');
   const button = (name:string) => win.getByRole('button',{ name,exact:true });
   const input = win.getByLabel('写下想法');
   const board = win.getByTestId('studio-board');
+  const turns = win.getByTestId('studio-turn');
+  const scope = win.getByLabel('讨论范围');
+  async function fork(name:string) {
+    await turns.first().getByRole('button',{name:'从这里分岔'}).click();
+    await win.getByLabel('分支名称').fill(name);
+    await button('沿新分支继续').click();
+    await expect(scope).toHaveValue(name);
+    await expect(turns).toHaveCount(1);
+    await expect(input).toHaveValue('');
+  }
   try {
-    await button('积累').click();
+    await button('新对话').click();
+    await expect(button('展开构思')).toHaveCount(0);
     await win.screenshot({ path:join(shots,'studio-start.png'),scale:'css' });
+    await button('添加材料').click();
     await win.getByLabel('自动整理').check();
+    await win.keyboard.press('Escape');
     await input.fill('手机一直响，他看了一眼，把它扣过去。');
     await button('发送').click();
+    await win.getByRole('button',{name:/^画布 ·/}).click();
     await expect(board).toContainText('他想得到什么？');
     await expect(board).toContainText('同一个动作允许不同动机');
     await input.fill('先别分析了，陪我聊聊。');
@@ -302,31 +342,35 @@ test('积累随口聊，暂停整理，回原话，带入构思，保留两个�
     await expect(win.getByRole('dialog')).toContainText('你还记得他先看了一眼');
     await button('回到输入').click();
     await button('发送').click();
-    await expect(win.getByTestId('studio-turn').last()).toContainText('好，先陪你坐一会儿。');
-    await expect(button('只聊聊 · 恢复整理')).toBeVisible();
-    await win.getByRole('button',{ name:/回到第 1 轮原话/ }).click();
-    await expect(win.getByTestId('studio-turn').first()).toBeFocused();
+    await expect(turns.last()).toContainText('好，先陪你坐一会儿。');
+    await button('添加材料').click();
+    await button('只聊聊 · 恢复整理').click();
+    await win.keyboard.press('Escape');
+    await win.getByRole('button',{ name:/回到第 1 轮原话/ }).first().click();
+    await expect(turns.first()).toBeFocused();
     await win.screenshot({ path:join(shots,'studio-talk.png'),scale:'css' });
-    await board.getByRole('button',{ name:/手机一直响/ }).first().click();
-    await button('留下').click();
-    await button('带入构思').click();
-    await button('带上这条摘录').click();
-    await input.fill('我有两种解释，他在等一个约定，也可能只是害怕回去。');
-    await button('发送').click();
-    await expect(board).toContainText('他害怕回去');
-    await win.getByLabel('画布视图').selectOption('compare');
-    await expect(board).toContainText('他在等一个约定');
-    await expect(board).toContainText('他害怕回去');
-    await win.screenshot({ path:join(shots,'studio-branches.png'),scale:'css' });
-    await win.getByLabel('讨论范围').selectOption('约定');
+    await fork('约定');
+    await input.fill('他在等一个约定。');
+    await button('只记下').click();
+    await expect(turns).toHaveCount(2);
     await input.fill('仅甲分支的草稿');
-    await win.getByLabel('讨论范围').selectOption('逃避');
-    await expect(input).toHaveValue('');
-    await win.getByLabel('讨论范围').selectOption('约定');
+    await fork('逃避');
+    await input.fill('他可能只是害怕回去。');
+    await button('只记下').click();
+    await expect(turns).toHaveCount(2);
+    await expect(turns.last()).toContainText('害怕回去');
+    await win.screenshot({ path:join(shots,'studio-branches.png'),scale:'css' });
+    await scope.selectOption('约定');
+    await expect(turns.last()).toContainText('等一个约定');
     await expect(input).toHaveValue('仅甲分支的草稿');
+    await scope.selectOption('');
+    await expect(turns.last()).toContainText('好，先陪你坐一会儿。');
     const data = (await api<Topic[]>(win,'GET','/v1/topics')).data;
-    expect(data).toHaveLength(2);
-    expect(data.find(t => t.purpose === 'plan')?.ideas.every(i => i.state !== 'decided')).toBe(true);
+    expect(data).toHaveLength(1);
+    const topic=data[0]!;
+    expect(topic.purpose).toBe('plan');
+    expect(topic.ideas.every(i => i.state !== 'decided')).toBe(true);
+    expect(topic.forks?.map(f=>f.turnId)).toEqual([topic.turns[0]!.id,topic.turns[0]!.id]);
   } finally { await app.close(); await model.close(); }
 });
 
@@ -353,6 +397,7 @@ test('选区进入积累，画布来源回到原文并返回原分支，重启�
     await input.fill('这一段为什么用声音写场所？');
     await button('发送').click();
     const board = win.getByTestId('studio-board');
+    await win.getByRole('button',{name:/^画布 ·/}).click();
     await board.locator('.studio-entry').filter({ hasText: '第1章' }).click();
     await win.getByLabel('画布视图').selectOption('list');
     await board.getByRole('button', { name: '查看来源', exact: true }).click();
@@ -367,7 +412,7 @@ test('选区进入积累，画布来源回到原文并返回原分支，重启�
     await app.close();
     app = await launch(prepared.dataDir);
     win = await open(app);
-    await win.getByRole('button', { name: /接着上次聊/ }).click();
+    await win.locator('.rail-line').first().click();
     await expect(win.getByLabel('写下想法')).toBeVisible();
     await expect(win.getByLabel('画布视图')).toHaveValue('list');
     await expect(win.getByTestId('studio-board').locator('.studio-entry[aria-current=true]')).toContainText('第1章');

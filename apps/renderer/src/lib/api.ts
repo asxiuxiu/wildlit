@@ -1,4 +1,5 @@
-import type { SaveLens, Topic, TopicAction, TopicMemory, TopicPersonas, TopicPreview, TopicRequest, TopicSource, TopicStart } from '@inkframe/shared';
+import type { GenerateMedia, MediaAsset, MediaProfile, SaveMediaProfile } from '@inkframe/shared';
+import type { SaveLens, InspectReferences, StudioReference, Topic, TopicAction, TopicMemory, TopicPersonas, TopicPreview, TopicRequest, TopicSource, TopicStart } from '@inkframe/shared';
 import type {
   Reflection, ReflectionInput, ReflectionDetail, Material, MaterialKind, PassageInput, PassageLocation, Dialogue, DialogueInput,
   BackupSummary,
@@ -53,6 +54,7 @@ import type {
   SearchHit,
   Settings,
   SettingsPatch,
+  SourceCreate,
   SourceSummary,
   SourceTestResponse,
   ViewState,
@@ -124,7 +126,7 @@ export function getHandshake(): Handshake {
   return handshake;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function requestResponse(path: string, init?: RequestInit): Promise<Response> {
   const { port, token } = getHandshake();
   let response: Response;
   try {
@@ -137,6 +139,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       },
     });
   } catch {
+    init?.signal?.throwIfAborted();
     throw new ApiError('SERVICE_DOWN', '本地服务已停止，请点击重启');
   }
 
@@ -155,6 +158,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     );
   }
 
+  return response;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await requestResponse(path, init);
   if (response.status === 204) return null as T;
   const text = await response.text();
   return (text ? JSON.parse(text) : null) as T;
@@ -198,6 +206,7 @@ export const api = {
   stopBookOutline: (id: string) => request(`/v1/books/${encodeURIComponent(id)}/outline/stop`, { method: 'POST' }),
   getOutlineStage: (id: string, from: number, to: number) => request<{ analysis: import('@inkframe/shared').OutlineStage; stale: boolean } | null>(`/v1/books/${encodeURIComponent(id)}/outline/stage?from=${from}&to=${to}`),
   analyzeOutlineStage: (id: string, from: number, to: number) => request(`/v1/books/${encodeURIComponent(id)}/outline/stage`, { method: 'POST', body: JSON.stringify({ from, to }) }),
+  createWorld: (input: import('@inkframe/shared').CreateWorld) => request<Topic>('/v1/worlds', json('POST', input)),
   topics: () => request<Topic[]>('/v1/topics'),
   startTurn: (input: TopicStart) => request<Topic>('/v1/topics', json('POST', input)),
   previewTurn: (input: TopicStart) => request<TopicPreview>('/v1/topics/preview', json('POST', input)),
@@ -207,6 +216,23 @@ export const api = {
   saveTopicPersonas: (data: TopicPersonas) => request<TopicPersonas>('/v1/topic-personas',json('PUT',data)),
   runTopic: (id: string, input: TopicRequest, signal: AbortSignal) => request<Topic>('/v1/topics/' + id + '/model', { ...json('POST', input), signal }),
   deleteTopic: (topic: Topic, purge: boolean) => request<{ ok: true }>('/v1/topics/' + topic.id + '?revision=' + topic.revision + '&purge=' + (purge ? 'yes' : 'no'), { method: 'DELETE' }),
+  inspectReferences: (id: string, input: InspectReferences, signal: AbortSignal) =>
+    request<{ answer:string }>('/v1/topics/' + id + '/references/inspect', { ...json('POST', input),signal }),
+  studioReferences: (id: string) => request<StudioReference[]>('/v1/topics/' + id + '/references'),
+  saveStudioReference: (id: string, item: StudioReference) => request<StudioReference>('/v1/topics/' + id + '/references', json('PUT', item)),
+  deleteStudioReference: (id: string, item: StudioReference) =>
+    request<{ ok: true }>(`/v1/topics/${id}/references/${item.id}?revision=${item.revision}`, { method:'DELETE' }),
+  mediaProfiles: () => request<MediaProfile[]>('/v1/media-profiles'),
+  saveMediaProfile: (input: SaveMediaProfile) => request<MediaProfile>('/v1/media-profiles', json('PUT', input)),
+  deleteMediaProfile: (profile: MediaProfile) =>
+    request<{ ok:true }>(`/v1/media-profiles/${profile.id}?revision=${profile.revision}`, { method:'DELETE' }),
+  mediaAssets: (topicId: string) => request<MediaAsset[]>(`/v1/topics/${topicId}/media`),
+  generateMedia: (topicId: string, input: GenerateMedia, signal: AbortSignal) =>
+    request<MediaAsset>(`/v1/topics/${topicId}/media`, { ...json('POST', input), signal }),
+  mediaBlob: async (topicId: string, assetId: string, signal?: AbortSignal) =>
+    (await requestResponse(`/v1/topics/${topicId}/media/${assetId}`, { signal })).blob(),
+  deleteMediaAsset: (topicId: string, assetId: string) =>
+    request<{ ok:true }>(`/v1/topics/${topicId}/media/${assetId}`, { method:'DELETE' }),
   topicMemory: () => request<TopicMemory>('/v1/topic-memory'),
   saveTopicMemory: (memory: TopicMemory) => request<TopicMemory>('/v1/topic-memory', json('PUT', memory)),
   listReflections: (limit?: number) => request<Reflection[]>('/v1/reflections' + (limit ? '?limit=' + limit : '')),
@@ -275,7 +301,7 @@ export const api = {
 
   listSources: () => request<SourceSummary[]>('/v1/sources'),
 
-  createSource: (input: { name: string; protocol: string; baseUrl: string; apiKey: string; models: SourceSummary['models'] }) =>
+  createSource: (input: SourceCreate) =>
     request<{ id: string }>('/v1/sources', { method: 'POST', body: JSON.stringify(input) }),
 
   patchSource: (id: string, patch: { name?: string; baseUrl?: string; apiKey?: string; models?: SourceSummary['models'] }) =>

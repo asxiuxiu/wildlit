@@ -3,10 +3,16 @@ import { useQuery } from '@tanstack/react-query';
 import type { Material, Topic, TopicAction, TopicSource, TopicStart, TopicTurn } from '@inkframe/shared';
 import { TopicModel, type TopicModelState } from './TopicModel';
 import { TopicPersona, type TopicPersonaState } from './TopicPersona';
-import { PERSONA_EXAMPLE } from '@inkframe/shared';
+import { OriginLine, OriginPicker } from './Origin';
+import { TopicOriginSchema, type TopicOrigin } from '@inkframe/shared';
+import { GuideControl, Fork, approaches } from './Guide';
+import { KeepReply } from './KeepReply';
+import type { Guide } from '../store';
+import { requestedGuide, pathTurns, BRIEF_GUIDANCE, PERSONA_EXAMPLE } from '@inkframe/shared';
 import { Associations } from './Associations';
 import { NewsInput, NewsMenu, newsNotice, NewsSources, RetryReply } from './TopicNews';
 import { Transcript } from './Transcript';
+import { RecalledSources, RecallPreview, RecallSettings } from './Recall';
 import { Icon } from '../workbench/Icon';
 import { CopyButton, isChatSubmit, SendButton } from '../components/DiscussionControls';
 import { MaterialPicker } from '../collection/Materials';
@@ -20,6 +26,8 @@ import '../styles/talk.css';
 const newsMiss = { empty:'未找到相关报道', offline:'暂时连不上新闻搜索', unreadable:'没能读到报道正文' };
 
 interface Props {
+  previousDraft:boolean;
+  guide?: Guide; switchGuide:(next?:Guide)=>Promise<void>; fork:(turnId:string,name:string)=>Promise<void>;
   personas: TopicPersonaState;
   autoNews: boolean; changeAutoNews: (value: boolean) => void;
   running: boolean;
@@ -38,24 +46,53 @@ export function Talk(props: Props) {
   const positions = useMemo(() => new Map(topic?.turns.map((t,i) => [t.id,i + 1])),[topic?.turns]);
   const undoable = useMemo(() => new Set(topic?.ideas.filter(i => !i.touched).map(i => i.batch)),[topic?.ideas]);
   const replyIndex = positions.get(replyTo);
-  const [only, limit] = useState(false);
+  const [onlyOverride, limit] = useState<boolean>();
+  const brief = message.includes(BRIEF_GUIDANCE);
+  const only = onlyOverride ?? (brief && !replyTo);
+  useEffect(() => { if (brief) limit(undefined); },[brief]);
   const [from, start] = useState('');
   const [exclude, omit] = useState<string[]>([]);
   const [organize, arrange] = useState(() => {
     const preference = readLocal(base + ':organize');
-    return preference ? preference === 'yes' : purpose === 'plan';
+    return preference === 'yes';
   });
   useEffect(() => {
     if (topic) storeLocal(base + ':organize',organize ? 'yes' : 'no');
   },[base,organize,topic]);
   const [preview, expand] = useState(false);
+  const [recallSettings, manageRecall] = useState(false);
+  const skipKey = base + ':skip-recall:' + branch;
+  const [skipped, skip] = useState(() => readLocal(skipKey) === 'yes');
+  function skipRecall(value:boolean) {
+    skip(value);
+    if (!storeLocal(skipKey,value ? 'yes' : '')) {
+      useUi.getState().showToast({ message:'本轮选择未能暂存，离开后请重新核对回想范围。' });
+    }
+  }
   const [picking, pick] = useState<'materials'|'topics'>();
   const [q, search] = useState('');
   const [clip, mark] = useState<{ turn: TopicTurn; body: string; speaker: 'ai'|'author' }>();
+  const [keep, setKeep] = useState<typeof clip>();
+  const [fork, setFork] = useState('');
+  const menu = useRef<HTMLDivElement>(null);
   const [hidden, hide] = useState('');
   const [sending, setSending] = useState<TopicStart | TopicTurn>();
   const composer = useRef<HTMLTextAreaElement>(null);
   const keywords = useRef<HTMLInputElement>(null);
+  const originKey = base+':origin:'+branch;
+  const [origin,setOrigin] = useState<TopicOrigin>();
+  const [editingOrigin,editOrigin] = useState(false);
+  useLayoutEffect(()=>{
+    const draft=readLocal(originKey);
+    try { setOrigin(draft ? TopicOriginSchema.parse(JSON.parse(draft)) : undefined); }
+    catch { setOrigin(undefined); }
+  },[originKey,props.cycle]);
+  function updateOrigin(value?:TopicOrigin) {
+    setOrigin(value);
+    if (!storeLocal(originKey,value ? JSON.stringify(value) : '')) {
+      useUi.getState().showToast({message:'出处暂存失败。离开前请先保存这一轮。'});
+    }
+  }
   const newsKey = base + ':news:' + branch;
   const [newsQuery, setNewsQuery] = useState(() => readLocal(newsKey) || undefined);
   const searching = newsQuery !== undefined;
@@ -74,21 +111,29 @@ export function Talk(props: Props) {
   const memory = useMemory().data;
   const plan = purpose === 'plan';
   const paused = topic?.paused;
-  const turns = topic?.turns.filter(turn => turn.branch === branch || (!branch && !turn.branch)) ?? [];
+  const recallCount = !plan && memory?.recall?.length ? topics.filter(t =>
+    t.purpose === 'collect' && t.id !== id && !t.archived && !t.paused && memory.recall?.includes(t.id)).length : 0;
+  const recallReason = searching || autoNews ? '查新闻时暂停回想。' :
+    paused || props.guide || branch || topic?.archived ? '仅在普通随聊时回想。' :
+    sources.length || replyTo || only || from || focus || exclude.length ? '本轮已限定材料或对话范围，暂停回想。' : '';
+  const recall = recallCount > 0 && !skipped && !recallReason;
+  const turns = topic ? pathTurns(topic,branch).filter(t=>!t.studioNote) : [];
   const scrollKey = base + ':scroll:' + branch;
   const last = turns.at(-1);
   const saving = sending && 'turnId' in sending && last?.id !== sending.turnId;
   const running = props.running;
-  const clue = !paused && reminder(topics,memory,message || last?.message || '',topic);
-  const active = topic?.turns.filter(t => !t.excluded && t.branch === branch && !t.sources.length && (!t.chat || t.answer)) ?? [];
+  const clue = !paused && reminder(topics,memory,message || last?.message || '',topic,!topic);
+  const active = turns.filter(t => !t.excluded && !t.cleared && !t.sources.length && (!t.chat || t.answer));
   const [turnId, nextTurn] = useState(() => crypto.randomUUID());
-  const input: TopicStart = { id, purpose, revision:topic?.revision ?? 0, turnId, message, branch, mode:'follow', chat:true, ...(replyTo ? { replyTo } : {}),
-    sources, only, organize:!!(!paused && organize), exclude, ...(focus ? { focus } : {}), ...(from ? { from } : {}), ...(planId ? { planId } : {}) };
-  const range = useQuery({ queryKey:['topic-preview',id,input.revision,branch,focus,replyTo,from,only,input.organize,exclude,sources.map(sourceKey),preview ? message : ''],
+  const input: TopicStart = { id, purpose, guide:props.guide, origin, revision:topic?.revision ?? 0, turnId, message, branch, mode:'follow', chat:true, ...(replyTo ? { replyTo } : {}),
+    sources, only, organize:!!(!paused && organize), exclude, ...(focus ? { focus } : {}), ...(from ? { from } : {}), ...(planId ? { planId } : {}), ...(recall ? { recall:true } : {}) };
+  const range = useQuery({ queryKey:['topic-preview',id,props.guide,input.revision,branch,focus,replyTo,from,only,input.organize,exclude,sources.map(sourceKey),preview ? message : '',
+    recall ? topics.filter(t => memory?.recall?.includes(t.id)).map(t => [t.id,t.revision]) : null],
     enabled:preview && !!message.trim(), gcTime:0, retry:false, queryFn:() => api.previewTurn(input) });
   useEffect(() => {
-    nextTurn(crypto.randomUUID()); limit(false); start(''); omit([]); expand(false);
+    nextTurn(crypto.randomUUID()); limit(undefined); start(''); omit([]); expand(false);
     setNewsQuery(readLocal(newsKey) || undefined);
+    skip(readLocal(skipKey) === 'yes');
   },[props.cycle]);
   useLayoutEffect(() => {
     if (!last) focusInput();
@@ -108,10 +153,10 @@ export function Talk(props: Props) {
     try { await send(item,task,'turnId' in item ? (item.chat ? newsQuery?.trim() : undefined) : retryNews); }
     finally { setSending(undefined); }
   }
-  const selected = (turn: TopicTurn, speaker: 'author'|'ai') => {
+  const selected = (turn: TopicTurn, speaker: 'author'|'ai', save=mark) => {
     const body = speaker === 'ai' ? turn.answer! : turn.message;
     const part = window.getSelection()?.toString().trim();
-    mark({ turn, speaker, body:part && body.includes(part) ? part : body.slice(0,6000) });
+    save({ turn, speaker, body:part && body.includes(part) ? part : body.slice(0,6000) });
   };
   function add(item: TopicSource) {
     if (sources.length < 5 && !sources.some(s => sourceKey(item) === sourceKey(s))) attach([...sources,item]);
@@ -119,7 +164,8 @@ export function Talk(props: Props) {
   const oldMessages = picking === 'topics' ? topics.filter(t => t.id !== id)
     .flatMap(t => [...t.turns.filter(r => !r.cleared), ...t.ideas.filter(i => i.state === 'kept' || i.state === 'decided')].map(item => citation(t,item)))
     .filter(s => (s.title + s.excerpt).includes(q) && !sources.some(source => sourceKey(source) === sourceKey(s))) : [];
-  const scopeLabel = '本轮范围 · ' + (only ? '仅本轮' : from || exclude.length ? '自定义' : '本话题') + (sources.length ? ' · 摘录 ' + sources.length : '');
+  const scopeLabel = '本轮范围 · ' + (only ? '仅本轮' : from || exclude.length ? '自定义' : '本话题') + (sources.length ? ' · 摘录 ' + sources.length : '') +
+    (recall ? ' · 允许跨话题回想' : '');
   const blocked = (turn: TopicTurn) => only || exclude.includes(turn.id) ? '本轮范围已排除这条回复，可在「本轮范围」调整。'
     : replyTo && replyTo !== turn.id ? '请先移除输入框中已选的回复。' : '';
   const replyBlocked = (turn: TopicTurn) => turn.sources.length ? '含一次性摘录，这轮回复不能再次发送。'
@@ -127,7 +173,7 @@ export function Talk(props: Props) {
   return <>
     <div className={'studio-chat' + (!last ? ' is-empty' : '')}>
       {!last ? <div className="studio-welcome">
-        <h2>{branch ? '这一种可能，让你想到什么？' : plan ? '故事里，哪一幕先出现了？' : '今天想聊点什么？'}</h2>
+        <h2>{branch ? '这一种可能，让你想到什么？' : plan ? '你脑海里，最先出现了什么？' : '今天想聊点什么？'}</h2>
       </div> : <Transcript key={scrollKey} scrollKey={scrollKey} last={last} target={props.target}
         question={(turnId, body) => {
           const turn = turns.find(t => t.id === turnId);
@@ -147,20 +193,33 @@ export function Talk(props: Props) {
           const position = positions.get(turn.id);
           const linked = turn.replyTo && positions.get(turn.replyTo);
           const reason = replyBlocked(turn);
+          const available = !turn.cleared && !turn.excluded;
+          const allowed = (plan || requestedGuide(turn)) && available && !turn.sources.length && !topic?.ideas.some(i=>i.blocked && i.turns.includes(turn.id));
+          const branchAction = available && <button className="fork-turn" disabled={!!busy} title="从这里分岔" aria-label="从这里分岔" onClick={()=>setFork(turn.id)}><Icon name="trail"/></button>;
           const retry = !busy && turn.chat && !turn.cleared && !turn.excluded && (!turn.answer || !turn.done);
           const undo = turn.done && turn.organize && undoable.has(turn.id);
+          const passage = !turn.chat && !turn.excluded && turn.sources.length === 1 && turn.sources[0]?.kind === 'passage' ? turn.sources[0] : undefined;
           return <article className="studio-turn" key={turn.id} id={'turn-' + turn.id} data-turn={turn.id} aria-label={'第 ' + position + ' 轮'} tabIndex={-1} data-testid="studio-turn">
             <div className="studio-author" role="group" aria-label="我">
               <div className="studio-bubble">
                 {linked && <button className="studio-link" onClick={() => props.inspect(turn.replyTo!)}>
                   <Icon name="reply" />接着第 {linked} 轮回复
                 </button>}
+                {turn.origin && <OriginLine origin={turn.origin}/>}
                 <p data-speaker="author">{turn.message}</p>
                 {turn.sources.map(item => <details key={sourceKey(item)}><summary>{item.attribution} · {item.title}</summary><blockquote>{item.excerpt}</blockquote></details>)}
               </div>
               <div className="studio-author-tools studio-message-tools">
                 {turn.cleared ? <span>关联摘录与派生内容已清理</span> : <>
                   {turn.sources.length > 0 && <span>含一次性摘录，后续整轮不发送</span>}
+                  {passage && <button disabled={!!busy || sources.length >= 5 || !!replyTo || message.length + turn.message.length + (message ? 1 : 0) > 6000 ||
+                    sources.some(item => sourceKey(item) === sourceKey(passage))}
+                    title="将这一段原文和你的念头加入草稿，确认后再发送"
+                    onClick={() => {
+                      add(passage);
+                      write([message,turn.message].filter(Boolean).join('\n'));
+                      requestAnimationFrame(focusInput);
+                    }}>带上原文和念头</button>}
                   {!turn.chat && <span>已记下 · 未调用模型</span>}
                   {turn.correction && <span>更正</span>}
                   <button className={turn.excluded ? '' : 'studio-hover-action'} disabled={!!busy}
@@ -170,12 +229,16 @@ export function Talk(props: Props) {
                   {new Date(turn.at).toLocaleTimeString([], { hour:'2-digit',minute:'2-digit' })}
                 </time>
                 <button className="studio-hover-action" aria-label="留下原话" title="留下原话" onClick={() => selected(turn,'author')}><Icon name="bookmark" /></button>
+                {!turn.answer && branchAction}
+                {allowed && <button aria-label="原话留到构思稿" title="原话留到构思稿" disabled={!!busy} onClick={()=>selected(turn,'author',setKeep)}><Icon name="note"/></button>}
                 <CopyButton text={turn.message} label="复制原话" />
               </div>
             </div>
             {turn.answer && <div className="studio-answer">
-              <b>{turn.personaName ?? '墨团'} <small title={turn.model}>AI · {turn.model}</small></b>
+              <b>{turn.personaName ?? '墨团'} <small title={turn.model}>AI</small></b>
               <p data-speaker="ai">{turn.answer}</p>
+              {!!turn.recalled?.length && !turn.cleared && !turn.excluded &&
+                <RecalledSources refs={turn.recalled} topics={topics} memory={memory}/>}
               {!turn.answer.includes('未核对原文') && ((!turn.news && !turn.newsFrom && /《.+》/.test(turn.answer)) || turn.mode === 'reading' || turn.mode === 'books') && <small className="meta">库外联想 · 未核对原文</small>}
               {turn.news ? <NewsSources news={turn.news} topicId={id} turnId={turn.id} /> :
                 turn.newsMiss ? <small className="meta">{newsMiss[turn.newsMiss]} · 本轮未引用新报道</small> :
@@ -187,6 +250,8 @@ export function Talk(props: Props) {
                 <button aria-label="回复" title={reason || '针对这条回复继续聊'} disabled={!!busy || !!reason}
                   onClick={() => { write(message,turn.id); focusInput(); }}><Icon name="reply" /></button>
                 <button aria-label="留一句" title="留下原句" onClick={() => selected(turn,'ai')}><Icon name="bookmark" /></button>
+                {branchAction}
+                {allowed && <button disabled={!!busy} onClick={()=>selected(turn,'ai',setKeep)}>留到构思稿</button>}
                 <Associations turn={turn} busy={!!busy} draft={message} automatic={autoNews && !sources.length && !searching} blocked={blocked(turn)} choose={(value,news) => {
                   write(value,turn.id);
                   if (news !== undefined) prepareNews(news);
@@ -215,7 +280,10 @@ export function Talk(props: Props) {
         </div>}
         {busy && <div className="studio-progress" role="status">{busy}…</div>}
         <div className="studio-box">
-          {(replyTo || !!sources.length) && <div className="studio-chips">
+          {(origin || replyTo || !!sources.length) && <div className="studio-chips">
+            {origin && <button aria-label="编辑出处" title="编辑出处" disabled={!!busy} onClick={()=>editOrigin(true)}>
+              <Icon name="paperclip"/><span>{origin.title}</span>
+            </button>}
             {replyTo && <button disabled={!!busy} aria-label="移除回复引用" title="移除回复引用" onClick={() => { write(message,''); focusInput(); }}>
               <Icon name="reply" /><span>{replyIndex ? '接着第 ' + replyIndex + ' 轮回复' : '原回复不可用'}</span><Icon name="close" />
             </button>}
@@ -226,7 +294,7 @@ export function Talk(props: Props) {
           </div>}
           {searching && <NewsInput query={newsQuery} change={changeNews} inputRef={keywords} next={focusInput} cancel={cancelNews} disabled={!!busy} automatic={autoNews && !sources.length} />}
           <textarea id="studio-input" ref={composer} rows={1} aria-label="写下想法"
-            placeholder={searching ? '想结合这些报道聊点什么？' : last ? '接着聊…' : plan ? '写下一个场景、人物或还没想好的情节…' : '随手记下一个细节，或问个问题…'}
+            placeholder={searching ? '想结合这些报道聊点什么？' : props.guide ? approaches[props.guide].hint+'…' : last ? '接着聊…' : '读到的一句话，今天遇见的事…'}
             maxLength={6000} value={message} readOnly={!!saving} onChange={e => write(e.target.value)}
             onKeyDown={e => {
               if (e.key === 'Escape' && running && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) {
@@ -239,23 +307,36 @@ export function Talk(props: Props) {
             }} />
           <div className="studio-toolbar">
             <div className="studio-tools">
-              <button aria-label="找材料" title="找材料" disabled={!!busy || sources.length >= 5} onClick={() => pick('materials')}><Icon name="plus" /></button>
-              <button aria-label="找旧话" title="找旧话" disabled={!!busy || sources.length >= 5} onClick={() => pick('topics')}><Icon name="search" /></button>
-              <NewsMenu enabled={autoNews} change={changeAutoNews} manual={searching} choose={prepareNews} disabled={!!busy} focus={focusInput} />
-              <button className="studio-scope" aria-label={scopeLabel} title={scopeLabel} aria-haspopup="dialog" disabled={!!busy} aria-expanded={preview}
-                data-custom={!!(only || from || exclude.length)} onClick={() => expand(!preview)}>
-                <Icon name="settings" /><span>{only ? '仅本轮' : from || exclude.length ? '自定义范围' : '本轮范围'}</span>
-              </button>
+              <button className="add-source" aria-label="添加材料" title="添加材料与对话选项" popoverTarget="composer-menu" disabled={!!busy}><Icon name="plus" /></button>
+              <div className="composer-menu" id="composer-menu" popover="auto" ref={menu}>
+                <button onClick={()=>{menu.current?.hidePopover();editOrigin(true);}}><Icon name="note"/>{origin?'修改出处':'附上出处'}</button>
+                <button disabled={sources.length>=5} onClick={()=>{menu.current?.hidePopover(); pick('materials');}}><Icon name="paperclip"/>找材料</button>
+                <button disabled={sources.length>=5} onClick={()=>{menu.current?.hidePopover(); pick('topics');}}><Icon name="search"/>找旧话</button>
+                {!plan && <button onClick={()=>{menu.current?.hidePopover(); manageRecall(true);}}><Icon name="records"/>跨话题回想</button>}
               {paused ? <button className="studio-resume" title={organize ? '只聊聊 · 恢复整理' : '退出只聊聊'} disabled={!!busy}
                 onClick={() => void edit({ op:'settings',paused:false })}>{organize ? '只聊聊 · 恢复整理' : '退出只聊聊'}</button> :
                 <label className="studio-organize" title="自动整理到画布">
                   <input type="checkbox" aria-label="自动整理" checked={organize} disabled={!!busy} onChange={e => arrange(e.target.checked)} /><span>自动整理</span>
                 </label>}
+              </div>
+              <NewsMenu enabled={autoNews} change={changeAutoNews} manual={searching} choose={prepareNews} disabled={!!busy} focus={focusInput} />
+              <button className="studio-scope" aria-label={scopeLabel} title={scopeLabel} aria-haspopup="dialog" disabled={!!busy} aria-expanded={preview}
+                data-custom={!!(only || from || exclude.length)} onClick={() => expand(!preview)}>
+                <Icon name="settings" /><span>{only ? '仅本轮' : from || exclude.length ? '自定义范围' : '本轮范围'}</span>
+              </button>
+              {topic && <GuideControl guide={props.guide} disabled={!!busy} choose={v=>{void props.switchGuide(v).then(focusInput);}}
+                append={text=>{
+                  const current = props.guide && message===approaches[props.guide].start ? '' : message;
+                  const draft = [current,text].filter(Boolean).join('\n');
+                  if (draft.length>6000) return useUi.getState().showToast({message:'加入后会超过 6000 字，请先缩短草稿。'});
+                  write(draft);
+                  requestAnimationFrame(focusInput);
+                }}/>}
             </div>
             <div className="studio-tools studio-submit-tools">
               <TopicPersona state={personas} busy={!!busy} focus={focusInput} />
               <TopicModel state={models} busy={!!busy} focus={focusInput} />
-              <button className="studio-save" aria-label="只记下" title="只记下，不调用模型" disabled={!ok} onClick={() => void submit({ ...input,chat:false })}>
+              <button className="studio-save" aria-label="只记下" title="只记下，不调用模型" disabled={!ok} onClick={() => void submit({ ...input,chat:false,recall:undefined })}>
                 <Icon name="bookmark" /><span>只记下</span>
               </button>
               {running ? <SendButton label="停止" stopping title="停止回复 (Esc)" onClick={() => { stop(); focusInput(); }} /> :
@@ -264,8 +345,15 @@ export function Talk(props: Props) {
           </div>
         </div>
         <div className="studio-hints">
+          {recallCount > 0 && <button className="recall-hint" disabled={!!busy} onClick={() => expand(true)} title="查看本轮发送范围或暂停回想">
+            <Icon name="records"/>{recall ? '允许回想 · ' + recallCount + ' 个话题' : searching || autoNews ? '查新闻时暂停回想' : '本轮暂停回想'}
+          </button>}
+          {props.previousDraft && <button className="btn-text" onClick={()=>useUi.getState().setView({kind:'studio',purpose:'plan'})}>
+            继续旧版未发送的构思草稿
+          </button>}
+          {brief && <p>{only ? '制作单仅使用本轮输入和所附摘录。' : '制作单将使用当前对话范围。'}可在「本轮范围」核对。</p>}
           {models.error ? <p role="alert">未能读取模型。<button className="btn-text" onClick={models.retry}>重试</button></p> :
-            !models.loading && !model && <p>{models.choices.length ? '请选择一个可用模型。' : '可以离线记下。要开始讨论，请在设置中添加模型。'}</p>}
+            !models.loading && !model && <p>{models.choices.length ? '请选择一个可用模型。' : <>可以先记下，或<button className="btn-text" onClick={()=>useUi.getState().setView({kind:'settings'})}>配置模型</button>后开始对话。</>}</p>}
           {models.unsaved && <p role="alert">未能保存模型选择，离开话题后请重新确认。</p>}
           {personas.unsaved && <p role="alert">未能保存角色选择，离开话题后请重新确认。</p>}
           {autoNews && !searching && !!sources.length && <p>本轮带有摘录，暂停自动查新闻。</p>}
@@ -275,9 +363,13 @@ export function Talk(props: Props) {
         </div>
       </div>
     </div>
-    {preview && <Modal title="本轮发送范围" width={650} onClose={() => expand(false)}>
+    {recallSettings && <RecallSettings topics={topics} current={id} close={() => {
+      manageRecall(false);
+      if (!preview) requestAnimationFrame(focusInput);
+    }}/>}
+    {preview && !recallSettings && <Modal title="本轮发送范围" width={650} onClose={() => expand(false)}>
       <div className="modal-body ink-flow">
-        <p>{model ? models.current?.provider + ' · ' + model.modelId : '未选模型'} · {input.organize ? '回复后会把同一范围和回复交给同一模型整理' : '不整理'}</p>
+        <p>{model ? models.current?.provider + ' · ' + model.modelId : '未选模型'} · {input.organize ? '回复后由同一模型整理本话题和回复，不另附旧话' : '不整理'}</p>
         {searching ? <p>本轮查新闻 · {newsQuery.trim() ? '关键词「' + newsQuery.trim() + '」' : '请先填写关键词'}。{newsNotice}</p> :
           autoNews && <p>{sources.length ? '本轮带有摘录，暂停自动查新闻。' : '已开启自动查新闻。需要时，' + newsNotice}</p>}
         {personas.current && <details><summary>对话角色 · {personas.current.name}（仅回复时发送设定）</summary>
@@ -285,6 +377,8 @@ export function Talk(props: Props) {
         <label className="choice"><input type="checkbox" checked={only} onChange={e => limit(e.target.checked)} />仅本轮，不使用历史和画布</label>
         {!only && <select className="select" aria-label="历史起点" value={from} onChange={e => start(e.target.value)}>
           <option value="">自动选择更正和近期上下文</option>{active.map(t => <option value={t.id} key={t.id}>从「{t.message.slice(0,28)}」开始</option>)}</select>}
+        {!plan && <RecallPreview topics={topics} count={recallCount} reason={recallReason} skipped={skipped} skip={skipRecall}
+          recalled={range.data ? (range.data.recalled ?? []) : undefined} manage={() => manageRecall(true)}/>}
         {range.isError && <p role="alert">{errorText(range.error)}</p>}
         {!message.trim() && <p>先写下想法，即可核对实际发送内容。</p>}
         {range.data && <>
@@ -316,6 +410,9 @@ export function Talk(props: Props) {
         </button>)}
       </div>
     </Modal>}
+    {editingOrigin && <OriginPicker value={origin} onChange={updateOrigin} onClose={()=>{editOrigin(false);requestAnimationFrame(focusInput);}}/>}
+    {keep && topic && <KeepReply {...keep} topic={topic} onClose={()=>setKeep(undefined)}/>}
+    {fork && <Fork close={()=>setFork('')} create={async name=>{await props.fork(fork,name); setFork('');}}/>}
     {clip && <Modal title="留下所选原句" onClose={() => mark(undefined)} initialFocus="textarea">
       <div className="modal-body ink-flow">
         <textarea className="textarea" aria-label="留下的原句" rows={5} maxLength={6000} value={clip.body} onChange={e => mark({ ...clip,body:e.target.value })} />

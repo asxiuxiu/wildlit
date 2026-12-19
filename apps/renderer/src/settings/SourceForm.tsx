@@ -163,7 +163,7 @@ export function SourceForm({ source, preset, onClose }: Props) {
         await api.patchSource(target, { name, baseUrl, apiKey: apiKey === '' ? undefined : apiKey, models });
         id = target;
       } else {
-        id = (await api.createSource({ name, protocol: state.protocol, baseUrl, apiKey, models })).id;
+        id = (await api.createSource({ presetKey: preset?.key, name, protocol: state.protocol, baseUrl, apiKey, models })).id;
       }
       savedIdRef.current = id;
       setSavedId(id);

@@ -19,7 +19,7 @@ export function useTopicModel(base: string) {
       ? [{ id:fallback.modelId, displayName:fallback.modelId }] : source.models;
     return models.map(item => {
       const ref = { sourceId:source.id,modelId:item.id };
-      return { ref, key:keyOf(ref), provider:source.name, name:item.displayName };
+      return { ref, key:keyOf(ref), provider:source.name, origin:new URL(source.baseUrl).origin, name:item.displayName };
     });
   });
   const currentKey = selected || (fallback && keyOf(fallback));

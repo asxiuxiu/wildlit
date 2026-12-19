@@ -32,6 +32,7 @@ test('导入失败可恢复章节修改，书籍菜单支持取消和重试移�
       status: 503, json: { error: { code: 'MOCK', message: '模拟临时不可用' } },
     });
     await win.route('**/v1/books/inspect', unavailable, { times: 1 });
+    await win.getByRole('button',{name:'书库',exact:true}).click();
     await win.getByTestId('import-book').click();
     await win.getByTestId('choose-file').click();
     await expect(win.getByRole('alert')).toContainText('模拟临时不可用');
@@ -86,6 +87,7 @@ test('书库与阅读：导入合成书、拆分合并重命名、阅读与位�
     target?.webContents.setZoomFactor(1);
   });
 
+  await win.getByRole('button',{name:'书库',exact:true}).click();
   await expect(win.getByTestId('import-book')).toBeVisible();
   await win.screenshot({ path: join(shots, '01-library-empty.png') });
 
@@ -229,7 +231,7 @@ test('书库与阅读：导入合成书、拆分合并重命名、阅读与位�
 
   await app.close();
 
-  // 重开：直接回到上次的书与章节
+  // 重开后从书库回到上次的书与章节
   const app2 = await launch(dataDir);
   const win2 = await app2.firstWindow();
   await win2.waitForLoadState('domcontentloaded');
@@ -238,6 +240,8 @@ test('书库与阅读：导入合成书、拆分合并重命名、阅读与位�
     target?.setSize(1280, 820);
     target?.webContents.setZoomFactor(1);
   });
+  await win2.getByRole('button',{name:'书库',exact:true}).click();
+  await win2.locator('.library-resume').click();
   await expect(win2.getByTestId('chapter-title')).toHaveText('第4章 改过的标题', {
     timeout: 60_000,
   });

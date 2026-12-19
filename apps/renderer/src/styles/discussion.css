@@ -103,10 +103,10 @@ kbd { font-family: var(--if-font-mono); font-size: 10px; opacity: .7; }
 .chat-copy:hover, .chat-tool:hover { color: var(--if-text); background: var(--if-hover); }
 .chat-form {
   display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 11px 8px 8px;
-  border: 1px solid var(--if-border); border-radius: 18px; background: var(--composer-bg);
+  border: 1px solid var(--composer-border); border-radius: 18px; background: var(--composer-bg);
   transition: border-color var(--if-motion-instant);
 }
-.chat-form:focus-within { border-color: var(--if-border-strong); }
+.chat-form:focus-within { border-color: var(--composer-border-strong); }
 .chat-form:has(.chat-field:focus-visible) { outline: 2px solid var(--if-focus); outline-offset: 1px; }
 .chat-form:has(.chat-field[aria-invalid='true']) { border-color: var(--if-danger); }
 .chat-field {
@@ -251,10 +251,7 @@ kbd { font-family: var(--if-font-mono); font-size: 10px; opacity: .7; }
 .recheck-banner > span { flex: 1; min-width: 0; }
 
 /* ── 设置 · 分区与镜头统计 ── */
-.settings-shell { height: 100%; min-height: 0; display: flex; flex-direction: column; }
 .settings-tabs { flex: 0 0 auto; display: flex; gap: 2px; padding: 0 16px; border-bottom: 1px solid var(--if-border); }
-.settings-scroll { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
-.settings-scroll .page { flex: 0 0 auto; height: auto; }
 .lens-stats { overflow: hidden; }
 .lens-stats-filters { display: inline-flex; gap: 6px; font-weight: 400; }
 .lens-stats-filters .select { min-height: 28px; font-size: 11.5px; }

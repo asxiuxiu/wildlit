@@ -8,7 +8,9 @@ export type StudioView = Extract<View, { kind: 'studio' }>;
 export const useTopics = () => useQuery({ queryKey: ['topics'], queryFn: api.topics, staleTime: 0 });
 export const useMemory = () => useQuery({ queryKey: ['topic-memory'], queryFn: api.topicMemory, staleTime: 0 });
 export async function saveMemory(next: TopicMemory) {
-  queryClient.setQueryData(['topic-memory'],await api.saveTopicMemory(next));
+  const saved = await api.saveTopicMemory(next);
+  await queryClient.cancelQueries({ queryKey:['topic-memory'] });
+  queryClient.setQueryData(['topic-memory'],saved);
 }
 export function install(topic: Topic) {
   // 切回话题时可能有更早发出的列表请求，避免它在回复写入后覆盖新版本。
@@ -31,7 +33,7 @@ export function storeLocal(key: string, value: string) {
 export function citation(topic: Topic, item: Idea | TopicTurn): TopicSource {
   return { kind: 'topic', id: topic.id, item: item.id, title: topic.title, stamp: String(topic.revision),
     excerpt: ('body' in item ? item.body : item.message).slice(0,1200),
-    attribution: (topic.purpose === 'collect' ? '积累' : '构思') + ' · ' + ('origin' in item ? originName[item.origin] : '我的原话') };
+    attribution: (topic.purpose === 'collect' ? '积累' : '构思') + ' · ' + ('body' in item ? originName[item.origin] : '我的原话') };
 }
 export const originName = { author: '我', ai: 'AI 最先提出', source: '引用' };
 export const sourceKey = (source: TopicSource) => source.id + (source.kind === 'topic' ? source.item : source.kind);

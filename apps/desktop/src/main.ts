@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { basename, dirname, join, resolve } from 'node:path';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { app, BrowserWindow, dialog, ipcMain, net, safeStorage, shell } from 'electron';
 import { registerUpdates } from './updates';
 import { desktopRelease } from './release';
@@ -41,9 +41,9 @@ const icon = join(app.isPackaged ? process.resourcesPath : join(__dirname, '../a
   process.platform === 'win32' ? 'inkframe.ico' : 'inkframe.png');
 if (process.platform === 'win32') app.setAppUserModelId('io.github.asxiuxiu.inkframe');
 
-if (process.env.INKFRAME_USER_DATA) {
-  app.setPath('userData', process.env.INKFRAME_USER_DATA);
-}
+// 在更改运行时显示名称前锁定原有配置目录，避免切断升级用户的书库和密钥。
+app.setPath('userData', process.env.INKFRAME_USER_DATA ?? app.getPath('userData'));
+app.setName('象外 WILDLIT');
 
 /**
  * 只给 e2e 用：每个用例都是全新的 profile，首次保存 Key 要等系统主密钥落盘（约 10 秒，见 waitForKeyOnDisk）。
@@ -162,7 +162,7 @@ async function handleSecret(request: SecretRequest): Promise<SecretResponse> {
     ok: false,
     available: safeStorage.isEncryptionAvailable(),
   };
-  if (!base.available) {
+  if (!base.available && request.op !== 'delete') {
     return { ...base, error: 'safeStorage unavailable' };
   }
   try {
@@ -171,8 +171,8 @@ async function handleSecret(request: SecretRequest): Promise<SecretResponse> {
       const plaintext = request.plaintext ?? '';
       mkdirSync(secretsDir(), { recursive: true });
       const encrypted = safeStorage.encryptString(JSON.stringify({ apiKey: plaintext }));
-      writeFileSync(file, encrypted);
       if (!(await waitForKeyOnDisk())) return { ...base, error: 'system key not persisted' };
+      writeFileSync(file, encrypted);
       return { ...base, ok: true, maskedKey: maskKey(plaintext) };
     }
     if (request.op === 'decrypt') {
@@ -230,11 +230,15 @@ function startCore(): Promise<Handshake> {
 
     let buffer = '';
     let settled = false;
+    // 升级前的整库备份和完整性检查要读到影像数据。小库仍沿用原来的等待时间。
+    let dbBytes = 0;
+    try { dbBytes = statSync(join(dataDir(), 'inkframe.db')).size; } catch { /* 新库或路径异常由本地服务处理 */ }
+    const seconds = 20 + Math.min(3600, Math.floor(dbBytes / (16 * 1024 * 1024)));
     const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
-      reject(new Error('本地服务启动超时（20 s）'));
-    }, 20_000);
+      reject(new Error(`本地服务启动超时（${seconds} s）`));
+    }, seconds * 1000);
 
     child.stdout?.setEncoding('utf8');
     child.stdout?.on('data', (chunk: string) => {
@@ -299,7 +303,7 @@ function stopCore(): void {
 
 // Keep native window controls, snapping and the system menu on Windows.
 function titleOverlay(light: boolean) {
-  return { height: 38, color: light ? '#f3f3f2' : '#262727', symbolColor: light ? '#202120' : '#f2f2f0' };
+  return { height: 38, color: light ? '#f3f3f2' : '#191919', symbolColor: light ? '#202120' : '#f2f2f0' };
 }
 
 async function createWindow(): Promise<void> {
@@ -309,13 +313,13 @@ async function createWindow(): Promise<void> {
     height: 820,
     minWidth: 1024,
     minHeight: 640,
-    backgroundColor: '#262727',
+    backgroundColor: '#191919',
     ...(process.platform === 'win32' ? { titleBarStyle: 'hidden', titleBarOverlay: titleOverlay(false) } : {}),
     ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 13 } } : {}),
     show: false,
     autoHideMenuBar: true,
     ...(background ? { x: -10000, y: -10000, skipTaskbar: true, focusable: true } : {}),
-    title: '墨构 INKFRAME',
+    title: '象外 WILDLIT',
     webPreferences: {
       preload: preloadEntry,
       contextIsolation: true,
@@ -332,7 +336,7 @@ async function createWindow(): Promise<void> {
 
   if (localDev) {
     win.on('page-title-updated', (event) => event.preventDefault());
-    win.setTitle('墨构 INKFRAME · 本地开发');
+    win.setTitle('象外 WILDLIT · 本地开发');
     win.webContents.on('before-input-event', (event, input) => {
       if (input.type === 'keyDown' && input.key === 'F12') {
         event.preventDefault();
@@ -451,12 +455,12 @@ ipcMain.handle('inkframe:open-news', async (event, target: unknown, topic: unkno
 });
 
 ipcMain.handle('inkframe:pick-backup', async () => {
-  const result = await dialog.showOpenDialog({ title: '选择备份文件', properties: ['openFile'], filters: [{ name: '墨构备份', extensions: ['zip'] }], defaultPath: sideDirs().INKFRAME_BACKUP_DIR });
+  const result = await dialog.showOpenDialog({ title: '选择备份文件', properties: ['openFile'], filters: [{ name: '象外备份', extensions: ['zip'] }], defaultPath: sideDirs().INKFRAME_BACKUP_DIR });
   return result.canceled ? null : result.filePaths[0] ?? null;
 });
 
 ipcMain.handle('inkframe:pick-import', async () => {
-  const result = await dialog.showOpenDialog({ title: '选择导出的 JSON', properties: ['openFile'], filters: [{ name: '墨构导出', extensions: ['json'] }], defaultPath: sideDirs().INKFRAME_EXPORT_DIR });
+  const result = await dialog.showOpenDialog({ title: '选择导出的 JSON', properties: ['openFile'], filters: [{ name: '象外导出', extensions: ['json'] }], defaultPath: sideDirs().INKFRAME_EXPORT_DIR });
   return result.canceled ? null : result.filePaths[0] ?? null;
 });
 

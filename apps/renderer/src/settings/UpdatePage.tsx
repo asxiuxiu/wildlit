@@ -49,7 +49,7 @@ export function UpdatePage({ onBackup }: { onBackup: () => void }) {
 
   return (
     <section className="panel settings-section update-section">
-      <h2>墨构 INKFRAME · {current ? `v${current}` : '版本未知'}</h2>
+      <h2>象外 WILDLIT · {current ? `v${current}` : '版本未知'}</h2>
       {state ? <>
         <label className="form-field"><span>Windows 正式版更新</span>
           <select className="select" value={state.mode} disabled={busy} onChange={e => run(e.target.value as typeof state.mode)}>
@@ -95,7 +95,7 @@ export function UpdatePage({ onBackup }: { onBackup: () => void }) {
       </>}
       {failedUrl && <p role="alert">无法打开浏览器，请复制网址访问 {failedUrl}</p>}
       <h2>如何更新桌面版</h2>
-      <p>先保存草稿并等待分析结束，<button type="button" className="btn-text" onClick={onBackup}>备份工作区</button>。Windows 运行新版安装程序并选择原安装目录；macOS 打开 DMG 后将墨构替换到「应用程序」。请核对发布页的 SHA-256 和安装包数字签名。</p>
+      <p>先保存草稿并等待分析结束，<button type="button" className="btn-text" onClick={onBackup}>备份工作区</button>。Windows 运行新版安装程序并选择原安装目录；macOS 打开 DMG 后将象外替换到「应用程序」。请核对发布页的 SHA-256 和安装包数字签名。</p>
     </section>
   );
 }

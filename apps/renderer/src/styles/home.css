@@ -1,113 +1,35 @@
 .page.desk { padding: 0 clamp(14px, 4vw, 44px); }
-.desk-content {
-  flex: none;
-  width: min(744px, 100%);
-  margin: auto;
-  padding: 20px 0 clamp(24px, 7vh, 84px);
-}
-.desk-intro h1 {
-  margin: 0 0 24px;
-  font-size: clamp(22px, 3vw, 28px);
-  font-weight: 550;
-  line-height: 1.4;
-  text-align: center;
-}
-.desk-composer {
-  background: var(--composer-bg);
-  border: 1px solid var(--if-border);
-  border-radius: 22px;
-  padding: 14px 10px 10px;
-  transition: border-color 120ms;
-}
-.desk-composer:focus-within { border-color: var(--if-border-strong); }
-.desk-composer textarea {
-  display: block;
-  width: 100%;
-  min-height: 56px;
-  max-height: min(34vh, 240px);
-  margin-bottom: 9px;
-  padding: 1px 8px;
-  background: none;
-  border: 0;
-  outline: 0;
-  resize: none;
-  font-size: 15px;
-  line-height: 1.65;
-}
-.desk-composer textarea::placeholder { color: var(--if-text-3); }
-.desk-controls, .desk-controls [role=group], .desk-controls button, .desk-shortcuts, .desk-shortcuts button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.desk-controls { justify-content: space-between; flex-wrap: wrap; color: var(--if-text-2); }
-.desk-controls button { border-radius: 9px; font-size: 13px; }
-.desk-controls [role=group] button { padding: 6px 10px; }
-.desk-controls [aria-pressed=true] { background: var(--if-selected); color: var(--if-text); font-weight: 550; }
-.desk-controls [role=group] button:hover, .desk-shortcuts button:hover { background: var(--if-hover); color: var(--if-text); }
-.desk-dot { width: 5px; height: 5px; background: currentColor; border-radius: 50%; }
-.desk-controls .desk-enter { margin-left: auto; gap: 10px; }
-.desk-enter span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--if-text); color: var(--on-primary); }
-.desk-enter .ui-icon { width: 19px; height: 19px; }
-.desk-enter:hover { color: var(--if-text); }
-.desk-enter:hover span { opacity: .85; }
-.desk-draft, .desk-intro [role=alert] { margin: 8px 12px 0; }
-.desk-shortcuts { justify-content: center; margin: 16px 0 0; flex-wrap: wrap; color: var(--if-text-2); }
-.desk-shortcuts button { padding: 7px 12px; border-radius: 9px; }
+.desk-content { width:min(100%,860px); margin:0 auto; padding:20px 0 36px; }
+.desk-content h1 { font-size:18px; font-weight:600; }
+.desk-shortcuts, .desk-shortcuts button { display:flex; align-items:center; gap:6px; font-size:13px; }
+.desk-shortcuts button:hover { background:var(--if-hover); color:var(--if-text); }
+.desk-shortcuts { justify-content: flex-start; margin: 16px 0 0; flex-wrap: wrap; color: var(--if-text-2); }
+.desk-shortcuts button { padding: 7px 12px; border-radius: 7px; }
 .desk-shortcuts > span { position: relative; }
 .desk-shortcuts > span > svg { position: absolute; top: 50%; transform: translateY(-50%); left: 12px; pointer-events: none; }
 .desk-shortcuts .desk-capture { padding-left: 34px; }
-.desk-recent { margin-top: clamp(24px, 5vh, 50px); }
-.desk-recent-head, .desk-project, .desk-row, .desk-chapter {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.desk-recent-head {
-  justify-content: space-between;
-  margin: 0 0 4px 10px;
-  color: var(--if-text-3);
-  font-size: 13px;
-}
-.desk-recent-head h2 { font-weight: 550; }
-.desk-recent-head button, .desk-progress {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  font-size: 13px;
-}
-.desk-recent-head button .ui-icon { width: 14px; }
+.desk-project, .desk-row, .desk-chapter { display:flex; align-items:center; gap:10px; }
+.desk-progress { padding:6px 8px; border-radius:7px; font-size:13px; }
 .desk-row, .desk-chapter {
   width: 100%;
   padding: 10px;
   text-align: left;
-  border-radius: 9px;
+  border-radius: 7px;
   overflow-wrap: anywhere;
 }
 .desk-row .ui-icon, .desk-project > .ui-icon { flex: none; color: var(--if-text-3); }
 .desk-row .meta { margin-left: auto; text-align: right; max-width: 50%; }
-.desk-recent .desk-row span, .desk-project-info > * {
+.desk-project-info > * {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.desk-recent .desk-row .meta { flex: none; }
-.desk-row:hover, .desk-chapter:hover, .desk-recent-head button:hover, .desk-progress:hover {
+.desk-row:hover, .desk-chapter:hover, .desk-progress:hover {
   background: var(--if-hover);
   color: var(--if-text);
 }
 .desk-row:focus-visible { outline-offset: -2px; }
-.desk-reminder { padding: 8px 10px; color: var(--if-text-2); font-size: 13px; overflow-wrap: anywhere; }
-.desk-reminder summary { cursor: pointer; }
-.desk-reminder p { margin-block: 8px; white-space: pre-wrap; }
-.desk-project { margin: 34px 10px 0; }
-.desk-recent + .desk-project {
-  margin-top: 18px;
-  padding-top: 21px;
-  border-top: 1px solid var(--if-border);
-}
+.desk-project { margin-top:22px; border-top:1px solid var(--if-border); padding:18px 6px; }
 .desk-project-info { min-width: 0; flex: 1; }
 .desk-project-info h2, .desk-project-info select { font-size: 14px; font-weight: 550; }
 .desk-project-info select { field-sizing: content; max-width: 100%; border-radius: 5px; cursor: pointer; background: transparent; }
@@ -125,31 +47,14 @@
 .desk-chapter { flex-direction: column; align-items: start; gap: 4px; background: var(--if-subtle); }
 .desk-promises { padding: 8px 12px; }
 .desk-promises > p { margin: 4px; }
-/* 让长草稿在输入框内滚动，保留最近记录和作品的操作空间。 */
-@media (min-width: 600px) and (min-height: 620px) {
-  .desk-content { display: flex; flex-direction: column; max-height: 100%; }
-  .desk-content > *, .desk-controls { flex: none; }
-  .desk-intro { display: contents; }
-  .desk-composer { display: flex; flex-direction: column; min-height: 124px; }
-}
-@media (max-height: 720px) {
-  .desk-content { padding-block: 14px 22px; }
-  .desk-intro h1 { font-size: 24px; margin-bottom: 16px; }
-  .desk-composer textarea { min-height: 48px; margin-bottom: 5px; }
-  .desk-shortcuts { margin-top: 10px; }
-  .desk-recent { margin-top: 20px; }
-  .desk-recent .desk-row { padding-block: 8px; }
-  .desk-recent + .desk-project { margin-top: 12px; padding-top: 14px; }
-}
 @media (max-width: 550px) {
-  .desk-controls, .desk-controls [role=group], .desk-shortcuts { gap: 2px; }
-  .desk-controls [role=group] button, .desk-shortcuts button { padding-inline: 7px; }
+  .desk-shortcuts { gap: 2px; }
+  .desk-shortcuts button { padding-inline: 7px; }
   .desk-shortcuts > span > svg { left: 7px; }
   .desk-shortcuts .desk-capture { padding-left: 29px; }
   .desk-project { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
   .desk-project-info { flex-basis: calc(100% - 26px); }
   .desk-row { gap: 6px; }
-  .desk-recent .desk-row .meta { max-width: 43%; }
 }
 .card-check { margin-top: 16px; border-block: 1px solid var(--if-border); padding: 12px 0; }
 .card-check summary { cursor: pointer; color: var(--if-accent); font-weight: 600; }

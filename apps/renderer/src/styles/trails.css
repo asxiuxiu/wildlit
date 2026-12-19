@@ -1,0 +1,81 @@
+.trail-zero { display:flex; align-items:center; justify-content:center; flex-direction:column; gap:12px; height:100%; color:var(--if-text-3); text-align:center; padding:30px; }
+.trail-zero h2 { font-size:15px; font-weight:500; color:var(--if-text); }
+.trail-zero .ui-icon { width:24px; height:24px; }
+.trails { container:trails / inline-size; display:flex; flex:1; min-width:0; min-height:0; height:100%; color:var(--if-text); background:var(--if-app); font-size:13px; }
+.trails small, .trails time { font-size:12px; line-height:1.5; color:var(--if-text-3); }
+.trails select { color:var(--if-text-2); background:var(--if-app); font-size:12px; border:none; padding:5px; cursor:pointer; border-radius:5px; }
+.trails select:hover, .trails button:hover { color:var(--if-text); background:var(--if-hover); }
+.trail-index, .trail-journey { display:flex; flex-direction:column; min-width:0; min-height:0; }
+.trail-scroll { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; }
+.trail-index { width:clamp(212px,22cqw,275px); border-right:1px solid var(--if-border); }
+.trail-index header, .trail-journey > header, .trail-controls, .trail-ancestor, .trail-event header { display:flex; align-items:center; gap:9px; }
+.trail-index header { justify-content:space-between; padding:15px 16px 8px; }
+.trails h1, .trails h2 { font-size:15px; font-weight:560; line-height:1.5; margin:0; }
+.trail-index > label { display:flex; align-items:center; gap:7px; margin:5px 14px 12px; padding:0 10px; height:32px; border-radius:7px; background:var(--if-hover); color:var(--if-text-3); }
+.trail-index > label:focus-within { outline:1px solid var(--if-focus); }
+.trail-index input { width:100%; min-width:0; border:0; background:none; outline:0; color:var(--if-text); font-size:12px; }
+.trail-index .trail-scroll { padding:0 8px 16px; }
+.trail-index .trail-scroll > button { display:block; padding:10px; width:100%; text-align:left; border-radius:7px; margin-bottom:3px; color:var(--if-text-2); }
+.trail-index .trail-scroll > button[aria-current=true] { background:var(--if-selected); color:var(--if-text); }
+.trail-index strong, .trail-journey h2, .trail-answer span { display:block; text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
+.trail-index strong { font-size:13px; font-weight:480; margin-bottom:5px; }
+.trail-index button[aria-current=true] strong { font-weight:620; }
+.trail-index small { display:flex; justify-content:space-between; flex-wrap:wrap; gap:3px; }
+.trail-journey { flex:1; padding-inline:clamp(20px,5cqw,78px); }
+.trail-journey > * { width:100%; max-width:800px; margin-inline:auto; }
+.trail-journey > header { padding:15px 0 10px; }
+.trail-journey h2 { flex:1; font-size:16px; }
+.trail-journey button:not(.btn,.chat-copy) { display:inline-flex; gap:4px; align-items:center; text-align:left; border-radius:5px; padding:4px 6px; font-size:12px; color:var(--if-text-3); }
+.trail-journey button:not(.btn):hover { color:var(--if-text); }
+.trail-journey > header button:not(.btn) { font-size:13px; color:var(--if-text-2); }
+.trail-journey > header .trail-back:not(.btn) { display:none; }
+.trail-controls { padding:0 0 10px; flex-wrap:wrap; justify-content:space-between; border-bottom:1px solid var(--if-border); }
+.trail-controls select { max-width:min(45%,240px); text-overflow:ellipsis; }
+.trail-controls button:not(.btn,.chat-copy) { padding:5px 10px; margin-right:2px; font-size:13px; }
+.trail-controls button[aria-pressed=true] { background:var(--if-selected); font-weight:550; color:var(--if-text) !important; }
+.trail-journey .trail-scroll { padding:20px 10px 30px 3px; overflow-wrap:anywhere; }
+.trail-ancestor { margin:0 0 12px 26px; }
+.trail-scroll > .meta { padding:18px 10px; }
+.trail-scroll ol { padding:0; margin:0; list-style:none; }
+.trail-event { position:relative; padding:0 0 26px 34px; line-height:1.55; }
+.trail-event:not(:last-child)::before { position:absolute; content:''; left:10px; top:26px; bottom:4px; border-left:1px solid var(--if-border-strong); }
+.trail-node { position:absolute; top:1px; left:0; width:21px; height:21px; display:grid; place-items:center; color:var(--if-text-3); }
+.trail-event header { gap:7px; margin-bottom:6px; flex-wrap:wrap; min-height:22px; }
+.trail-event header span, .trail-event header strong { color:var(--if-text-3); font-size:12px; font-weight:400; }
+.trail-event header strong { color:var(--if-text-2); font-size:13px; font-weight:530; }
+.trail-event header time { margin-left:auto; font-variant-numeric:tabular-nums; }
+.trail-text, .trail-fork blockquote, .trail-link { white-space:pre-wrap; user-select:text; line-height:1.7; font-size:14px; margin:0; }
+.trail-event details { margin:5px 0; font-size:13px; color:var(--if-text-2); }
+.trail-event summary { cursor:pointer; color:var(--if-text-3); font-size:12px; }
+.trail-event summary:hover { color:var(--if-text-2); }
+.trail-event details[open] > summary { margin-bottom:6px; }
+.trail-answer summary { display:flex; align-items:baseline; gap:7px; }
+.trail-answer summary::before { content:'›'; display:inline-block; font-size:15px; }
+.trail-answer[open] summary::before { transform:rotate(90deg); }
+.trail-answer b { font-size:12px; font-weight:500; flex:none; }
+.trail-answer[open] span { display:none; }
+.trail-links { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:3px 0 0 -6px; }
+.trail-source, .trail-work { border-left:2px solid var(--if-border-strong); padding-left:14px; margin:9px 0; color:var(--if-text-2); }
+.trail-work .trail-text, .trail-source .trail-text { margin-top:5px; font-size:13px; }
+.trail-choice + .trail-choice { margin-top:10px; }
+.trail-choice .trail-text { margin:3px 0 0; font-size:13px; }
+.trail-origin { max-width:100%; overflow-wrap:anywhere; }
+.trail-origin .ui-icon { flex:none; width:14px; }
+.trail-fork { display:grid; gap:12px; }
+.trail-fork blockquote { font-size:13px; max-height:92px; overflow:auto; color:var(--if-text-2); margin:0; padding:0 12px; border-left:2px solid var(--if-border-strong); overflow-wrap:anywhere; }
+.trail-fork label { display:grid; gap:8px; }
+.trail-ref { display:flex; gap:12px; align-items:flex-start; }
+.trail-ref > button:not(.btn,.chat-copy) { flex:none; width:clamp(80px,16cqw,150px); aspect-ratio:1.6; background:var(--if-hover); padding:0; overflow:hidden; }
+.trail-ref :is(img,.ms-thumb) { width:100%; height:100%; object-fit:contain; display:grid; place-items:center; }
+.trail-ref .trail-text { font-size:13px; color:var(--if-text-2); }
+.trail-large { display:block; max-height:68vh; width:100%; object-fit:contain; }
+.trail-link { display:flex; align-items:center; font-size:13px; gap:8px; }
+@container trails (max-width:735px) {
+  .trail-index { width:100%; border:0; }
+  .trails[data-list=true] .trail-journey, .trails[data-list=false] .trail-index { display:none; }
+  .trail-journey > header .trail-back:not(.btn) { display:flex; }
+  .trail-journey { padding-inline:14px; }
+  .trail-controls select { max-width:100%; }
+  .trail-event { padding-left:27px; }
+  .trail-ref { flex-wrap:wrap; }
+}

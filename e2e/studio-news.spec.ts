@@ -41,7 +41,7 @@ test('新闻联想只在发送时查询，失败可改词重试或取消联网�
         return false;
       });
     });
-    await button('积累').click();
+    await button('新对话').click();
     await input.fill('他把手机扣在桌上。');
     await button('查新闻').click();
     await expect(win.getByLabel('自动查新闻',{ exact:true })).not.toBeChecked();
@@ -144,7 +144,7 @@ test('一次开启自动查新闻，跨话题按需引用原文，查不到时�
       }
       await route.fulfill({ response,json:topic });
     });
-    await button('积累').click();
+    await button('新对话').click();
     await button('查新闻').press('Enter');
     await expect(automatic).toBeFocused();
     await expect(automatic).not.toBeChecked();
@@ -190,9 +190,12 @@ test('一次开启自动查新闻，跨话题按需引用原文，查不到时�
     await expect(turns.last().locator('.studio-answer')).toBeVisible();
     expect(requests[2]?.newsQuery).toBe('骑手驿站');
     expect(requests[2]?.autoNews).toBeUndefined();
-    await button('构思').click();
+    await button('新对话').click();
     await expect(button('自动查新闻')).toBeVisible();
-    await expect(win.getByLabel('自动整理')).toBeChecked();
+    await button('添加材料').click();
+    await expect(win.getByLabel('自动整理')).not.toBeChecked();
+    await win.getByLabel('自动整理').check();
+    await win.keyboard.press('Escape');
     await input.fill('我想写个骑手，这一单迟到就要扣钱。');
     await input.press('Enter');
     await expect.poll(() => requests.map(r => r.task)).toEqual(['reply','reply','reply','reply','organize']);
@@ -201,11 +204,13 @@ test('一次开启自动查新闻，跨话题按需引用原文，查不到时�
     await button('自动查新闻').click();
     await expect(automatic).toBeChecked();
     await automatic.click();
-    await button('积累').click();
+    await button('新对话').click();
     await expect(button('查新闻')).toBeVisible();
     await input.fill('路口还是有很多骑手在等。');
     await input.press('Enter');
     await expect.poll(() => requests.length).toBe(6);
     expect(requests.at(-1)?.autoNews).toBeUndefined();
+    // 等到模拟服务的最后一条响应真正渲染完，再关闭 Electron 和本地服务。
+    await expect(turns.last().locator('.studio-answer')).toContainText('你还记得他先看了一眼');
   } finally { await app.close(); await model.close(); }
 });

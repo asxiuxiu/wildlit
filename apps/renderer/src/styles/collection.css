@@ -55,7 +55,7 @@
 .ink-match strong { display: block; }
 .ink-match[data-checked=true] { background: var(--if-selected); }
 .card-materials { margin-top: 16px; }
-.selection-ask { gap: 4px; flex-wrap: nowrap; }
+.selection-ask { gap: 4px; width: max-content; max-width: min(232px, 100% - 8px); }
 .selection-ask .field-error { position: absolute; width: 180px; background: var(--if-panel); padding: 6px; top: 100%; }
 @media(max-width:960px) { .ink-columns { grid-template-columns: minmax(0,1fr); } }
 @media(max-width:640px) {

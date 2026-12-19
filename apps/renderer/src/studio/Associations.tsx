@@ -5,7 +5,9 @@ const newsQuestion = '有没有相似的新闻事件？哪处相像，哪处又�
 const choices = [
   ['文学名著', '哪部文学名著里有相似的细节？'],
   ['影视作品', '这让你想到哪部影视作品里的哪一幕？'],
+  ['游戏体验', '这让你想到哪款游戏里的一次选择或一个动作？它为什么能让人产生这种感觉？'],
   ['新闻事件', newsQuestion],
+  ['试两种感觉', '我还说不清。能不能只换一个细节，让我感受一下两种可能？'],
 ] as const;
 
 export function Associations({ turn, busy, draft, automatic, blocked, choose }: {

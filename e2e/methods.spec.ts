@@ -46,8 +46,7 @@ test('方法：从结论保存方法、缺项拒绝、AI 建议只进草稿区�
     await win.screenshot({ path: join(shots, 's7-01-detail.png') });
 
     // 草稿区与已保存区分开；采纳并编辑时表单为空（不预填）
-    await win.getByRole('button', { name: '积累', exact: true }).click();
-    await win.getByRole('button', { name: '记录与方法', exact: true }).click();
+    await win.getByRole('button', { name: '我的积累', exact: true }).click();
     await win.getByRole('button', { name: '方法', exact: true }).click();
     await expect(win.getByTestId('method-list')).toContainText('我的方法 · 1');
     await win.getByTestId('method-search').fill('未收录的写法');
@@ -67,8 +66,7 @@ test('方法：从结论保存方法、缺项拒绝、AI 建议只进草稿区�
     await size(app, 1440, 900);
 
     // 历史方法仍可访问，不能再生成练习。
-    await win.getByRole('button', { name: '积累', exact: true }).click();
-    await win.getByRole('button', { name: '记录与方法', exact: true }).click();
+    await win.getByRole('button', { name: '我的积累', exact: true }).click();
     await win.getByRole('button', { name: '方法', exact: true }).click();
     await win.locator('.method-card', { hasText: '计数期待' }).click();
     await expect(win.getByTestId('method-practice')).toHaveCount(0);
@@ -91,8 +89,7 @@ test('空方法库能清除书籍筛选并返回书库', async () => {
   const button = (name: string) => win.getByRole('button', { name, exact: true });
   try {
     await size(app, 1280, 820);
-    await button('积累').click();
-    await button('记录与方法').click();
+    await button('我的积累').click();
     await button('方法').click();
     await expect(win.getByText('还没有方法', { exact: true })).toBeVisible();
     const byBook = win.getByRole('radiogroup', { name: '按书筛选' });

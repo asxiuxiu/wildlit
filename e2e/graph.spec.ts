@@ -64,6 +64,7 @@ test('拆书结果：实时看图、三视图同一套节点、证据跳转与�
     await size(app, 1440, 900);
 
     // 导入合成书
+    await win.getByRole('button',{name:'书库',exact:true}).click();
     await win.getByTestId('import-book').click();
     await win.getByTestId('choose-file').click();
     await expect(win.getByText('识别章节')).toBeVisible({ timeout: 60_000 });
@@ -199,6 +200,8 @@ test('拆书结果：实时看图、三视图同一套节点、证据跳转与�
     db.close();
     await win.reload();
     await win.waitForLoadState('domcontentloaded');
+    await win.getByRole('button',{name:'书库',exact:true}).click();
+    await win.locator('.library-resume').click();
     await win.getByTestId('reader-analyze').click();
     const protagonist = win.locator('.node-card').filter({ hasText: '醒来的他' });
     await expect(protagonist).toContainText('1 待定位');
@@ -244,6 +247,8 @@ test('拆书结果：实时看图、三视图同一套节点、证据跳转与�
     win = await app.firstWindow();
     await win.waitForLoadState('domcontentloaded');
     await size(app, 1440, 900);
+    await win.getByRole('button',{name:'书库',exact:true}).click();
+    await win.locator('.library-resume').click();
     await win.getByTestId('reader-analyze').click();
     await expect(win.locator('.react-flow__node').first()).toBeVisible();
     expect(await win.locator('.react-flow__viewport').getAttribute('style')).toBe(savedViewport);

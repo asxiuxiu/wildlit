@@ -6,6 +6,7 @@ import { useSettings } from '../lib/useSettings';
 import { TypographyPopover } from '../reader/TypographyPopover';
 import { Icon } from '../workbench/Icon';
 import { useUi } from '../store';
+import { MediaSettingsButton } from '../studio/MediaProfiles';
 import { LensStatsPage } from './LensStatsPage';
 import { SourcesPage } from './SourcesPage';
 import { SyncPage } from './SyncPage';
@@ -99,7 +100,12 @@ function AiPage() {
         <button type="button" role="tab" aria-selected={tab === 'models'} className="inspector-tab" onClick={() => choose('models')} data-testid="settings-tab-models">模型来源</button>
         <button type="button" role="tab" aria-selected={tab === 'lens'} className="inspector-tab" onClick={() => choose('lens')} data-testid="settings-tab-lens">拆法审阅</button>
       </div>
-      {tab === 'models' ? <ModelSettings /> : <LensStatsPage />}
+      {tab === 'models' ? <>
+        <MediaSettingsButton className="media-setup-link">
+          <Icon name="frames" />图像与视频服务<span>配置生成模型和 MCP 工具</span><Icon name="right" />
+        </MediaSettingsButton>
+        <ModelSettings />
+      </> : <LensStatsPage />}
     </>
   );
 }

@@ -1,4 +1,3 @@
-import { StudioHome } from '../studio/StudioHome';
 import { Capture } from '../collection/Editor';
 import type { Plan, PlanListItem } from '@inkframe/shared';
 import { Modal } from '../components/Modal';
@@ -130,14 +129,15 @@ export function HomePage() {
       <Capture className="desk-capture" label="记一笔" />
     </span>
     <button type="button" data-testid="import-book" onClick={() => setView({ kind: 'import' })}><Icon name="import" />导入 TXT</button>
-    <button type="button" onClick={() => setView({ kind: 'plan' })}><Icon name="library" />新建作品</button>
+    <button type="button" onClick={() => setView({ kind: 'plan' })}><Icon name="folder" />新建作品</button>
   </div>;
   return <div className="page desk" data-testid="home">
     <div className="desk-content">
-      {dir ? <StudioHome key={dir} workspace={dir}>{shortcuts}</StudioHome> : <>
+      <h1>手稿与章纲</h1>
+      {shortcuts}
+      {!dir && <>
         {workspace.isError ? <button className="btn" onClick={() => void workspace.refetch()}>工作区读取失败，重试</button> :
           <div className="skeleton" aria-label="正在读取工作区" />}
-        {shortcuts}
       </>}
       {plans.isError && <button className="btn" onClick={() => void plans.refetch()}>作品读取失败，重试</button>}
       {active && dir && <Project active={active} workspace={dir} list={list} onSelect={id => {

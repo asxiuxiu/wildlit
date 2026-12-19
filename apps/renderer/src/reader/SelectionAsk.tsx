@@ -4,19 +4,20 @@ import { StartRunDialog } from '../analysis/StartRunDialog';
 import { Capture } from '../collection/Editor';
 import { useGraphUi } from '../graph/state';
 import { useUi } from '../store';
+import { ReadingThought } from './ReadingThought';
 
 interface Anchor { x: number; y: number; quote: string; paragraph?: number; range: Range }
 
-/** 在原位置确认问题。只有发送成功才离开阅读器，取消时恢复选区。 */
+/** 在原位置记下念头或确认问题，取消时恢复选区。 */
 export function SelectionAsk({ scrollRef, bookId, chapterOrdinal, chapterStart }: { scrollRef: RefObject<HTMLDivElement | null>; bookId: string; chapterOrdinal: number; chapterStart: number }) {
   const [anchor, setAnchor] = useState<Anchor | null>(null);
-  const [asking, setAsking] = useState(false);
+  const [dialog, setDialog] = useState<'ask' | 'thought'>();
 
-  useEffect(() => { setAnchor(null); setAsking(false); }, [bookId, chapterOrdinal]);
+  useEffect(() => { setAnchor(null); setDialog(undefined); }, [bookId, chapterOrdinal]);
 
   useEffect(() => {
     const host = scrollRef.current;
-    if (!host || asking) return;
+    if (!host || dialog) return;
     const update = (): void => {
       const selection = window.getSelection();
       const text = selection?.toString().trim() ?? '';
@@ -30,7 +31,7 @@ export function SelectionAsk({ scrollRef, bookId, chapterOrdinal, chapterStart }
       const rect = range.getBoundingClientRect();
       const box = host.getBoundingClientRect();
       setAnchor({
-        x: Math.max(95, Math.min(box.width - 95, rect.left + rect.width / 2 - box.left)),
+        x: rect.left + rect.width / 2 - box.left,
         y: (rect.top - box.top < 50 ? Math.min(rect.bottom - box.top + 54, box.height) : rect.top - box.top) + host.scrollTop,
         quote: text,
         paragraph,
@@ -57,11 +58,12 @@ export function SelectionAsk({ scrollRef, bookId, chapterOrdinal, chapterStart }
       host.removeEventListener('keydown', onEscape);
       document.removeEventListener('mousedown', onDown);
     };
-  }, [scrollRef, asking, chapterStart]);
+  }, [scrollRef, dialog, chapterStart]);
 
   if (!anchor) return null;
+  const passage = { bookId, chapter: chapterOrdinal, quote: anchor.quote };
   const cancel = (): void => {
-    setAsking(false);
+    setDialog(undefined);
     const selection = window.getSelection();
     if (selection && anchor.range.commonAncestorContainer.isConnected) {
       selection.removeAllRanges();
@@ -69,10 +71,16 @@ export function SelectionAsk({ scrollRef, bookId, chapterOrdinal, chapterStart }
     }
   };
   return (
-    <div className="selection-ask" style={{ left: anchor.x, top: anchor.y }}>
-      <Capture passage={{ bookId, chapter: chapterOrdinal, quote: anchor.quote }} className="btn btn-sm" label="摘录" />
-      <button type="button" className="btn btn-sm btn-primary" onClick={() => setAsking(true)} data-testid="selection-ask" aria-haspopup="dialog">就这段提问</button>
-      {asking ? (
+    <div className="selection-ask" style={{ left: `clamp(min(50%, 120px), ${anchor.x}px, max(50%, 100% - 120px))`, top: anchor.y }}>
+      <Capture passage={passage} className="btn btn-sm" label="摘录" />
+      <button type="button" className="btn btn-sm" onClick={() => setDialog('thought')} aria-haspopup="dialog">记个念头</button>
+      <button type="button" className="btn btn-sm btn-primary" onClick={() => setDialog('ask')} data-testid="selection-ask" aria-haspopup="dialog">就这段提问</button>
+      {dialog === 'thought' && <ReadingThought passage={passage} onCancel={cancel} onSaved={() => {
+        setDialog(undefined);
+        setAnchor(null);
+        requestAnimationFrame(() => scrollRef.current?.focus({ preventScroll: true }));
+      }} />}
+      {dialog === 'ask' ? (
         <StartRunDialog
           bookId={bookId}
           defaultFrom={chapterOrdinal}

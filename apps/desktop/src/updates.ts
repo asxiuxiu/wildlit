@@ -63,7 +63,7 @@ function setup(backup: () => Promise<void>) {
       if (process.platform === 'win32') await verifySignature(file, publisher);
     },
     confirm: async () => (await dialog.showMessageBox({
-      type: 'question', message: '备份工作区并退出墨构安装更新？',
+      type: 'question', message: '备份工作区并退出象外安装更新？',
       detail: '请先保存所有草稿并等待分析、同步任务结束。本机暂存内容不在工作区备份内。',
       buttons: ['稍后再说', '备份并安装'], defaultId: 0, cancelId: 0,
     })).response === 1,

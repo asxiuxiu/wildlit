@@ -1,9 +1,17 @@
 import { create } from 'zustand';
 import type { MethodSourceRef, PlanReference, TopicSource } from '@inkframe/shared';
 
+export type Guide = 'novel' | 'image' | 'video' | 'game';
+export type Direction = 'world' | Guide;
+
 export type View =
+  | { kind: 'worlds' }
+  | { kind: 'world'; id: string; direction?: Direction; branch?: string; preview?: boolean; pendingSources?: {branch:string; items:TopicSource[]} }
+  | { kind: 'media'; id?: string; assetId?: string; fromIdeas?: string[]; type?: 'image' | 'video'; initial?: string; branch?: string; direction?: Direction }
   | { kind: 'home' }
-  | { kind: 'studio'; purpose: 'collect' | 'plan'; id?: string; branch?: string; target?: string; planId?: string; sources?: TopicSource[]; back?: View; initial?: string }
+  | { kind: 'trails'; id?: string }
+  | { kind: 'progress' }
+  | { kind: 'studio'; guide?: Guide; purpose: 'collect' | 'plan'; id?: string; branch?: string; target?: string; planId?: string; sources?: TopicSource[]; back?: View; initial?: string }
   | { kind: 'library' }
   | { kind: 'book'; bookId: string; section: 'overview' | 'runs' | 'terms' | 'notes' | 'discussions'; chapter?: number }
   | { kind: 'import' }
@@ -93,9 +101,14 @@ let toastSeq = 0;
 // 只在当前窗口记住目的地。一次性摘录、输入内容和待执行的操作不进入前进/后退历史。
 function destination(view: View, activeTopic?: string | null): View {
   switch (view.kind) {
+    case 'world': return {kind:'world', id:view.id, direction:view.direction, branch:view.branch};
+    case 'media': {
+      const { initial: _draft, fromIdeas: _ideas, ...page } = view;
+      return page;
+    }
     case 'studio': {
       const id = activeTopic ?? view.id;
-      return { kind: 'studio', purpose: view.purpose, ...(id ? { id } : {}) };
+      return { kind: 'studio', purpose: view.purpose, ...(id ? { id, branch:view.branch } : {}) };
     }
     case 'reader': return { kind: 'reader', bookId: view.bookId };
     case 'analysis': return { kind: 'analysis', bookId: view.bookId, runId: view.runId };
@@ -115,11 +128,12 @@ export const useUi = create<UiState>((set) => ({
   toast: null,
   showToast: (toast) => set({ toast: { ttlMs: 5000, ...toast, id: (toastSeq += 1) } }),
   dismissToast: (id) => set((state) => (id === undefined || state.toast?.id === id ? { toast: null } : {})),
-  view: { kind: 'home' },
+  view: { kind: 'studio', purpose:'collect' },
   activeTopic: null,
   previous: [],
   following: [],
   setView: (view) => set((state) => {
+    if (view.kind === 'home') view = {kind:'studio',purpose:'collect',target:crypto.randomUUID()};
     const prior = destination(state.view, state.activeTopic);
     const previous = [...state.previous];
     const next = destination(view);

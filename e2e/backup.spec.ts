@@ -86,7 +86,8 @@ test('数据兜底：强杀后 Key 仍可解、备份、隔离恢复并切换、
     await size(app, 1440, 900);
 
     // 记录：最近工作只来自真实数据
-    await win.getByRole('button', { name: '记录', exact: true }).click();
+    await win.getByRole('button',{name:'更多',exact:true}).click();
+    await win.getByRole('button',{name:'最近记录',exact:true}).click();
     await expect(win.getByTestId('recent-work')).not.toContainText('练习 · ');
     await expect(win.getByTestId('recent-work')).toContainText('第 1–2 章');
     await win.screenshot({ path: join(shots, 's8-02-records.png') });

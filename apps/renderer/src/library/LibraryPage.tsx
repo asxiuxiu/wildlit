@@ -87,7 +87,7 @@ export function LibraryPage() {
       {empty ? <section className="empty library-empty">
         <Icon name="library" />
         <h1>导入第一本参考书</h1>
-        <p>墨构会自动识别章节。你可以在导入前调整目录，源文件会保留。</p>
+        <p>象外会自动识别章节。你可以在导入前调整目录，源文件会保留。</p>
         {startImport}
         <p className="meta">请导入你有权使用的文本。<Term k="local">数据怎么保存</Term></p>
         <LibraryGuide />

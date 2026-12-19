@@ -1,0 +1,9 @@
+.origin-editor { display:grid; gap:12px; }
+.origin-editor label { display:grid; gap:6px; font-size:13px; }
+.origin-editor .meta { line-height:1.6; margin:0; }
+.origin-line { display:flex; align-items:flex-start; gap:6px; font-size:12px; line-height:1.6; color:var(--if-text-3); overflow-wrap:anywhere; margin-block:4px; }
+.origin-line details { min-width:0; margin:0; }
+.origin-line summary { cursor:pointer; font-size:12px; }
+.origin-line summary:hover { color:var(--if-text); }
+.origin-line .chat-copy { flex:none; }
+.origin-line span { user-select:text; }

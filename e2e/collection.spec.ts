@@ -23,7 +23,7 @@ test('细读、亲历、质疑与重写，带入构思', async () => {
     await win.getByLabel('我的观察与想法').fill('他先辨认声音，再选择要不要回答。');
     await button('保存记录').click();
     await expect(win.locator('#note-title')).toHaveCount(0);
-    await button('首页').click();
+    await button('我的积累').click();
     await button('记一笔').click();
     await win.locator('#note-title').fill('老同学突然改口叫我主任');
     await win.getByLabel('我的观察与想法').fill('他是在照顾新同事的感受，还是和我生分了？');
@@ -36,8 +36,7 @@ test('细读、亲历、质疑与重写，带入构思', async () => {
     await win.screenshot({ scale: 'css', path: join(shots, 'collection-create.png') });
     await button('保存记录').click();
     await expect(win.locator('#note-title')).toHaveCount(0);
-    await button('积累').click();
-    await win.getByRole('button', { name: '记录与方法', exact: true }).click();
+    await button('我的积累').click();
     await win.getByLabel('搜索积累').fill('身份');
     await win.locator('.ink-tile').filter({ hasText: '老同学' }).click();
     await button('反驳').click();
@@ -93,8 +92,9 @@ test('细读、亲历、质疑与重写，带入构思', async () => {
     await win.screenshot({ scale: 'css', path: join(shots, 'collection-plan.png') });
     const records = (await api<Array<{ revision: number }>>(win, 'GET', '/v1/reflections')).data;
     expect(records.map(item => item.revision)).toEqual([2, 1]);
-    await button('构思').click();
-    await button('手写构思与模板').click();
+    await button('更多').click();
+    await button('手稿与章纲').click();
+    await button('新建作品').click();
     await win.getByLabel('作品名').fill('两条线');
     await win.getByLabel('从命题到故事').check();
     await win.getByLabel('黄金三章').check();
@@ -128,8 +128,7 @@ test('原文摘录独立于 AI，能回到原文', async () => {
     await win.locator('#note-title').fill('声音与距离');
     await win.getByRole('button', { name: '保存记录' }).click();
     await expect(win.locator('#note-title')).toHaveCount(0);
-    await win.getByRole('button', { name: '积累', exact: true }).click();
-    await win.getByRole('button', { name: '记录与方法', exact: true }).click();
+    await win.getByRole('button', { name: '我的积累', exact: true }).click();
     await win.getByRole('button', { name: '对照材料' }).click();
     await win.getByLabel('材料类型').selectOption('passage');
     await win.getByLabel('搜索材料').fill('第1段');

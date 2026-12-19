@@ -61,6 +61,7 @@ test('讨论与结论：讨论、我的结论、编辑与修订、失效提示�
     await win.waitForLoadState('domcontentloaded');
     await size(app, 1440, 900);
 
+    await win.getByRole('button',{name:'书库',exact:true}).click();
     await win.getByTestId('import-book').click();
     await win.getByTestId('choose-file').click();
     await expect(win.getByText('识别章节')).toBeVisible({ timeout: 60_000 });

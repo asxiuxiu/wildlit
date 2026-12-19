@@ -66,7 +66,7 @@ function Wizard({ status, onRecovery }: { status: SyncStatus; onRecovery: (code:
   return (
     <section className="panel settings-section sync-wizard" aria-label="开启同步" data-testid="sync-wizard">
       <h2>多设备同步</h2>
-      <p>把书、分析、讨论、积累、构思和方法同步到你自己的 GitHub 私有仓库。每个文件都先在本机加密，GitHub 和墨构都看不到内容。模型来源与 API Key 不同步。</p>
+      <p>书籍、分析、对话、积累、构思和方法在本机加密后同步到你的 GitHub 私有仓库。仓库说明和密钥包装信息可见。模型配置、密钥、回想授权、参考板和生成的影像留在本机。</p>
       <ol className="sync-steps" aria-label="步骤">
         {['连接 GitHub', '选择仓库', '同步口令'].map((label, index) => <li key={label} data-current={index + 1 === stepIndex} data-done={index + 1 < stepIndex}>{index + 1}. {label}</li>)}
       </ol>
@@ -203,7 +203,7 @@ function RepoStep({ status, onBack }: { status: SyncStatus; onBack: () => void }
             <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { setExisting(repo.fullName); submit.mutate(repo.fullName); }} data-testid={`sync-pick-${repo.fullName}`}>使用此仓库</button>
           </li>
         ))}</ul> : null}
-        <p className="meta">找不到仓库？{status.installUrl ? '授权墨构访问该仓库后刷新列表。' : '在令牌设置中选中该仓库，授予 Contents 读写权限后刷新。更换令牌请返回上一步。'}
+        <p className="meta">找不到仓库？{status.installUrl ? '授权象外访问该仓库后刷新列表。' : '在令牌设置中选中该仓库，授予 Contents 读写权限后刷新。更换令牌请返回上一步。'}
           <button type="button" className="btn-text" onClick={() => void openExternal(status.installUrl ?? 'https://github.com/settings/personal-access-tokens')}>{status.installUrl ? '管理仓库授权' : '管理 GitHub 令牌'}</button>
         </p>
       </div> : <p className="meta">如果令牌仅授权已有仓库，请在 GitHub 上建好私有仓库并更新授权，再切回「使用已有仓库」。</p>}
@@ -261,7 +261,7 @@ function UnlockForm() {
   const unlock = useMutation({ mutationKey: ['sync-key'], mutationFn: () => api.syncUnlock(mode === 'passphrase' ? { passphrase: value } : { recoveryCode: value }), onSuccess: (next) => { setValue(''); refresh(next); } });
   return (
     <form className="sync-stack" onSubmit={(event) => { event.preventDefault(); if (value) unlock.mutate(); }} data-testid="sync-unlock">
-      <p>这个仓库里已有墨构数据。输入同步口令或恢复码，验证通过后下载所有书和分析；本机已有的同一本书会自动合并。</p>
+      <p>这个仓库里已有象外数据。输入同步口令或恢复码，验证通过后下载所有书和分析；本机已有的同一本书会自动合并。</p>
       <label className="form-field">
         <span>{mode === 'passphrase' ? '同步口令' : '恢复码'}</span>
         <input className={mode === 'recovery' ? 'input mono' : 'input'} type={mode === 'passphrase' ? 'password' : 'text'} autoComplete="off" value={value} onChange={(event) => setValue(event.target.value)} placeholder={mode === 'recovery' ? 'XXXX-XXXX-…' : ''} data-testid="sync-unlock-input" />

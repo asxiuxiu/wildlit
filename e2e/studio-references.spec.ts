@@ -1,0 +1,122 @@
+import { mkdirSync, mkdtempSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test } from '@playwright/test';
+import { api, captureWindow, launch, noHorizontalOverflow, open, shots, size } from './helpers';
+
+test('参考板选图、粘贴、对照、修改和删除，只有勾选的文字追加到草稿', async () => {
+  mkdirSync(shots,{ recursive:true });
+  let calls = 0;
+  const server = createServer((req,res) => {
+    req.resume();
+    req.on('end',() => {
+      calls++;
+      if (calls === 1) return; // 等待取消
+      res.writeHead(calls === 2 ? 400 : 200,{ 'Content-Type':'application/json' });
+      res.end(JSON.stringify({ choices:[{ message:{ content:'一盏孤灯和一轮夕阳。' } }] }));
+    });
+  });
+  await new Promise<void>(resolve => server.listen(0,'127.0.0.1',resolve));
+  const app = await launch(mkdtempSync(join(tmpdir(),'studio-board-')));
+  try {
+    const win = await open(app);
+    const button = (name:string) => win.getByRole('button',{ name,exact:true });
+    const field = win.getByLabel('写下想法');
+    const dialog = win.getByRole('dialog');
+    const source = await api<{ id:string }>(win,'POST','/v1/sources',{ name:'模拟看图',protocol:'openai-chat',
+      baseUrl:'http://127.0.0.1:' + (server.address() as AddressInfo).port,apiKey:'test-key',
+      models:[{ id:'vision-test',displayName:'模拟多模态',contextWindow:null }] });
+    await api(win,'PUT','/v1/settings/default-model',{ sourceId:source.data.id,modelId:'vision-test' });
+    await win.reload();
+    await expect(button('切换对话模型')).toContainText('vision-test');
+    await field.fill('消失的车站');
+    await button('只记下').click();
+    await expect(win.getByTestId('studio-turn')).toHaveCount(1);
+    await field.fill('没写完的句子');
+    await button('参考板').click();
+    await button('添加参考').click();
+    await win.getByLabel('网页或视频链接').fill('http://example.org/');
+    await win.getByLabel('只参考哪一点').fill('明暗交界线');
+    await button('保存参考').click();
+    await expect(dialog.getByRole('alert')).toContainText('HTTPS');
+    await win.getByLabel('网页或视频链接').fill('https://example.org/');
+    const picture = await win.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 480; c.height = 300;
+      const ctx = c.getContext('2d')!;
+      const gradient = ctx.createLinearGradient(0,0,160,300);
+      gradient.addColorStop(0,'#3a4357'); gradient.addColorStop(1,'#a79479');
+      ctx.fillStyle = gradient; ctx.fillRect(0,0,480,300);
+      ctx.fillStyle = '#f9d5a3'; ctx.beginPath(); ctx.arc(345,180,35,0,Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2c3040'; ctx.fillRect(0,200,480,100);
+      return c.toDataURL().split(',')[1]!;
+    });
+    await win.getByLabel('选择参考图').setInputFiles({ name:'dusk.png',mimeType:'image/png',buffer:Buffer.from(picture,'base64') });
+    await expect(win.getByAltText('参考图预览')).toBeVisible();
+    await button('保存参考').click();
+    await expect(win.getByLabel('参考 1')).toBeVisible();
+    await win.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 480; c.height = 300;
+      const ctx = c.getContext('2d')!;
+      ctx.fillStyle = '#a8bfc3'; ctx.fillRect(0,0,480,300);
+      ctx.fillStyle = '#424656'; ctx.fillRect(0,240,480,60); ctx.fillRect(122,42,8,200);
+      ctx.fillStyle = '#ffeab6'; ctx.fillRect(126,42,60,25);
+      const bytes = Uint8Array.from(atob(c.toDataURL().split(',')[1]!),s => s.charCodeAt(0));
+      const clipboardData = new DataTransfer();
+      clipboardData.items.add(new File([bytes],'lamp.png',{type:'image/png'}));
+      document.dispatchEvent(new ClipboardEvent('paste',{ clipboardData,bubbles:true,cancelable:true }));
+    });
+    await expect(win.getByAltText('参考图预览')).toBeVisible();
+    await win.getByLabel('想避开什么').fill('蓝色');
+    await button('保存参考').click();
+    await expect(win.getByLabel('参考 2')).toBeVisible();
+    await dialog.getByRole('button',{ name:'编辑',exact:true }).first().click();
+    await win.getByLabel('想避开什么').fill('冷色调');
+    await button('保存参考').click();
+    await win.getByLabel('参考 1').check();
+    await win.getByLabel('参考 2').check();
+    await button('并排对照').click();
+    await expect(dialog.getByRole('img')).toHaveCount(2);
+    await win.screenshot({ path:join(shots,'studio-reference-compare.png'),scale:'css',animations:'disabled' });
+    await size(app,1100,760,1.5);
+    await noHorizontalOverflow(win);
+    await button('返回参考板').click();
+    await button('说明加入草稿').click();
+    await expect(field).toHaveValue('没写完的句子\n参考 1 · 避开冷色调\n参考 2 · 只参考明暗交界线');
+    await expect(win.getByTestId('studio-turn')).toHaveCount(1);
+    await button('参考板').click();
+    await expect(dialog.getByRole('img')).toHaveCount(2);
+    await dialog.evaluate(item => Promise.all(item.getAnimations({ subtree:true }).map(a => a.finished)));
+    await captureWindow(app,join(shots,'studio-reference-board.png'));
+    await size(app,1440,900);
+    await win.getByLabel('参考 1').check();
+    await win.getByLabel('参考 2').check();
+    await button('和 AI 看图').click();
+    await expect(dialog).toContainText('模拟看图 · vision-test');
+    await expect(dialog).not.toContainText('example.org');
+    await expect(dialog.getByRole('img')).toHaveCount(2);
+    await win.getByLabel('看图问题').fill('光源有什么不同？');
+    await win.screenshot({ path:join(shots,'studio-reference-review.png'),scale:'css',animations:'disabled' });
+    expect(calls).toBe(0);
+    await button('确认发送图片').click();
+    await expect.poll(() => calls).toBe(1);
+    await button('停止看图').click();
+    await expect(dialog.getByRole('alert')).toContainText('已停止');
+    await button('确认发送图片').click();
+    await expect(dialog.getByRole('alert')).toContainText('支持图片');
+    await expect(win.getByLabel('看图问题')).toHaveValue('光源有什么不同？');
+    await button('确认发送图片').click();
+    await button('建议加入草稿').click();
+    await expect(field).toHaveValue(/【AI 看图建议】一盏孤灯和一轮夕阳。$/);
+    await expect(win.getByTestId('studio-turn')).toHaveCount(1);
+    await button('参考板').click();
+    await dialog.getByRole('button',{ name:'删除',exact:true }).first().click();
+    await button('确认删除').click();
+    await expect(dialog.getByRole('img')).toHaveCount(1);
+    await win.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  } finally { server.closeAllConnections(); server.close(); await app.close(); }
+});

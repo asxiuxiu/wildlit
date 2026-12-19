@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { Modal } from './Modal';
 
 /**
- * 名词说明：给不熟悉叙事学术语的作者看的答疑。
+ * 名词说明涵盖创作、阅读与模型设置。
  * 界面上不好懂的词旁边放 <Term>，悬停给一句话，点开定位到这里的完整说明。
  */
 export interface GlossaryEntry {
@@ -11,10 +11,16 @@ export interface GlossaryEntry {
   term: string;
   short: string;
   body: string;
-  group: '拆书' | '判断与讨论' | '数据与模型';
+  group: '创作' | '拆书' | '判断与讨论' | '数据与模型';
 }
 
 export const GLOSSARY: GlossaryEntry[] = [
+  { key: 'trails', group: '创作', term: '灵感脉络', short: '找到一段想法的来处、分岔和留下的成果。', body: '可以从左侧打开全部脉络，也可以在对话上方查看这一条。找到想回去的那一轮，点「从这里分岔」，原先的走向会保留。新分支只继承分岔之前的对话和允许共享的材料。' },
+  { key: 'world', group: '创作', term: '构思稿', short: '把想留下的设定、人物、画面、分镜和玩法放在一起。', body: '先聊聊，或用「只记下」留下原话。想深入时在输入框旁点「展开构思」。方向随时可以换，草稿在发送前都能改。你决定要留下哪些提议，小说正文也由你写。' },
+  { key: 'source-link', group: '创作', term: '来源与复核', short: '记住一个场景、镜头或玩法是从哪些想法发展来的。', body: '在共享材料里选中来源，记录时勾选保留这些联系。在关系图里可以查看它们怎样相连。来源修改后，逐条检查受影响的内容，再决定是否要改写。' },
+  { key: 'storyboard', group: '创作', term: '分镜表与首尾帧', short: '按播放顺序排列镜头，给每个镜头配开始和结束时的画面。', body: '在视频里记下镜头，填写明确的秒数就能查看时长。打开分镜表，可调整次序，选择首帧和尾帧，再将镜头带到影像。能否同时发送两张图取决于所选视频服务。' },
+  { key: 'materials', group: '创作', term: '制作单和游戏清单', short: '把选中的创意整理成下一步能用的文字或数据。', body: '制作单可以把设定、人物、场景和镜头整理在一起。游戏清单可按玩法、素材和对白查看。导出的资料可以交给外部美术或游戏开发工具，图像和视频文件在影像台单独下载。' },
+  { key: 'media-service', group: '创作', term: '影像服务与 MCP', short: '分别选择用来生成图片和视频的模型或外部工具。', body: '从对话上方进入「影像」，打开「影像服务」，添加模型服务，或填写支持 Streamable HTTP 的 MCP 地址、工具名和参数名。生成前先检查要发送的文字、图片和地址。外部服务可能收费，停止等待后任务仍可能继续。' },
   { key: 'collection', group: '判断与讨论', term: '个人积累', short: '把亲历、读法和灵感放在一起，保留改过的想法。', body: '认知记录你怎样理解人和事，命题留下仍想追问的问题，素材保存场景与细节，方法整理能复用的写法。用「对照材料」并排看不同来源，标出支持、反例或联想。讨论不会改动你的文字。修订后，可以选择旧版与现在并排看。' },
   { key: 'lens', group: '拆书', term: '拆法', short: '这次从什么角度拆，比如黄金三章、章纲与场景，或者你自己提的问题。', body: '拆法决定 AI 读这几章时要回答哪几个问题。「黄金三章」看开篇为什么让人追读；「章纲与场景」看每章推进了什么、分成哪几场戏；「人性与关系」「社会与处境」「命题与选择」「细节与视角」从文本细节走向不同读法与迁移问题。「自由提问」只回答你写下的那一个问题。同一段原文可以用不同拆法各拆一次，结果互不覆盖。' },
   { key: 'angle', group: '拆书', term: '角度', short: '一种拆法里的一个具体问题，比如「首个冲突」「章末钩子」。', body: '每张卡片都在回答一个角度的问题，卡片顶部会写「回答：……」。判断一张卡片好不好，就看它有没有正面回答这个问题、有没有原文撑着。' },
@@ -30,7 +36,7 @@ export const GLOSSARY: GlossaryEntry[] = [
   { key: 'local', group: '数据与模型', term: '本地保存', short: '书、积累和构思优先保存在这台电脑上。', body: '开启同步后会加密上传到自己的仓库，向模型发送材料需要主动操作。API Key 存在系统的安全存储里，界面只显示掩码，备份和导出都不包含它。备份可以恢复到另一个文件夹先检查，确认无误再切换过去。' },
 ];
 
-const GROUPS: GlossaryEntry['group'][] = ['拆书', '判断与讨论', '数据与模型'];
+const GROUPS: GlossaryEntry['group'][] = ['创作', '拆书', '判断与讨论', '数据与模型'];
 
 interface GlossaryState { open: boolean; focus: string | null; show: (key?: string) => void; hide: () => void }
 export const useGlossary = create<GlossaryState>((set) => ({
@@ -71,7 +77,7 @@ export function GlossaryDialog() {
   return (
     <Modal title="名词说明" onClose={hide} width={640} testId="glossary" initialFocus=".glossary-search">
       <div className="modal-body glossary">
-        <p className="meta">墨构里几个不太直观的词，用写作者的话解释一遍。界面上带 <span className="term-mark term-mark-inline">?</span> 的词都能点开这里。</p>
+        <p className="meta">象外里几个不太直观的词，用写作者的话解释一遍。界面上带 <span className="term-mark term-mark-inline">?</span> 的词都能点开这里。</p>
         <input className="input glossary-search" placeholder="搜索，比如「定稿」「卡片」" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="搜索名词" />
         {GROUPS.map((group) => {
           const items = list.filter((entry) => entry.group === group);

@@ -76,6 +76,7 @@ export async function prepareAnalyzed(prefix: string, env: Record<string, string
   const win = await open(app);
   // 首次保存 API Key 要等系统主密钥落盘（约 10 秒内），和导入并行，不让每个用例都干等
   const sourcePromise = api<{ id: string }>(win, 'POST', '/v1/sources', { name: 'fake', protocol: 'openai-chat', baseUrl: model.baseUrl, apiKey: 'test-key', models: [{ id: 'fake-model', displayName: 'Fake', contextWindow: null }] });
+  await win.getByRole('button',{name:'书库',exact:true}).click();
   await win.getByTestId('import-book').click();
   await win.getByTestId('choose-file').click();
   await expect(win.getByText('识别章节')).toBeVisible({ timeout: 60_000 });

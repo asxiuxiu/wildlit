@@ -2,14 +2,18 @@
    Keep the reading paper independent of the application theme. */
 :root {
   color-scheme: dark;
-  --if-frame: #262727;
-  --if-app: #2d2c2b;
-  --if-panel: #302f2e;
-  --if-subtle: #373635;
-  --if-raised: #403f3e;
+  --if-frame: #212121;
+  --if-app: #191919;
+  --if-panel: #222222;
+  --if-subtle: #292929;
+  --if-raised: #323232;
   --surface-raised: var(--if-raised);
-  --composer-bg: #454543;
-  --bubble-bg: #41413f;
+  --composer-bg: #303030;
+  /* Opaque equivalents of --if-border(-strong) over --composer-bg: translucent borders
+     on rounded composers paint a rectangular ghost outline in Chromium. */
+  --composer-border: color-mix(in srgb, #fff 9%, var(--composer-bg));
+  --composer-border-strong: color-mix(in srgb, #fff 19%, var(--composer-bg));
+  --bubble-bg: #303030;
   --if-hover: rgb(255 255 255 / 6%);
   --if-selected: rgb(255 255 255 / 9%);
   --if-border: rgb(255 255 255 / 9%);
@@ -46,18 +50,20 @@
   --companion-radius-node: 11px;
   --radius-control: 8px;
   --radius-panel: 14px;
-  --rail-width: 54px;
+  --rail-width: 222px;
   --title-height: 38px;
 }
 
 [data-theme='light'] {
   color-scheme: light;
-  --if-frame: #f3f3f2;
+  --if-frame: #f6f6f6;
   --if-app: #fff;
   --if-panel: #fff;
   --if-subtle: #f6f6f5;
   --if-raised: #fff;
   --composer-bg: #f9f9f8;
+  --composer-border: color-mix(in srgb, rgb(20 20 18) 10%, var(--composer-bg));
+  --composer-border-strong: color-mix(in srgb, rgb(20 20 18) 20%, var(--composer-bg));
   --bubble-bg: #f0f0ef;
   --if-hover: rgb(20 20 18 / 5%);
   --if-selected: rgb(20 20 18 / 8%);

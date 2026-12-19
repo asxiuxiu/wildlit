@@ -277,7 +277,6 @@
 .inspector-section { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--if-border); }
 .inspector-section h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; }
 .inspector-empty { color: var(--if-text-3); font-size: 12px; }
-.stage-note { padding: 10px 12px; border-radius: var(--radius-control); background: var(--if-subtle); color: var(--if-text-3); font-size: 11px; line-height: 18px; }
 
 .evidence-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .evidence-row { position: relative; display: flex; align-items: flex-start; gap: 8px; padding: 8px 8px 8px 10px; border: 1px solid var(--if-border); border-radius: var(--radius-control); transition: border-color var(--if-motion-instant), background var(--if-motion-instant); }

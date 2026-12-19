@@ -1,5 +1,5 @@
 .studio-chat {
-  --talk-width: 744px;
+  --talk-width: 718px;
   --talk-gutter: clamp(12px, 3vw, 30px);
   display: flex;
   flex-direction: column;
@@ -11,7 +11,7 @@
 }
 .studio-chat.is-empty { justify-content: safe center; padding-block: 20px clamp(38px, 10vh, 126px); }
 .studio-welcome { text-align: center; padding-inline: var(--talk-gutter); margin-bottom: 18px; }
-.studio-welcome h2 { font-size: clamp(21px, 4cqi, 28px); line-height: 1.4; font-weight: 550; text-wrap: balance; }
+.studio-welcome h2 { font-size: clamp(19px, 3cqi, 23px); line-height: 1.4; font-weight: 550; text-wrap: balance; }
 
 /* 阅读区和输入框共用中线。滚动只发生在消息区，长回复保留自然段和空行。 */
 .studio-transcript { display: flex; flex-direction: column; flex: 1; min-height: 88px; position: relative; }
@@ -103,10 +103,10 @@
 }
 .studio-composer .source-piece { margin-bottom: 10px; max-height: 135px; overflow-y: auto; }
 .studio-box {
-  background: var(--composer-bg); border: 1px solid var(--if-border); border-radius: 22px;
+  background: var(--composer-bg); border: 1px solid var(--composer-border); border-radius: 22px;
   padding: 14px 10px 10px; transition: border-color var(--if-motion-normal);
 }
-.studio-box:focus-within { border-color: var(--if-border-strong); }
+.studio-box:focus-within { border-color: var(--composer-border-strong); }
 .studio-box textarea {
   display: block; width: 100%; min-width: 0; min-height: 44px; max-height: min(27vh, 230px);
   field-sizing: content;
@@ -137,7 +137,7 @@
   color: var(--if-text); background: var(--if-hover);
 }
 .studio-tools > button > svg { flex: none; }
-.studio-tools > button[aria-label="找材料"] .ui-icon { width: 19px; height: 19px; }
+.studio-tools > button.add-source .ui-icon { width: 19px; height: 19px; }
 .studio-tools > button.studio-model { anchor-name: --studio-model; flex: 0 1 auto; min-width: 62px; max-width: 200px; color: var(--if-text); }
 .studio-tools > button.studio-persona { max-width: 113px; }
 .studio-tools > button.studio-resume { display: block; max-width: 126px; }
@@ -284,3 +284,52 @@
 .studio-model-panel button[aria-pressed=true] { background: var(--if-accent-soft); color: var(--if-accent); }
 .studio-model-panel button[aria-pressed=true]::after { content: '✓'; position: absolute; top: 10px; right: 10px; }
 
+
+.studio-scope[data-custom=false] span, .studio-news-toggle[data-active=false] span { display:none; }
+.studio-tools > button.guide-button { anchor-name: --guide; }
+.guide-button .ui-icon:last-child { width:13px; }
+.add-source { anchor-name: --add-source; }
+.guide-pop, .composer-menu {
+  position:fixed; inset:auto; position-anchor:--guide; bottom:anchor(top); left:clamp(8px,anchor(left),100vw - 266px);
+  position-try-fallbacks:flip-block; width:min(252px,100vw - 16px); max-height:min(49vh,430px); overflow:auto;
+  margin:6px 0; padding:5px; border-radius:12px; background:var(--if-raised); color:var(--if-text);
+  border:1px solid var(--if-border); box-shadow:var(--if-shadow-overlay);
+}
+.composer-menu { position-anchor:--add-source; width:192px; }
+.guide-pop > button,.composer-menu > button,.composer-menu .studio-organize {
+  display:flex; align-items:center; gap:10px; width:100%; padding:8px 10px; font-size:13px;
+  line-height:1.5; text-align:left; color:var(--if-text); border-radius:7px;
+}
+.guide-pop button:hover,.composer-menu button:enabled:hover { background:var(--if-hover); }
+.guide-pop hr { border:0; height:1px; margin:5px 6px; background:var(--if-border); }
+.guide-pop small { display:block; font-size:12px; color:var(--if-text-3); margin-top:2px; }
+.guide-pop .ui-icon,.composer-menu .ui-icon { color:var(--if-text-2); width:16px; height:16px; }
+.composer-menu .studio-organize { justify-content:space-between; flex-direction:row-reverse; }
+@container talk (max-width:720px) {
+  .studio-tools > button.studio-persona { max-width:68px; }
+  .studio-tools > button.studio-model { max-width:126px; }
+  .studio-toolbar { flex-wrap:wrap; }
+  .studio-tools.studio-submit-tools { margin-left:auto; }
+}
+
+.recall-hint { display: inline-flex; align-items: center; gap: 4px; color: var(--if-text-2); }
+.recall-hint .ui-icon { width: 13px; height: 13px; }
+.recall-hint:hover { text-decoration: underline; }
+.recall-topics .choice {
+  display: flex; gap: 10px; padding: 9px 8px; font-size: 13px;
+  border-radius: 7px; white-space: normal; overflow-wrap: anywhere;
+}
+.recall-topics .choice:hover { background: var(--if-hover); }
+.recall-topics small { margin-left: auto; flex: none; color: var(--if-text-3); }
+.recall-clear { margin-right: auto; font-size: 12px; }
+.recall-preview { padding-block: 10px; border-block: 1px solid var(--if-border); font-size: 13px; }
+.recall-preview .ink-actions { justify-content: space-between; }
+.recall-preview > p, .recall-sources { margin-top: 5px; font-size: 12px; color: var(--if-text-2); }
+.recall-sources summary { cursor: pointer; }
+.recall-sources button { display: flex; align-items: center; gap: 4px; text-align: left; }
+.recall-sources button .ui-icon { flex: none; width: 13px; height: 13px; }
+.recall-sources button:hover, .recall-sources summary:hover { text-decoration: underline; }
+:is(.recall-preview,.recall-sources) blockquote {
+  padding-left: 10px; margin: 10px 0; border-left: 2px solid var(--if-border-strong); overflow-wrap: anywhere;
+}
+:is(.recall-preview,.recall-sources) blockquote p { white-space: pre-wrap; margin-top: 2px; color: var(--if-text); }

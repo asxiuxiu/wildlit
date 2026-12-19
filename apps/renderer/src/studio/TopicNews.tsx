@@ -10,7 +10,7 @@ function NewsIcon() {
   </svg>;
 }
 
-export const newsNotice = '只把简短关键词发给 360 资讯和央视网。墨构会访问公开报道，并把可读的正文或摘要交给当前模型。';
+export const newsNotice = '只把简短关键词发给 360 资讯和央视网。象外会访问公开报道，并把可读的正文或摘要交给当前模型。';
 
 export function NewsMenu({ enabled, change, manual, choose, disabled, focus }: {
   enabled: boolean; change: (value: boolean) => void; manual: boolean; choose: () => void; disabled: boolean; focus: () => void;
