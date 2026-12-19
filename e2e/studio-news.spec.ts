@@ -145,6 +145,14 @@ test('一次开启自动查新闻，跨话题按需引用原文，查不到时�
       await route.fulfill({ response,json:topic });
     });
     await button('新对话').click();
+    await expect(input).toBeFocused();
+    // 同一帧内再次打开新对话并移向下一控件，延后的自动聚焦不能让 Enter 落到输入框。
+    await button('新对话').evaluate(async el => {
+      el.click();
+      document.querySelector<HTMLButtonElement>('.studio-news-toggle')!.focus();
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    });
+    await expect(button('查新闻')).toBeFocused();
     await button('查新闻').press('Enter');
     await expect(automatic).toBeFocused();
     await expect(automatic).not.toBeChecked();

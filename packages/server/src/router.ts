@@ -14,13 +14,14 @@ interface Route {
   method: string;
   segments: string[];
   handler: Handler;
+  readOnly: boolean;
 }
 
 export class Router {
   private readonly routes: Route[] = [];
 
-  add(method: string, path: string, handler: Handler): this {
-    this.routes.push({ method, segments: path.split('/').filter(Boolean), handler });
+  add(method: string, path: string, handler: Handler, readOnly = method === 'GET'): this {
+    this.routes.push({ method, segments: path.split('/').filter(Boolean), handler, readOnly });
     return this;
   }
 
@@ -30,6 +31,11 @@ export class Router {
 
   post(path: string, handler: Handler): this {
     return this.add('POST', path, handler);
+  }
+
+  /** 只读查询可将私人输入放在请求体中，不因使用 POST 触发工作区自动同步。 */
+  query(path: string, handler: Handler): this {
+    return this.add('POST', path, handler, true);
   }
 
   put(path: string, handler: Handler): this {
@@ -47,7 +53,7 @@ export class Router {
   match(
     method: string,
     pathname: string,
-  ): { handler: Handler; params: Record<string, string> } | undefined {
+  ): { handler: Handler; params: Record<string, string>; readOnly:boolean } | undefined {
     const parts = pathname.split('/').filter(Boolean);
     for (const route of this.routes) {
       if (route.method !== method) continue;
@@ -64,7 +70,7 @@ export class Router {
           break;
         }
       }
-      if (matched) return { handler: route.handler, params };
+      if (matched) return { handler: route.handler, params, readOnly:route.readOnly };
     }
     return undefined;
   }

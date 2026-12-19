@@ -1,6 +1,5 @@
-import { scrubTopic } from '@inkframe/core';
-import { TopicSchema } from '@inkframe/shared';
 import { createHash } from 'node:crypto';
+import { cleanTopicRow, mergeTopicConflict } from './topicConflict';
 
 /**
  * 三方合并（SYNC.md 第七节），粒度是行；纯函数，不碰数据库与网络。
@@ -88,35 +87,29 @@ function decide(baseRaw: string | undefined, local: Row | undefined, remote: Row
 export function mergeRows(input: MergeInput): MergeResult {
   const tables = new Set([...Object.keys(input.local), ...Object.keys(input.remote), ...Object.keys(input.base)]);
   const merged: TableRows = {};
+  // 先合并墓碑，再比较版本。这样即使重试拿到带旧摘录的行，也不会把它另存一份。
+  const erased: Record<string, Row> = {};
+  for (const scope of [input.local, input.remote]) for (const [id, marker] of Object.entries(scope.topic_erasure ?? {})) {
+    if (!erased[id] || marker.purge === 1) erased[id] = marker;
+  }
+  const purge = new Set(Object.keys(erased).filter(id => erased[id]!.purge === 1));
   let conflicts = 0;
   for (const table of tables) {
+    if (table === 'topic_erasure') { merged[table] = erased; continue; }
     const local = input.local[table] ?? {};
     const remote = input.remote[table] ?? {};
     const base = input.base[table] ?? {};
     const out: Record<string, Row> = {};
     for (const key of new Set([...Object.keys(local), ...Object.keys(remote), ...Object.keys(base)])) {
+      if (table === 'topic' && erased[key]) continue;
       const decision = decide(base[key], local[key], remote[key], input, table);
       if (decision.conflict) conflicts += 1;
-      if (decision.row) out[key] = decision.row;
+      if (!decision.row) continue;
+      if (table === 'topic' && decision.conflict) out[key] = mergeTopicConflict(local[key]!, remote[key]!, purge);
+      else if (table === 'topic' && (purge.size || decision.row !== local[key])) out[key] = cleanTopicRow(decision.row, purge);
+      else out[key] = decision.row;
     }
     merged[table] = out;
-  }
-  // 墓碑取并集。旧设备上的修改不能复活已清理的内容或引用。
-  if (tables.has('topic_erasure')) {
-    const erased = merged.topic_erasure ??= {};
-    for (const scope of [input.local, input.remote]) for (const [id, marker] of Object.entries(scope.topic_erasure ?? {})) {
-      if (!erased[id] || marker.purge === 1) erased[id] = marker;
-      if (merged.topic) delete merged.topic[id];
-    }
-    for (const [key, row] of Object.entries(merged.topic ?? {})) {
-      const topic = TopicSchema.parse(JSON.parse(String(row.content)));
-      let changed = false;
-      for (const [id, marker] of Object.entries(erased)) if (marker.purge === 1 && scrubTopic(topic, id)) changed = true;
-      if (changed) {
-        topic.revision += 1;
-        merged.topic![key] = { ...row, revision: topic.revision, content: JSON.stringify(topic) };
-      }
-    }
   }
   repairForeignKeys(merged, input.local, input.remote, input.foreignKeys ?? []);
 

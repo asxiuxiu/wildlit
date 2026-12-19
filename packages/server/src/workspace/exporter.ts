@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { scrubTopic } from '@inkframe/core';
 import type { Db } from '@inkframe/db';
 import { TopicSchema, IDEA_STATES, IDEA_KINDS, IDEA_RELATIONS, ExerciseSourceSnapshotSchema, FeedbackReportSchema, OPENING_FIELDS, PlanContentSchema, DialogueSchema, ReflectionInputSchema, REFLECTION_KINDS, EXPORT_FORMAT_VERSION, SCENE_FIELDS, type ExportFormat, type ExportResult, type ImportResult } from '@inkframe/shared';
 import { HttpError } from '../http';
@@ -279,6 +280,39 @@ function invalid(message: string): HttpError {
   return new HttpError(400, 'BAD_REQUEST', `导入文件不合法：${message}`);
 }
 
+/** 导入只新增记录。文件携带的删除标记不能静默删除或改写用户当前工作区的数据。 */
+function prepareTopics(db: Db, rows: Row[], markers: Row[]) {
+  if (!rows.length && !markers.length) return;
+  const local = db.prepare('SELECT id, purge FROM topic_erasure').all() as Array<{ id:string; purge:number }>;
+  const deleted = new Set(local.map(m => m.id));
+  const purge = new Set(local.filter(m => m.purge === 1).map(m => m.id));
+  const newPurge = new Set<string>();
+  const exists = db.prepare('SELECT 1 FROM topic WHERE id=?');
+  const conflict = () => new HttpError(409, 'IMPORT_CONFLICT', '文件中的删除记录与本机话题或关联内容冲突。请导入到新的工作区。');
+  for (const marker of markers) {
+    const { id, purge:clear } = marker;
+    if (typeof id !== 'string' || !TopicSchema.shape.id.safeParse(id).success || (clear !== 0 && clear !== 1)) throw invalid('话题删除记录格式错误');
+    if (exists.get(id)) throw conflict();
+    deleted.add(id);
+    if (clear === 1 && !purge.has(id)) { purge.add(id); newPurge.add(id); }
+  }
+  if (newPurge.size) {
+    for (const item of db.prepare('SELECT content FROM topic').iterate() as Iterable<{ content:string }>) {
+      if (scrubTopic(TopicSchema.parse(JSON.parse(item.content)), newPurge)) throw conflict();
+    }
+  }
+  for (const row of rows) {
+    const topic = TopicSchema.parse(JSON.parse(String(row.content)));
+    if (topic.id !== row.id || topic.revision !== row.revision || deleted.has(topic.id) ||
+        topic.syncConflicts?.some(version => version.id !== topic.id)) throw invalid('话题版本不一致或已清理');
+    if (scrubTopic(topic, purge)) {
+      topic.revision += 1;
+      row.revision = topic.revision;
+    }
+    row.content = JSON.stringify(topic);
+  }
+}
+
 export function importExport(db: Db, path: string, onImported: (bookIds: string[]) => void): ImportResult {
   const started = performance.now();
   let doc: ExportDoc;
@@ -296,12 +330,12 @@ export function importExport(db: Db, path: string, onImported: (bookIds: string[
   try {
     for (const row of [...t('writing_plan'), ...t('writing_plan_revision')]) PlanContentSchema.parse(JSON.parse(String(row.content)));
     for (const row of [...t('reflection'), ...t('reflection_revision')]) ReflectionInputSchema.parse(JSON.parse(String(row.content)));
-    for (const row of t('topic')) {
-      const topic = TopicSchema.parse(JSON.parse(String(row.content)));
-      if (topic.id !== row.id || topic.revision !== row.revision || db.prepare('SELECT 1 FROM topic_erasure WHERE id=?').get(topic.id)) throw invalid('话题版本不一致或已清理');
-    }
+    prepareTopics(db, t('topic'), t('topic_erasure'));
     for (const row of t('reflection_dialogue')) DialogueSchema.parse(JSON.parse(String(row.payload)));
-  } catch { throw invalid('构思、积累或讨论格式错误'); }
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw invalid('构思、积累或讨论格式错误');
+  }
   const conflicts: string[] = [];
   for (const [table, label] of [['book', '书'], ['exercise', '练习'], ['method', '方法'], ['reflection', '积累'], ['topic', '话题'], ['writing_plan', '构思']] as const) {
     for (const row of t(table)) if (db.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).get(row.id)) conflicts.push(`${label}「${String(row.title ?? row.name ?? row.id)}」`);
@@ -316,6 +350,10 @@ export function importExport(db: Db, path: string, onImported: (bookIds: string[
 
   const lensIdMap = new Map<string, string>();
   const insert = (spec: TableExport, row: Row): void => {
+    if (spec.table === 'topic_erasure') {
+      db.prepare('INSERT INTO topic_erasure(id,purge) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET purge=MAX(purge,excluded.purge)').run(row.id, row.purge);
+      return;
+    }
     const values = spec.columns.map((column) => (row[column] === undefined ? null : row[column]));
     db.prepare(`INSERT INTO ${spec.table} (${spec.columns.map(quote).join(', ')}) VALUES (${spec.columns.map(() => '?').join(', ')})`).run(...values);
   };

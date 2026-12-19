@@ -1,6 +1,7 @@
 import { modifier } from '../lib/shortcut';
 import { Icon } from './Icon';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { queryClient } from '../lib/queryClient';
 import { useSettings } from '../lib/useSettings';
 import { useUi } from '../store';
 import { syncLabel, useSyncStatus } from '../settings/SyncPage';
@@ -37,6 +38,21 @@ export function StatusBar() {
 export function SyncIndicator() {
   const sync = useSyncStatus();
   const setView = useUi((state) => state.setView);
+  const completed = useRef<string|null|undefined>(undefined);
+  const lastOk = sync.data?.lastOkAt;
+  useEffect(() => {
+    if (lastOk === undefined) return;
+    const prior = completed.current;
+    completed.current = lastOk;
+    if (!lastOk || prior === undefined || lastOk === prior) return;
+    // 侧栏长期挂载。同步后刷新目录和可用来源，正在编辑的详情沿用版本校验，避免静默套用外部版本。
+    for (const name of ['directory','count','excerpts','reminders']) {
+      void queryClient.invalidateQueries({queryKey:['topics',name]});
+    }
+    for (const name of ['topic-memory','topic-preview','topic-sources']) {
+      void queryClient.invalidateQueries({queryKey:[name]});
+    }
+  },[lastOk]);
   if (!sync.data || sync.data.phase !== 'ready') return null;
   const state = sync.data.state ?? 'idle';
   return (

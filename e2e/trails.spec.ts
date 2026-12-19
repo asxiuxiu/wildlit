@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -145,4 +145,54 @@ test('从书中一句话想到自己的画面，脉络中保留两个出处并�
     await expect(page.getByTestId('evidence-highlight').locator('.evidence-box').first()).toBeVisible();
     await noHorizontalOverflow(page);
   } finally { await app.close(); rmSync(dir,{recursive:true,force:true}); }
+});
+
+test('长脉络保留首尾，可按分支回看改口前一轮，取材核对失败后可以重试', async () => {
+  const dir = mkdtempSync(join(tmpdir(),'wildlit-long-trail-'));
+  const app = await launch(dir);
+  try {
+    const page = await open(app);
+    const at = (n:number) => new Date(Date.UTC(2026,11,19,8,n)).toISOString();
+    const topic:Topic = {
+      id:randomUUID(), revision:56, updatedAt:at(56), title:'涨潮前后的码头', purpose:'collect',
+      paused:false, archived:false, question:'', branches:[], ideas:[], ties:[], versions:[],
+      turns:Array.from({length:56},(_,n) => ({
+        id:randomUUID(), at:at(n), message:'码头观察第 '+(n+1)+' 轮。', branch:'', mode:'follow',
+        chat:false, only:false, organize:false, done:true, correction:false, excluded:false, exclude:[], sources:[],
+      })),
+    };
+    topic.turns[54]!.message = '我以为是黄灯。';
+    topic.turns[55]!.message = '看错了，是红灯。';
+    topic.turns[55]!.correction = true;
+    topic.turns[12]!.sources = [{ kind:'topic', id:randomUUID(), item:randomUUID(), title:'旧游记',
+      attribution:'原话', stamp:'1', excerpt:'退潮后能看到石阶。' }];
+    const path = join(dir,'long-trail.json');
+    const row = { id:topic.id, revision:topic.revision, content:JSON.stringify(topic), updated_at:topic.updatedAt };
+    writeFileSync(path,JSON.stringify({format:'inkframe-export',version:1,tables:{topic:[row]},lenses:[]}));
+    expect((await api(page,'POST','/v1/import',{path})).status).toBe(200);
+    await page.reload();
+    await page.getByRole('button',{name:'灵感脉络'}).click();
+    const main = page.locator('.trail-journey');
+    await expect(main.locator('.trail-event')).toHaveCount(48);
+    await expect(main).toContainText(topic.turns[0]!.message);
+    await expect(main).toContainText(topic.turns[55]!.message);
+    await main.getByRole('button',{name:/中间折叠了 8 条/}).press('Enter');
+    await expect(main.locator('.trail-event')).toHaveCount(56);
+    await main.getByRole('button',{name:'收起中间记录'}).press('Enter');
+    await expect(main.locator('.trail-event')).toHaveCount(48);
+    await main.getByRole('button',{name:'转折'}).click();
+    await main.getByText('改口前一轮').press('Enter');
+    await expect(main.getByText('我以为是黄灯。')).toBeVisible();
+    await expect(main.getByText('看错了，是红灯。')).toBeVisible();
+    await page.route('**/v1/topics/resolve',route => route.abort());
+    await main.getByRole('button',{name:'取材'}).click();
+    const retry = main.getByRole('button',{name:'未能核对来源，重试'});
+    await expect(retry).toBeVisible();
+    await page.unroute('**/v1/topics/resolve');
+    await retry.press('Enter');
+    await expect(main).toContainText('来源已移除或不可用，保留当时的摘录。');
+    await expect(main).toContainText('退潮后能看到石阶。');
+    await expect(main.getByRole('button',{name:'查看来源'})).toHaveCount(0);
+    await noHorizontalOverflow(page);
+  } finally { await app.close(); rmSync(dir,{recursive:true,force:true,maxRetries:8}); }
 });

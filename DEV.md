@@ -80,6 +80,7 @@ Windows 用 `Ctrl+Shift+P`，macOS 用 `Cmd+Shift+P` 打开命令面板，选择
 | 代码规范与 Node 端类型 | `pnpm lint`、`pnpm typecheck` |
 | 单元测试 | `pnpm test`，或按文件运行 `pnpm exec vitest run packages/server/test/sync.test.ts` |
 | 离线核对对话与回想 | `pnpm eval:conversation`，用[原创合成题和千话题内存库](docs/development/CONVERSATION_BASELINE.md)，不用密钥 |
+| 回想索引规模复测 | 设置 `INKFRAME_RECALL_SCALE` 为 `10000` 或 `50000` 后运行 `pnpm eval:conversation`，见[测试库与结果](docs/development/CONVERSATION_INDEX.md) |
 | 包括渲染层类型检查在内的完整构建 | `pnpm build` |
 | 桌面交互 | 先 `pnpm build`，再 `pnpm test:e2e`，或只跑 `pnpm exec playwright test e2e/sync.spec.ts e2e/sources.spec.ts` |
 
@@ -89,7 +90,21 @@ Windows 第一次保存密钥可能需要约 10 秒。[全局准备](e2e/globalS
 
 ## 真实模型跑测
 
+跑通脚本只能说明对应流程可用。涉及创作体验时，结合[愿景](VISION.md)和[从感受到表达的人工走查](docs/development/CONVERSATION_SAMPLES.md#从感受到表达)，区分模型表现、作者新增的想法和为纠正误读付出的力气。项目缘起与私人谈话不进入测试材料。
+
+**只改角色或随聊语气时先跑 `pnpm eval:chat`。** 沿用[指定的开发配置和模型](docs/development/CONVERSATION_BASELINE.md#一个人如何复跑)，在内存里让墨团、罐头、老葛分别接同一句新消息，核对三者拿到同一段合成旧话。通常 3 次真实请求，含复核最多 4 次，限时 60 秒。直接看三条回复，判断谁有自己的偏好、谁在复述设定、谁说多了。无需先构建桌面。要查停顿、更多角色或其他场景时再用下方命令。
+
+**只看连续几轮怎么接话**时，沿用同一组环境变量执行 `pnpm eval:chat:flow`。三段合成对话从固定前情开始，之后逐轮带上模型实际回复。认错狗的场景还会单独重放一次旧的错误回答，检查被纠正后怎么接。共 9 条新消息，含复核最多 12 次真实请求，限时 2 分钟。通过只代表上下文和返回状态符合预期，语气要看终端里的对话。
+
+**从第一句开始对比模型**时，用同一组环境变量执行 `pnpm eval:chat:live`。只预填两段合成对话中的 7 条用户消息，由墨团和罐头各自接着自己实际发出的消息聊。终端另列复核前的原答和检查返回。每次只跑一个指定模型，含复核最多 10 次真实请求，限时 3 分钟。比较另一款时只换 `INKFRAME_REAL_MODEL`，不会修改应用默认模型。两组后续看到的角色回复不同，适合检视对话是否连贯。
+
+**对照无提示和一句朋友设定**时，用同样的环境变量执行 `pnpm eval:chat:plain`。两组各用上面 7 条合成消息，独立保留每段的真实回复。第一组在客户端发出前移除系统消息，第二组的系统消息只有「你是我的朋友」。不走象外的角色、记忆与复核。每个模型共 14 次真实请求，限时 6 分钟。配合 `pnpm eval:chat:live` 可比较三组体验。客户端无法控制供应商内部的默认设置，后续各组的对话历史也会不同。
+
+**验证随聊时机和角色差异**可按[回放说明](docs/development/CONVERSATION_BASELINE.md#一个人如何复跑)指定三个环境变量，执行 `pnpm eval:conversation:turns`。用合成题比较六个角色的第一反应、停顿与接话，再在临时库里验证自动回想。只用指定模型，单次最多 16 个真实请求，限时 4 分钟，可能消耗额度。见[实测与局限](docs/development/CONVERSATION_EVAL.md#接话与留白)。
+
 **只测随聊和回想时**，按[回放说明](docs/development/CONVERSATION_BASELINE.md#一个人如何复跑)指定配置目录、预设和模型，运行 `pnpm eval:conversation:real`。仅发送合成情境，最多 16 次请求。未匹配时停止，不自动换源。该测试单独启用，不需要下面的真实书。
+
+**比较两版随聊提示时**，使用同一组环境变量运行 `pnpm eval:conversation:compare`。每次随机排列七对合成输入的答复，最多 16 次真实请求，限时 4 分钟。命令会消耗所选模型额度。已有一份[完整盲评材料](docs/development/CONVERSATION_COMPARE.md)，阅读不需要额外请求。仅在开发中试用精简版时，可用 `INKFRAME_CHAT_VARIANT=light` 启动，去掉该变量即恢复标准版。
 
 对话与跨媒介引导使用[合成场景和真实模型](docs/development/CONVERSATION_EVAL.md)。桌面实测在相同的三个环境变量下执行 `pnpm exec playwright test --config playwright.real.config.ts e2e/journey.real.spec.ts`。仅将选定的预设和密钥暂存在权限受限的测试目录，关闭测试窗口后自动删除。
 

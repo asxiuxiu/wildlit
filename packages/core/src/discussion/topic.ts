@@ -1,18 +1,33 @@
 import { pathIdeas, pathTurns, type Topic, type TopicSource, type TopicTurn } from '@inkframe/shared';
 
-export function hasRoot(source: TopicSource, id: string) {
-  return source.kind === 'topic' && (source.id === id || source.roots?.includes(id));
+export function hasRoot(source: TopicSource, id: string | ReadonlySet<string>) {
+  if (source.kind !== 'topic') return false;
+  return typeof id === 'string' ? source.id === id || source.roots?.includes(id)
+    : id.has(source.id) || source.roots?.some(root => id.has(root));
 }
 
 /** 删除来源时一并处理派生回复、自动整理和历史版本，保留独立撰写的原话。 */
-export function scrubTopic(topic: Topic, id: string): boolean {
+export function scrubTopic(topic: Topic, id: string | ReadonlySet<string>): boolean {
+  const ids = typeof id === 'string' ? new Set([id]) : id;
+  if (!ids.size) return false;
+  let changed = false;
+  for (const version of [topic, ...topic.syncConflicts ?? []]) {
+    if (scrubVersion(version, ids)) changed = true;
+  }
+  return changed;
+}
+
+function scrubVersion(topic: Topic, ids: ReadonlySet<string>): boolean {
   const affected = new Set<string>();
   for (const turn of topic.turns) {
-    if (!turn.sources.some(source => hasRoot(source, id)) && !turn.recalled?.some(ref => ref.topicId === id)) continue;
+    if (!turn.sources.some(source => hasRoot(source, ids)) && !turn.recalled?.some(ref => ids.has(ref.topicId)) &&
+        !turn.recallDependencies?.some(ref => ids.has(ref.topicId))) continue;
     affected.add(turn.id);
-    turn.sources = turn.sources.filter(source => !hasRoot(source, id));
+    turn.sources = turn.sources.filter(source => !hasRoot(source, ids));
     delete turn.recalled;
+    delete turn.recallDependencies;
     delete turn.answer;
+    delete turn.waiting;
     delete turn.personaName;
     delete turn.news;
     delete turn.newsSuggestion;
@@ -53,7 +68,7 @@ export function topicContext(topic: Topic, turn: TopicTurn) {
   // 世界笔记的原轮只用来追溯。模型只看当前卡片，避免把改定前的文字和待复核设计重新带入。
   const visibleNotes = new Set(before.filter((t,i) => t.studioNote && start >= 0 && i >= start).map(t => t.id));
   const ordered = before.filter((t, i) => !t.studioNote && !turn.only && start >= 0 && i >= start
-    && !unavailable.has(t.id) && (!t.chat || !!t.answer) && (!focus || focus.turns.includes(t.id) || t.focus === focus.id));
+    && !unavailable.has(t.id) && (!t.chat || !!t.answer || t.waiting) && (!focus || focus.turns.includes(t.id) || t.focus === focus.id));
   const selected = new Set<string>();
   let budget = 10000;
   const newest = [...ordered].reverse();
@@ -101,6 +116,7 @@ export function topicContext(topic: Topic, turn: TopicTurn) {
   newest.forEach(include);
   const history = ordered.filter(t => selected.has(t.id)).map(t => ({
     id: t.id, message: t.message, ...(!wrong.has(t.id) && t.answer ? { answer: t.answer } : {}), correction: t.correction,
+    ...(t.waiting ? { waiting:true as const } : {}),
     ...(!wrong.has(t.id) && t.answer && t.personaName ? { personaName:t.personaName } : {}),
     ...(t.id === turn.replyTo && !wrong.has(t.id) && t.answer ? { selected: true as const } : {}),
     ...(reports && t === origin ? { reports } : {}),

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { Topic } from '@inkframe/shared';
+import type { Idea, Topic } from '@inkframe/shared';
 import { errorText } from '../graph/edit';
 import { relativeTime } from '../lib/format';
 import { useWorkspaceStatus } from '../settings/WorkspacePages';
@@ -8,14 +8,14 @@ import { Icon } from '../workbench/Icon';
 import { InspirationPicker } from './InspirationPicker';
 import { createWorld } from './createWorld';
 import { directions, medium, tabs } from './brief';
-import { readLocal, storeLocal, useTopics } from './topics';
+import { readLocal, storeLocal, useTopicDirectory } from './topics';
+import { DirectoryMore } from './DirectoryMore';
 import '../styles/worlds.css';
 
 type WorldsView = Extract<View,{kind:'worlds'}>;
-function open(topic:Topic, workspace:string, direction?:Direction) {
+function open(topic:Pick<Topic,'id'>, workspace:string, direction?:Direction) {
   const base = 'inkframe:studio:' + workspace + ':plan:' + topic.id;
-  const stored = readLocal(base+':branch');
-  const branch = topic.branches.includes(stored) ? stored : '';
+  const branch = readLocal(base+':branch'); // 打开详情后由 WorldPage 核验分支仍然存在。
   useUi.getState().setView({kind:'world', id:topic.id, branch, direction});
 }
 
@@ -27,7 +27,6 @@ export function Worlds({ view }: {view:WorldsView}) {
 }
 
 function Atlas({ view,workspace }: {view:WorldsView;workspace:string}) {
-  const topics = useTopics();
   const setView = useUi(s => s.setView);
   const formKey = 'inkframe:studio:' + workspace + ':world-draft:';
   const [title, name] = useState(() => readLocal(formKey+'title'));
@@ -39,8 +38,8 @@ function Atlas({ view,workspace }: {view:WorldsView;workspace:string}) {
   const [error, fail] = useState('');
   const [picker,pick] = useState(false);
   const field = useRef<HTMLInputElement>(null);
-  const list = (topics.data ?? []).filter(t => t.purpose === 'plan');
-  const matches = list.filter(t => t.archived === archived && t.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  const topics = useTopicDirectory({purpose:'plan',scope:archived ? 'archived' : 'active',query:query.trim(),countIdeas:true});
+  const matches = topics.items;
   function revise(nextTitle:string, nextPremise:string) {
     name(nextTitle);
     write(nextPremise);
@@ -84,24 +83,24 @@ function Atlas({ view,workspace }: {view:WorldsView;workspace:string}) {
             <input type="search" className="input" placeholder="按名称搜索" aria-label="搜索构思稿" value={query} onChange={e => search(e.target.value)}/>
             <label><input type="checkbox" checked={archived} onChange={e => archive(e.target.checked)}/> 已归档</label>
           </div>
-          {topics.isPending ? <div className="skeleton" aria-label="正在载入构思稿"/> : topics.isError ?
-            <button className="btn" onClick={() => void topics.refetch()}>读取失败，重试</button> :
-            !matches.length ? <div className="atlas-empty"><Icon name="world" />
-              <p>{query ? '没找到这个名字，试试更短的词。' : archived ? '还没有归档的构思稿。' : '在对话里保留的构思会出现在这里。'}</p></div> :
-            matches.map(topic => <article key={topic.id} className="atlas-entry">
+          {topics.isSuccess && !matches.length && <div className="atlas-empty"><Icon name="world" />
+              <p>{query ? '没找到这个名字，试试更短的词。' : archived ? '还没有归档的构思稿。' : '在对话里保留的构思会出现在这里。'}</p></div>}
+          {matches.map(topic => <article key={topic.id} className="atlas-entry">
               <button className="atlas-title" onClick={() => open(topic,workspace)}>
                 <strong>{topic.title}</strong><span>{relativeTime(topic.updatedAt)}</span><Icon name="right" /></button>
               <div className="atlas-tabs">{tabs.map(tab => {
-                const count = topic.ideas.filter(i => medium(i.kind) === tab && !['wrong','parked'].includes(i.state)).length;
+                const count = Object.entries(topic.ideaCounts ?? {}).reduce((sum,[kind,n]) =>
+                  sum + (medium(kind as Idea['kind']) === tab ? n : 0),0);
                 return !count ? null : <button key={tab} onClick={() => open(topic,workspace,tab)}
                   aria-label={topic.title + ' · ' + directions[tab].title}>
                   {tab === 'world' ? '设定' : directions[tab].title} {count}
                 </button>;
               })}</div>
             </article>)}
+          <DirectoryMore directory={topics}/>
       </section>
     </div>
-    {picker && <InspirationPicker topics={topics.data ?? []} room={6000-premise.length-(premise ? 2 : 0)}
+    {picker && <InspirationPicker room={6000-premise.length-(premise ? 2 : 0)}
       close={() => pick(false)} copy={value => {
         revise(title,[premise,value].filter(Boolean).join('\n\n'));
         pick(false);

@@ -23,6 +23,8 @@ test('从阅读沿着一段对话走到分镜和玩法，保留本机草稿，�
     await win.addInitScript(() => {
       Object.defineProperty(Navigator.prototype, 'platform', { configurable: true, get: () => 'MacIntel' });
       Object.defineProperty(Navigator.prototype, 'userAgentData', { configurable: true, get: () => ({platform:'macOS'}) });
+      // 触屏 Windows 主机的多点触控会让模拟的 Mac 被识别为 iPad。
+      Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { configurable: true, get: () => 0 });
     });
     await win.goto(page);
     await expect(win.locator('[data-release-note]')).toContainText('尚未发布');
@@ -83,6 +85,7 @@ test('从阅读沿着一段对话走到分镜和玩法，保留本机草稿，�
     for (publication of ['foreign','preview']) {
       await win.reload();
       await win.waitForLoadState('networkidle');
+      if (publication === 'foreign') await expect(win.locator('[data-release-note]')).toContainText('暂无 macOS 安装包');
       await expect(win.locator('[data-download]')).toHaveAttribute('href',releases);
       await expect(win.locator('a[href$=".dmg"]')).toHaveCount(0);
     }

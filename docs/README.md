@@ -1,6 +1,14 @@
 # 象外资料索引
 
-想接着上次的讨论，先读[棋摊和蜂群](development/WILDLIT_CONVERSATIONS_V2.md#c-e)和[读后总评](development/WILDLIT_CONVERSATIONS_V2.md#review)。再看[下一次做什么](ROADMAP.md#下次从这里继续)。前者保留灵感真正发生的那几句，后者把判断转成可以验证的问题。
+## 从这里开始
+
+先读[《象外 · 为什么做这件事》](../VISION.md)。它是长期不变的产品依据。[愿景复查](VISION_REVIEW.md)记录我们哪里已偏、哪些仍未知、下一步如何验证。复查结论可以被新的证据推翻。
+
+愿景决定为什么做，需求定义当前要守住什么，设计和路线图说明准备怎么做，实测记录只说明当时发生了什么。若它们冲突，回到愿景改下面的方案，保留原始记录。
+
+## 接着看实测
+
+读[棋摊和蜂群](development/WILDLIT_CONVERSATIONS_V2.md#c-e)和[读后总评](development/WILDLIT_CONVERSATIONS_V2.md#review)。再看[下一次做什么](ROADMAP.md#下次从这里继续)。前者保留模拟聊天者接出新想法的那几句，后者把判断转成可以验证的问题。
 
 ## 已可使用
 
@@ -15,6 +23,7 @@
 | 用了几年，象外还能想起一段看似无关的旧话吗？ | [长期记忆](design/LONG_TERM_MEMORY.md)讨论一次授权、少数排除、检索、撤回和万级库实验 |
 | 换模型、按任务组合或请多个助手协作时，怎样保留同一条思路？ | [对话与模型方案](design/MODEL_ADAPTATION.md)说明哪些可切换、如何核对授权与成本 |
 | 一个人怎样评测中文对话？ | [样本来源与隐私](development/CONVERSATION_SAMPLES.md)、[12 组固定输入](development/CONVERSATION_CASES.md)和[复跑命令与首轮结果](development/CONVERSATION_BASELINE.md) |
+| 本轮改动有没有用？ | [发送范围和五万话题复测](development/CONVERSATION_INDEX.md) · [七组真实模型盲评](development/CONVERSATION_COMPARE.md) |
 | 下次最值得改什么，做到什么程度算有用？ | [对话与记忆统一路线图](ROADMAP.md)说明对照实验、结果判读与后续优先级 |
 
 ## 实测与工程

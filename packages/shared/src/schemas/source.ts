@@ -36,6 +36,29 @@ export const SourceTestResultSchema = z.object({
 });
 export type SourceTestResult = z.infer<typeof SourceTestResultSchema>;
 
+export const TrialKindSchema = z.enum(['short', 'structured', 'correction']);
+export type TrialKind = z.infer<typeof TrialKindSchema>;
+export const ModelTrialRequestSchema = z.object({
+  sourceId: z.string().min(1),
+  modelId: z.string().min(1),
+  version: z.string().regex(/^[a-f0-9]{64}$/),
+  kind: TrialKindSchema,
+}).strict();
+export type ModelTrialRequest = z.infer<typeof ModelTrialRequestSchema>;
+export const ModelTrialRecordSchema = ModelTrialRequestSchema.extend({
+  at: z.string().datetime(),
+  result: z.enum(['received', 'matched', 'mismatch']),
+  elapsedMs: z.number().int().nonnegative(),
+  tokensIn: z.number().int().nonnegative(),
+  tokensOut: z.number().int().nonnegative(),
+});
+export type ModelTrialRecord = z.infer<typeof ModelTrialRecordSchema>;
+export const ModelTrialResponseSchema = z.object({
+  record: ModelTrialRecordSchema,
+  sample: z.string().max(800),
+});
+export type ModelTrialResponse = z.infer<typeof ModelTrialResponseSchema>;
+
 export const SourceSummarySchema = z.object({
   id: z.string(),
   name: z.string().min(1),
@@ -48,6 +71,8 @@ export const SourceSummarySchema = z.object({
   hasDevKey: z.boolean().optional(),
   models: z.array(ModelInfoSchema),
   lastTest: SourceTestResultSchema.nullable(),
+  trialVersion: z.string().optional(),
+  trials: z.array(ModelTrialRecordSchema).optional(),
 });
 export type SourceSummary = z.infer<typeof SourceSummarySchema>;
 

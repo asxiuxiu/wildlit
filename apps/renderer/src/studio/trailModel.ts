@@ -1,39 +1,25 @@
-import { pathIdeas, pathTurns, TOPIC_ORIGINS, type Idea, type MediaAsset, type StudioReference, type Topic, type TopicTurn } from '@inkframe/shared';
-import { materialName } from './brief';
+import { pathIdeas, pathTurns, visibleIdeas, type Idea, type MediaAsset, type StudioReference, type Topic, type TopicTurn } from '@inkframe/shared';
+export { guideName, matchesTrail, visibleIdeas } from '@inkframe/shared';
 
-export const guideName = {novel:'小说', image:'图像', video:'视频', game:'游戏'};
 export const filters = ['全部','转折','取材','产出'] as const;
 type Filter = typeof filters[number];
 
-// 旧版本中某些想法只有通过关联轮次才能判断已经被清理或排除。
-export function visibleIdeas(topic:Topic) {
-  const available = new Set(topic.turns.filter(t => !t.cleared && !t.excluded && !t.sources.length).map(t => t.id));
-  return topic.ideas.filter(i => !i.blocked && !i.source && i.turns.every(id => available.has(id)));
-}
-
-export function matchesTrail(topic:Topic, query:string) {
-  const terms = query.toLocaleLowerCase().trim().split(/\s+/);
-  if (!terms[0]) return true;
-  const fields = [topic.title, topic.question, ...topic.branches,
-    ...topic.turns.filter(t => !t.cleared && !t.excluded).flatMap(t => [
-      t.message, t.answer, t.guide && guideName[t.guide], ...t.sources.map(s => s.title),
-      t.origin?.title, t.origin?.link, t.origin && TOPIC_ORIGINS[t.origin.kind],
-      ...(t.news?.items ?? []).map(n => n.title),
-    ]),
-    ...visibleIdeas(topic).flatMap(i => [i.body,materialName(i)]),
-  ].join('\n').toLocaleLowerCase();
-  return terms.every(term => fields.includes(term));
-}
-
 export type Event = {at:string; key:string} & (
-  | {kind:'talk'; turn:TopicTurn; ideas:Idea[]}
+  | {kind:'talk'; turn:TopicTurn; ideas:Idea[]; previous?:TopicTurn}
   | {kind:'develop'; anchor?:string}
   | {kind:'fork'; anchor:string; name:string; developed:boolean}
   | {kind:'adopt'; turn:TopicTurn; ideas:Idea[]}
-  | {kind:'choice'; changes:{before:Idea['state']; after:Idea}[]}
+  | {kind:'choice'; changes:{before:Idea['state']; beforeBody?:string; after:Idea}[]}
   | {kind:'reference'; reference:StudioReference}
   | {kind:'media'; asset:MediaAsset}
 );
+
+export const trailPage = 48;
+// 长链保留开头和近期记录，逐批往回展开。先筛选再折叠，避免数量泄露其他分支。
+export function trailWindow(rows:Event[], limit:number) {
+  const gap = Math.max(0, rows.length - limit);
+  return { head:rows.slice(0,3), gap, tail:rows.slice(3 + gap) };
+}
 
 // 版本时间是改动之前的保存时间。只用它排序旧稿，不把它冒充做决定的时刻。
 export function revisions(topic:Topic) {
@@ -81,8 +67,22 @@ export function timeline(topic:Topic, branch:string | undefined, filter:Filter,
     list.push(idea);
     target.set(id,list);
   }
+  const anchors = new Map(topic.forks?.map(f => [f.name,f.turnId]));
+  const previous = new Map<string,TopicTurn>();
+  const seen = new Map<string,TopicTurn>();
   for (const turn of turns) {
-    rows.push({kind:'talk',key:turn.id,at:turn.at,turn,ideas:groups.get(turn.id) ?? []});
+    const event:Event = {kind:'talk',key:turn.id,at:turn.at,turn,ideas:groups.get(turn.id) ?? []};
+    if (turn.correction && !turn.only && !turn.excluded && !turn.cleared) {
+      // 相邻不代表因果。只有明确引用时才称作引用，分岔后首轮只能回看当时的锚点。
+      const anchor = anchors.get(turn.branch);
+      const prior = turn.replyTo ? seen.get(turn.replyTo) : previous.get(turn.branch) ?? (anchor ? seen.get(anchor) : undefined);
+      if (prior && (prior.branch === turn.branch || prior.id === anchor) && !prior.cleared && !prior.excluded &&
+          !turn.exclude.includes(prior.id) && !prior.studioNote && !prior.sources.length &&
+          !prior.recalled?.length && !prior.recallDependencies?.length) event.previous = prior;
+    }
+    rows.push(event);
+    seen.set(turn.id,turn);
+    previous.set(turn.branch,turn);
   }
   let developed = false;
   for (const fork of topic.forks ?? []) {
@@ -103,12 +103,18 @@ export function timeline(topic:Topic, branch:string | undefined, filter:Filter,
   const recorded = new Set<string>();
   topic.versions.forEach((board,index) => {
     if (!board.changedAt) return;
-    const before = new Map(board.ideas.map(i => [i.id,i.state]));
+    const before = new Map(board.ideas.map(i => [i.id,i]));
     const changes = (topic.versions[index+1] ?? topic).ideas.flatMap(after => {
       const old = before.get(after.id);
-      if (!old || old === after.state || !visible.has(after.id) || after.blocked || after.source) return [];
+      if (!old || (old.state === after.state && old.body === after.body) || !visible.has(after.id)) return [];
+      if ([old,after].some(item => item.blocked || item.source ||
+        (branch !== undefined && item.branch && item.branch !== branch && !item.turns.every(id => selected.get(id)?.branch === item.branch)) ||
+        item.turns.some(id => {
+          const t = selected.get(id);
+          return !t || t.excluded || t.cleared || t.sources.length;
+        }))) return [];
       recorded.add(after.id);
-      return [{before:old,after}];
+      return [{before:old.state, ...(old.body === after.body ? {} : {beforeBody:old.body}), after}];
     });
     if (changes.length) rows.push({kind:'choice',key:'choice/'+index,at:board.changedAt,changes});
   });

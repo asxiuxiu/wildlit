@@ -21,9 +21,11 @@
 
 ## 话题、回想和本机影像
 
-`topic.content` 是完整话题 JSON。`revision` 不提供逐轮合并。两台设备在同一话题内分别新增轮次、改分支或变更排除状态时，仍可能只留下一个版本。`topic_erasure` 取两端并集，`purge=1` 优先于 0。删除标记先移除同 ID 话题，再按 [`scrubTopic`](../../packages/core/src/discussion/topic.ts) 清理其他话题中可追踪的引用和派生记录。
+`topic.content` 是完整话题 JSON。两端并发改动时，[冲突处理](../../packages/server/src/sync/topicConflict.ts)优先保留构思稿，再按更新时间、版本和内容稳定选择当前版。先合并暂停、归档、轮次排除和单卡禁止，再将其他有差异的版本放入同一话题的 `syncConflicts`。副本按内容去重且不嵌套，重试推送不应反复增加副本或版本号。[管理话题](../../apps/renderer/src/studio/TopicSyncConflicts.tsx)提供只读对照，未自动合并轮次或分支。副本不参与模型上下文或索引。
 
-[话题删除接口](../../packages/server/src/routes/topics.ts)还会调整本机 `settings.topicMemory`。同步写回不经过这个接口，不能假设另一台设备的旧授权项已被清空。[回想服务](../../packages/server/src/services/topicRecall.ts)按当前设备许可、来源是否存在及轮次是否可用重新筛选。`allowed` 只用于本机提示，`recall` 才是跨话题发送许可。同步过来的来源指针不能代替授权。
+`topic_erasure` 取两端并集，`purge=1` 优先于 0。删除标记优先于离线编辑。合并版本前，[`scrubTopic`](../../packages/core/src/discussion/topic.ts)按删除标记集合一次检查当前版和副本中的直接引用、回想和间接依赖。整话题删除会同时移除副本。完整 JSON 导出、工作区备份与恢复保留副本，Markdown 只含当前版，单书导出不含话题。[导入](../../packages/server/src/workspace/exporter.ts)校验副本与父话题的 ID，合并本机和文件的清理记录。若外来删除标记会改写本机已有内容，按导入冲突处理。
+
+[话题删除接口](../../packages/server/src/routes/topics.ts)会调整本机 `settings.topicMemory`。同步写回在同一事务里清除已删话题的许可和关联反馈，收到新的冲突副本时也撤下该话题的 `allowed` 和 `recall`，避免忽略另一版里的改口。授权变动递增本机设置版本。[回想服务](../../packages/server/src/services/topicRecall.ts)按当前设备许可、接收方、原句版本及依赖重新筛选。`allowed` 只用于本机提示，跨话题发送还要有 `recall` 和匹配的接收方。同步过来的来源指针不能代替授权。
 
 [参考板](../../packages/db/migrations/017_studio_reference.sql)和[本机影像](../../packages/db/migrations/018_media.sql)只随工作区备份，均依靠外键随话题删除。改动同步对象时还要分别核对[文字导出](../../packages/server/src/workspace/exporter.ts)、备份和恢复。未来[长期记忆](../design/LONG_TERM_MEMORY.md)的授权与派生索引不能直接加入话题正文。
 
@@ -38,12 +40,12 @@
 在仓库根目录运行以下用例。桌面用例前先构建。
 
 ```sh
-pnpm exec vitest run packages/server/test/sync-unit.test.ts packages/server/test/sync.test.ts
+pnpm exec vitest run packages/server/test/sync-unit.test.ts packages/server/test/sync.test.ts packages/server/test/sync-topic.test.ts
 pnpm exec vitest run packages/server/test/studioReference.test.ts packages/server/test/media.test.ts packages/server/test/mediaBackup.test.ts packages/server/test/workspace.test.ts
 pnpm build
-pnpm exec playwright test e2e/sync.spec.ts
+pnpm exec playwright test e2e/sync.spec.ts e2e/sync-conflict.spec.ts
 ```
 
 - 模拟服务覆盖口令和恢复码、合并、删书、推送竞态、设备授权轮询与两工作区同步。话题用例检查许可未随话题复制，以及离线修订未复活被清理的来源摘录。参考板和影像用例检查同步快照不含指定内容。
-- Electron 用例走个人令牌向导。真实 GitHub 仓库、浏览器设备授权全流程及真实权限错误仍需独立验证。
-- 后续优先补同一话题并发回复与排除操作、同步删除后本机残留授权和媒体级联、跨版本全局引用定位、历史压缩竞态及万条对话规模测试。记录全局文件大小、峰值内存和耗时，不记录原话或密钥。
+- Windows 的双临时库回归在改动前复现了离线续聊只留一版。改动后核对双方原话、排除、推送冲突重试、第三版汇合、删除与撤权、旧版无副本字段的兼容性，以及 JSON 和备份恢复。Electron 用例分别覆盖个人令牌向导、导入合成冲突记录后的键盘对照。真实 GitHub 仓库、浏览器设备授权全流程及真实权限错误仍需独立验证。
+- 后续优先补同步删除后的媒体级联、跨版本全局引用定位、历史压缩竞态及万条对话规模测试。完整副本随长话题增长，记录全局文件大小、峰值内存和耗时，不记录原话或密钥。

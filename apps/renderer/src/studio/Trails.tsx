@@ -5,7 +5,7 @@ import { openMaterial } from '../collection/Materials';
 import { CopyButton } from '../components/DiscussionControls';
 import { Modal } from '../components/Modal';
 import { errorText } from '../graph/edit';
-import { api } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { relativeTime } from '../lib/format';
 import { useWorkspaceStatus } from '../settings/WorkspacePages';
 import { useUi } from '../store';
@@ -17,9 +17,10 @@ import { mediaKey } from './mediaSession';
 import { NewsSources } from './TopicNews';
 import { OriginLine } from './Origin';
 import { useTopicRuns } from './runs';
-import { originName, useMemory, useTopics } from './topics';
+import { originName, useMemory, useTopic, useTopicDirectory } from './topics';
+import { DirectoryMore } from './DirectoryMore';
 import { RecalledSources } from './Recall';
-import { filters, guideName, matchesTrail, revisions, timeline, visibleIdeas, type Event } from './trailModel';
+import { filters, guideName, revisions, timeline, trailPage, trailWindow, visibleIdeas, type Event } from './trailModel';
 import '../styles/trails.css';
 
 function resume(topic:Topic,branch?:string,target?:string,returnTo = topic.id) {
@@ -27,17 +28,25 @@ function resume(topic:Topic,branch?:string,target?:string,returnTo = topic.id) {
 }
 
 export function Trails({id}:{id?:string}) {
-  const {data,isError,refetch} = useTopics();
   const [query,search] = useState('');
   const [scope,setScope] = useState('');
   const [open,toggle] = useState(!id);
   const field = useRef<HTMLInputElement>(null);
-  const filtered = useMemo(() => data?.filter(t => {
-    if (scope === 'archive' ? !t.archived : t.archived && !query.trim() && t.id !== id) return false;
-    if ((scope === 'collect' || scope === 'plan') && t.purpose !== scope) return false;
-    return matchesTrail(t,query);
-  }) ?? [],[data,query,scope,id]);
-  const current = filtered.find(t => t.id === id) ?? filtered[0];
+  const directory = useTopicDirectory({
+    scope:scope === 'archive' ? 'archived' : query.trim() ? 'all' : 'active',
+    purpose:scope === 'collect' || scope === 'plan' ? scope : undefined,
+    search:'trail', query:query.trim(),
+  });
+  const filtered = directory.items;
+  const selected = id && ((!query.trim() && !scope) || filtered.some(t => t.id === id)) ? id : filtered[0]?.id;
+  const current = useTopic(selected);
+  const focusTitle = useRef(false);
+  useEffect(() => {
+    if (focusTitle.current && current.data) {
+      focusTitle.current = false;
+      document.getElementById('trail-title')?.focus({preventScroll:true});
+    }
+  },[current.data,open]);
   useEffect(() => { if (!id) toggle(true); },[id]);
   useEffect(() => {
     function find(e:KeyboardEvent) {
@@ -49,37 +58,46 @@ export function Trails({id}:{id?:string}) {
     window.addEventListener('keydown',find);
     return () => window.removeEventListener('keydown',find);
   },[]);
-  function select(t:Topic) {
+  function select(t:Pick<Topic,'id'>) {
+    focusTitle.current = true;
     useUi.setState({view:{kind:'trails',id:t.id}});
     toggle(false);
-    requestAnimationFrame(() => document.getElementById('trail-title')?.focus({preventScroll:true}));
+    if (current.data?.id === t.id) {
+      focusTitle.current = false;
+      requestAnimationFrame(() => document.getElementById('trail-title')?.focus({preventScroll:true}));
+    }
   }
-  if (isError) return <div className="empty" role="alert">读取脉络失败。<button className="btn" onClick={() => void refetch()}>重试</button></div>;
-  if (!data) return <div className="skeleton" aria-label="正在读取脉络"/>;
-  if (!data.length) return <div className="trail-zero">
-    <Icon name="records"/><h2>还没有脉络</h2>
-    <p>聊过的话题、改变主意的地方和留下的构思，都会出现在这里。</p>
-    <button className="btn" onClick={() => useUi.getState().setView({kind:'home'})}>开始对话</button>
-  </div>;
-  return <div className="trails" data-testid="trails" data-list={open || !current}>
+  return <div className="trails" data-testid="trails" data-list={open || !selected || current.isError || current.data === null}>
     <aside aria-label="脉络列表" className="trail-index">
       <header><h1>脉络</h1>
         <select value={scope} aria-label="按脉络状态筛选" onChange={e => setScope(e.target.value)}>
           <option value="">全部</option><option value="collect">对话</option><option value="plan">构思</option><option value="archive">已归档</option>
         </select>
       </header>
-      <label><Icon name="search"/><input type="search" aria-label="搜索脉络" placeholder="搜索对话、来源、构思" value={query} ref={field} onChange={e => search(e.target.value)}/></label>
+      <label><Icon name="search"/><input type="search" aria-label="搜索脉络" placeholder="搜索对话、来源、构思" value={query} ref={field} maxLength={6000} onChange={e => search(e.target.value)}/></label>
       <div className="trail-scroll">
-        {filtered.map(t => <button key={t.id} aria-current={current === t} title={t.title} onClick={() => select(t)}>
+        {current.data && !filtered.some(t => t.id === selected) && <button aria-current="true" onClick={() => select(current.data!)}>
+          <strong>{current.data.title}</strong><small>{current.data.archived ? '已归档' : '当前脉络'}</small>
+        </button>}
+        {filtered.map(t => <button key={t.id} aria-current={selected === t.id} title={t.title} onClick={() => select(t)}>
           <strong>{t.title}</strong>
-          <small>{t.archived ? '已归档' : t.purpose === 'plan' ? '构思' : '对话'}{t.branches.length > 0 && ' · '+t.branches.length+' 条分支'}
+          <small>{t.archived ? '已归档' : t.purpose === 'plan' ? '构思' : '对话'}{t.branchCount > 0 && ' · '+t.branchCount+' 条分支'}
             <time dateTime={t.updatedAt}>{relativeTime(t.updatedAt)}</time>
           </small>
         </button>)}
-        {!current && <p className="meta">{query ? '没有匹配的脉络。换一个词试试。' : '这里还没有脉络。'}</p>}
+        <DirectoryMore directory={directory}/>
+        {!selected && directory.isSuccess && <p className="meta">{query ? '没有匹配的脉络。换一个词试试。' : '这里还没有脉络。'}</p>}
+        {current.isError && <button onClick={() => void current.refetch()}>读取脉络失败，重试</button>}
+        {current.data === null && <p role="alert">这段脉络已移除，请另选一段。</p>}
       </div>
     </aside>
-    {current && <Journey key={current.id} topic={current} topics={data} back={() => {
+    {!selected && !scope && !query && directory.isSuccess && <div className="trail-zero">
+      <Icon name="records"/><h2>还没有脉络</h2>
+      <p>聊过的话题、改变主意的地方和留下的构思，都会出现在这里。</p>
+      <button className="btn" onClick={() => useUi.getState().setView({kind:'home'})}>开始对话</button>
+    </div>}
+    {current.isLoading && <div className="skeleton" aria-label="正在读取脉络"/>}
+    {current.data && <Journey key={current.data.id} topic={current.data} back={() => {
       toggle(true);
       requestAnimationFrame(() => field.current?.focus());
     }}/>}
@@ -121,22 +139,29 @@ function Fork({topic,turn,close}:{topic:Topic;turn:TopicTurn;close:()=>void}) {
   </Modal>;
 }
 
-function Source({source,topics,topic}:{source:TopicSource;topics:Topic[];topic:Topic}) {
+function Source({source,topic,live}:{source:TopicSource;topic:Topic;live?:TopicSource|null}) {
   const [error,fail] = useState('');
+  const unavailable = '来源已移除或不可用，保留当时的摘录。';
+  const changed = live && (source.title !== live.title || !live.excerpt.includes(source.excerpt));
   function open() {
+    fail('');
     if (source.kind !== 'topic') {
       void openMaterial(source,{kind:'trails',id:topic.id}).catch(e => fail(errorText(e)));
       return;
     }
-    const owner = topics.find(t => t.id === source.id);
-    const item = owner?.turns.find(t => t.id === source.item) ?? owner?.ideas.find(i => i.id === source.item);
-    if (!owner || !item) return fail('来源已移除，仍可查看当时的摘录。');
-    resume(owner,item.branch,item.id,topic.id);
+    const view = useUi.getState().view;
+    void api.topic(source.id).then(owner => {
+      const item = owner.turns.find(t => t.id === source.item) ?? owner.ideas.find(i => i.id === source.item);
+      if (!item || ('message' in item ? item.cleared || item.excluded : item.blocked || item.state === 'wrong')) return fail(unavailable);
+      if (useUi.getState().view === view) resume(owner,item.branch,item.id,topic.id);
+    }).catch(e => fail(e instanceof ApiError && e.code === 'NOT_FOUND' ? unavailable : errorText(e)));
   }
   return <div className="trail-source">
     <small>{source.attribution} · {source.title}</small>
     <Text text={source.excerpt}/>
-    {source.kind !== 'review' && <button onClick={open}>{source.kind === 'passage' ? '回到原文' : '查看来源'}<Icon name="arrowUpRight"/></button>}
+    {live === null && <small>{unavailable}</small>}
+    {changed && <small>来源内容有更新，上面保留的是当时的摘录。</small>}
+    {live !== null && source.kind !== 'review' && <button onClick={open}>{source.kind === 'passage' ? '回到原文' : changed ? '查看新版来源' : '查看来源'}<Icon name="arrowUpRight"/></button>}
     {error && <p role="alert">{error}</p>}
   </div>;
 }
@@ -234,7 +259,7 @@ function eventTitle(row:Event) {
   if (row.kind === 'media') return row.asset.kind === 'image' ? '生成图片' : '生成视频';
   if (row.kind === 'fork') return (row.developed ? '从新分支展开构思 · ' : '新分支 · ')+row.name;
   if (row.kind === 'develop') return '展开构思';
-  if (row.kind === 'choice') return '取舍';
+  if (row.kind === 'choice') return row.changes.every(c => c.before === c.after.state) ? '修订' : '取舍';
   if (row.kind === 'adopt') return '采纳 · '+materialName(row.ideas[0]!);
   const turn = row.turn;
   if (turn.correction) return '改口';
@@ -263,18 +288,31 @@ function EventRow({row,topic,children}:{row:Event;topic:Topic;children:ReactNode
   </li>;
 }
 
-function Journey({topic,topics,back}:{topic:Topic;topics:Topic[];back:()=>void}) {
+function Journey({topic,back}:{topic:Topic;back:()=>void}) {
   const id = topic.id;
   const memory = useMemory().data;
   const [filter,change] = useState<typeof filters[number]>('全部');
   const [branch,follow] = useState<string>();
   const [fork,ask] = useState<TopicTurn>();
-  const [limit,more] = useState(48);
+  const [limit,more] = useState(trailPage);
   const scroll = useRef<HTMLDivElement>(null);
   const refs = useQuery({queryKey:referenceKey(id),queryFn:()=>api.studioReferences(id),staleTime:0,gcTime:0});
   const assets = useQuery({queryKey:mediaKey(id),queryFn:()=>api.mediaAssets(id),staleTime:0,gcTime:0});
   const history = useMemo(() => revisions(topic),[topic]);
   const rows = useMemo(() => timeline(topic,branch,filter,refs.data ?? [],assets.data ?? []),[topic,branch,filter,refs.data,assets.data]);
+  const visible = useMemo(() => trailWindow(rows,limit),[rows,limit]);
+  const materials = useMemo(() => filter === '取材' ? [...visible.head,...visible.tail]
+    .flatMap(row => row.kind === 'talk' ? row.turn.sources : []) : [],[filter,visible]);
+  const sources = useQuery({
+    queryKey:['topic-sources','trail',id,topic.revision,branch,materials.map(s => [s.kind,s.id,s.kind === 'topic' && s.item,s.stamp])],
+    enabled:!!materials.length, staleTime:0, gcTime:0,
+    queryFn:async () => {
+      const resolved:(TopicSource|null)[] = [];
+      for (let i=0;i<materials.length;i+=300) resolved.push(...await api.resolveTopicSources(materials.slice(i,i+300)));
+      return resolved;
+    },
+  });
+  const live = new Map(materials.map((item,i) => [item,sources.data?.[i]]));
   const turns = new Map(topic.turns.map(t => [t.id,t]));
   const ideas = new Map(visibleIdeas(topic).map(i => [i.id,i]));
   const branches = [...new Set([...topic.branches,...(topic.forks ?? []).map(f => f.name),...topic.turns.map(t => t.branch).filter(Boolean)])];
@@ -284,7 +322,7 @@ function Journey({topic,topics,back}:{topic:Topic;topics:Topic[];back:()=>void})
   function select(next:typeof filter,road?:string) {
     change(next);
     follow(road);
-    more(48);
+    more(trailPage);
     scroll.current?.scrollTo({top:0});
   }
   function showAnchor(turn?:TopicTurn) {
@@ -296,11 +334,13 @@ function Journey({topic,topics,back}:{topic:Topic;topics:Topic[];back:()=>void})
   function body(row:Event) {
     if (row.kind === 'reference') return <Reference item={row.reference}/>;
     if (row.kind === 'media') return <Media topic={topic} asset={row.asset} ideas={ideas} assets={assets.data ?? []} refs={refs.data ?? []}/>;
-    if (row.kind === 'choice') return row.changes.map(({before,after}) => {
+    if (row.kind === 'choice') return row.changes.map(({before,beforeBody,after}) => {
       const start = turns.get(after.batch);
       const item = ideas.get(after.id);
       return <div key={after.id} className="trail-choice">
-        <small>{after.branch && after.branch+' · '}{IDEA_STATES[before]} → {IDEA_STATES[after.state]}</small>
+        <small>{after.branch && after.branch+' · '}{IDEA_STATES[before]}{before !== after.state && ' → ' + IDEA_STATES[after.state]}</small>
+        {beforeBody && <div className="trail-before"><small>修改前</small><Text text={beforeBody}/></div>}
+        {beforeBody && <small>修改后</small>}
         <Text text={after.body}/>
         {start && !start.studioNote ? <button onClick={() => resume(topic,start.branch,start.id)}>回到对话<Icon name="arrowUpRight"/></button>
           : item && !['parked','wrong'].includes(item.state) && <button onClick={() => resume(topic,item.branch,item.id)}>查看画布</button>}
@@ -320,14 +360,20 @@ function Journey({topic,topics,back}:{topic:Topic;topics:Topic[];back:()=>void})
     return <>
       {row.kind === 'talk' && <>
         {t.origin && <OriginLine origin={t.origin}/>}
-        {t.sources.map((s,k) => <Source key={k} source={s} topic={topic} topics={topics}/>)}
+        {t.sources.map((s,k) => <Source key={k} source={s} topic={topic} live={live.get(s)}/>)}
+        {row.previous && <details className="trail-before">
+          <summary>{t.replyTo ? '当时引用的对话' : '改口前一轮'}</summary>
+          <small>我 · {row.previous.branch || '主线'}</small>
+          <Text text={row.previous.message}/>
+          {row.previous.answer && <><small>{row.previous.personaName || 'AI'}</small><Text text={row.previous.answer}/></>}
+        </details>}
         {!cards.some(i => i.origin === 'author' && i.body === t.message) && <Text text={t.message}/>}
         {t.answer && <details className="trail-answer">
           <summary><b>{t.personaName || 'AI'}</b><span>{t.answer.slice(0,100)}</span></summary>
           <p className="trail-text">{t.answer}</p>
         </details>}
         {t.news && <NewsSources news={t.news} topicId={id} turnId={t.id}/>}
-        {!!t.recalled?.length && <RecalledSources refs={t.recalled} topics={topics} memory={memory} trail={id}/>}
+        {!!t.recalled?.length && <RecalledSources refs={t.recalled} memory={memory} topicId={id} turnId={t.id} trail/>}
       </>}
       {quote && <details><summary>采纳的原句</summary><Text text={quote}/></details>}
       {cards.map(idea => <Work key={idea.id} topic={topic} ideas={ideas} idea={idea} history={history.get(idea.id)}/>)}
@@ -336,6 +382,9 @@ function Journey({topic,topics,back}:{topic:Topic;topics:Topic[];back:()=>void})
         {row.kind === 'talk' && <button onClick={() => ask(t)}>从这里分岔</button>}
       </div>}
     </>;
+  }
+  function renderRow(row:Event) {
+    return <EventRow key={row.key} row={row} topic={topic}>{body(row)}</EventRow>;
   }
   return <section className="trail-journey" aria-label="脉络时间线">
     <header>
@@ -356,11 +405,20 @@ function Journey({topic,topics,back}:{topic:Topic;topics:Topic[];back:()=>void})
       {anchor && <div className="trail-ancestor">{showAnchor(anchor)}</div>}
       {refs.isError && <button className="btn" onClick={() => void refs.refetch()}>读取参考失败，重试</button>}
       {assets.isError && <button className="btn" onClick={() => void assets.refetch()}>读取影像失败，重试</button>}
+      {sources.isLoading && <small role="status">正在核对来源…</small>}
+      {sources.isError && <button className="btn" onClick={() => void sources.refetch()}>未能核对来源，重试</button>}
       {!rows.length && <p className="meta">{assets.isPending || refs.isPending ? '正在读取…' : ({
         '全部':'这条路径还没有记录。','转折':'改口、分岔、搁置和决定会留在这里。','取材':'摘录、新闻和参考板里的资料会留在这里。','产出':'采纳的想法、构思笔记和生成的影像会留在这里。',
       })[filter]}</p>}
-      <ol>{rows.slice(0,limit).map(row => <EventRow key={row.key} row={row} topic={topic}>{body(row)}</EventRow>)}</ol>
-      {rows.length > limit && <button className="btn" onClick={() => more(limit+48)}>继续查看 · 还有 {rows.length-limit} 条</button>}
+      <ol>
+        {visible.head.map(renderRow)}
+        {rows.length > trailPage && <li className="trail-gap">
+          <button type="button" onClick={() => more(visible.gap ? limit + trailPage : trailPage)}>
+            {visible.gap ? '中间折叠了 ' + visible.gap + ' 条 · 展开' + (visible.gap > trailPage ? '最近的 ' + trailPage + ' 条' : '') : '收起中间记录'}
+          </button>
+        </li>}
+        {visible.tail.map(renderRow)}
+      </ol>
     </div>
     {fork && <Fork topic={topic} turn={fork} close={() => ask(undefined)}/>}
   </section>;

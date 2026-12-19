@@ -3,19 +3,19 @@ import type { Topic } from '@inkframe/shared';
 import { useWorkspaceStatus } from '../settings/WorkspacePages';
 import { useUi, type View } from '../store';
 import { References } from './References';
-import { readLocal, storeLocal, useTopics } from './topics';
+import { readLocal, storeLocal, useTopic } from './topics';
 import { useTopicModel } from './TopicModel';
 import { World } from './World';
 
 type WorldView = Extract<View, { kind:'world' }>;
 export function WorldPage({ view }: { view:WorldView }) {
-  const topics = useTopics();
+  const current = useTopic(view.id);
   const workspace = useWorkspaceStatus();
-  if (topics.isError || workspace.isError) return <div className="empty" role="alert">暂时无法读取构思稿。
-    <button className="btn" onClick={() => { void topics.refetch(); void workspace.refetch(); }}>重试</button></div>;
-  if (!topics.data || !workspace.data) return <div className="skeleton" aria-label="正在打开构思稿" />;
-  const topic = topics.data.find(t => t.id === view.id && t.purpose === 'plan');
-  if (!topic) return <div className="empty">找不到这份构思稿。
+  if (current.isError || workspace.isError) return <div className="empty" role="alert">暂时无法读取构思稿。
+    <button className="btn" onClick={() => { void current.refetch(); void workspace.refetch(); }}>重试</button></div>;
+  if (current.isPending || !workspace.data) return <div className="skeleton" aria-label="正在打开构思稿" />;
+  const topic = current.data;
+  if (!topic || topic.purpose !== 'plan') return <div className="empty">找不到这份构思稿。
     <button className="btn" onClick={() => useUi.getState().setView({kind:'worlds'})}>其他构思稿</button></div>;
   const prefix = 'inkframe:studio:' + workspace.data.dataDir + ':plan:';
   return <Workspace key={topic.id} topic={topic} prefix={prefix} view={view} />;

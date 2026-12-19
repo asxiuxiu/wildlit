@@ -60,6 +60,12 @@
 .settings-tabs .inspector-tab { font-size: 14px; height: 38px; }
 .settings-content :is(.sources-panel,.presets-panel,.model-skill) { margin-inline: 0; }
 .settings-content .source-row { flex-wrap: wrap; padding: 12px 10px; border: 0; gap: 10px; background: transparent; }
+.model-trial { overflow-wrap: anywhere; }
+.model-trial > * { flex-shrink: 0; }
+.model-trial select { max-width: 100%; }
+.model-trial details, .trial-sample { padding: 10px 12px; border-radius: var(--radius-control); background: var(--if-subtle); }
+.model-trial summary { cursor: pointer; font-size: 13px; }
+.model-trial details p, .trial-sample { white-space: pre-wrap; margin-top: 6px; }
 .settings-content .source-info { flex: 1 1 240px; }
 .settings-content .source-actions { margin-left: auto; }
 .settings-content .preset-grid { grid-template-columns: repeat(auto-fill,minmax(min(188px,100%),1fr)); }

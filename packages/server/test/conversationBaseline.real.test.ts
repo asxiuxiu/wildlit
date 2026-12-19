@@ -45,11 +45,11 @@ it.skipIf(import.meta.env.MODE !== 'conversation-real')('固定合成前情，�
               return response;
             });
             const turn = result.turns.at(-1)!;
-            expect(turn.answer).toBeTruthy();
+            expect(turn.answer || (scene.id === '01' && !i && turn.waiting)).toBeTruthy();
             expect(turn.recalled ?? []).toEqual((view.recalled ?? []).map(({topicId,turnId}) => ({topicId,turnId})));
             finished++;
             console.log(scene.id + (i ? '乙' : '甲'),mode,from.join('/') || '无',calls-before,
-              Math.round(performance.now()-start) + 'ms',turn.answer);
+              Math.round(performance.now()-start) + 'ms',turn.answer ?? '（已读，留白）');
           }
         }
       }

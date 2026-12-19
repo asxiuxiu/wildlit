@@ -84,7 +84,7 @@ function sendError(
 }
 
 export function createApp(ctx: AppContext): Server {
-  // 本机有改动（非 GET 且成功）：约 20 秒后自动同步
+  // 本机写操作成功后约 20 秒自动同步。只读搜索、预览和刷新不触发同步。
   return serve(ctx, buildRouter(ctx), undefined, (path) => { if (!path.startsWith('/v1/sync')) ctx.sync?.touch(); });
 }
 
@@ -164,7 +164,7 @@ export function serve(ctx: Pick<AppContext, 'token' | 'version'>, router: Router
         params: matched.params,
         body,
       });
-      if (req.method !== 'GET') onWrite?.(url.pathname);
+      if (!matched.readOnly) onWrite?.(url.pathname);
       // 流式接口（SSE）自行写响应
       if (res.headersSent) return;
       if (result === undefined || result === null) {

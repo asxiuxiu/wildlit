@@ -1,4 +1,6 @@
 import type { GenerateMedia, MediaAsset, MediaProfile, SaveMediaProfile } from '@inkframe/shared';
+import type { TopicDirectory, TopicDirectoryQuery, TopicExcerptQuery, TopicExcerpts, TopicReminder } from '@inkframe/shared';
+import type { RecallHistory, RecallHistoryQuery } from '@inkframe/shared';
 import type { SaveLens, InspectReferences, StudioReference, Topic, TopicAction, TopicMemory, TopicPersonas, TopicPreview, TopicRequest, TopicSource, TopicStart } from '@inkframe/shared';
 import type {
   Reflection, ReflectionInput, ReflectionDetail, Material, MaterialKind, PassageInput, PassageLocation, Dialogue, DialogueInput,
@@ -55,6 +57,8 @@ import type {
   Settings,
   SettingsPatch,
   SourceCreate,
+  ModelTrialRequest,
+  ModelTrialResponse,
   SourceSummary,
   SourceTestResponse,
   ViewState,
@@ -207,7 +211,15 @@ export const api = {
   getOutlineStage: (id: string, from: number, to: number) => request<{ analysis: import('@inkframe/shared').OutlineStage; stale: boolean } | null>(`/v1/books/${encodeURIComponent(id)}/outline/stage?from=${from}&to=${to}`),
   analyzeOutlineStage: (id: string, from: number, to: number) => request(`/v1/books/${encodeURIComponent(id)}/outline/stage`, { method: 'POST', body: JSON.stringify({ from, to }) }),
   createWorld: (input: import('@inkframe/shared').CreateWorld) => request<Topic>('/v1/worlds', json('POST', input)),
-  topics: () => request<Topic[]>('/v1/topics'),
+  topicExcerpts: (query:TopicExcerptQuery, signal?:AbortSignal) =>
+    request<TopicExcerpts>('/v1/topic-excerpts',{ ...json('POST',query), signal }),
+  topic: (id:string, signal?:AbortSignal) => request<Topic>('/v1/topics/' + id,{signal}),
+  topicDirectory: (query:TopicDirectoryQuery, signal?:AbortSignal) =>
+    request<TopicDirectory>('/v1/topic-directory',{ ...json('POST',query), signal }),
+  topicRecallHistory: (query:RecallHistoryQuery, signal?:AbortSignal) =>
+    request<RecallHistory>('/v1/topic-recall-history',{ ...json('POST',query), signal }),
+  topicRecallCount: (id:string) => request<number>('/v1/topic-memory/count/' + id),
+  topicReminders: () => request<TopicReminder[]>('/v1/topic-reminders'),
   startTurn: (input: TopicStart) => request<Topic>('/v1/topics', json('POST', input)),
   previewTurn: (input: TopicStart) => request<TopicPreview>('/v1/topics/preview', json('POST', input)),
   resolveTopicSources: (sources: TopicSource[]) => request<Array<TopicSource | null>>('/v1/topics/resolve', json('POST', sources)),
@@ -300,6 +312,8 @@ export const api = {
   listPresets: () => request<ProviderPreset[]>('/v1/providers/presets'),
 
   listSources: () => request<SourceSummary[]>('/v1/sources'),
+  trialModel: (input: ModelTrialRequest, signal: AbortSignal) =>
+    request<ModelTrialResponse>('/v1/model-trials', { ...json('POST', input), signal }),
 
   createSource: (input: SourceCreate) =>
     request<{ id: string }>('/v1/sources', { method: 'POST', body: JSON.stringify(input) }),

@@ -26,11 +26,29 @@ describe('从可见的对话推导聊天方式', () => {
   it('允许简单的应声，尊重先前对交流方式的拒绝和后来主动邀请', () => {
     const declined = '别一直让我选。';
     const state = conversationState(preview('嗯。',declined,'再聊下去吧。'));
-    expect(state).toMatchObject({stuck:true,noChoices:true,noQuestion:true});
+    expect(state).toMatchObject({noChoices:true});
+    for (const text of ['我想想。','你接着说。','哈哈哈','唉。']) {
+      expect(conversationState(preview(text,'你来听听。'))).not.toHaveProperty('stuck');
+    }
     expect(conversationState(preview('可以问我一个问题。',declined)).noChoices).toBe(false);
     expect(conversationState(preview('嗯。')).noChoices).toBe(false);
     expect(conversationState(preview('我想不出来。')).noMemory).toBe(false);
     expect(conversationState(preview('再想想','不要提以前的事。')).noMemory).toBe(true);
+  });
+  it('只看本人对回想的指示，本轮暂停不延续，持续拒绝只在本人主动查找后解除', () => {
+    const stop = '以后不要再提以前的事。';
+    const request = '你能从我以前说过的话里找到名字吗？';
+    for (const message of ['算了，名字我不想翻了。','这轮先别提旧事。','不找了。','今天就到这里。']) {
+      expect(conversationState(preview(message)).noMemory,message).toBe(true);
+      expect(conversationState(preview('继续聊。',message)).noMemory,message).toBe(false);
+      expect(conversationState(preview('继续聊。',stop,message)).noMemory,message).toBe(true);
+    }
+    for (const message of ['我以前说过一句类似的话。','我还记得以前的事。','我上次在这里找过钥匙。','他问“'+request+'”']) {
+      expect(conversationState(preview(message,stop)).noMemory,message).toBe(true);
+    }
+    expect(conversationState(preview('她说“'+stop+'”，你听出什么了？')).noMemory).toBe(false);
+    expect(conversationState(preview(request,stop)).noMemory).toBe(false);
+    expect(conversationState(preview('接着聊。',stop,request)).noMemory).toBe(false);
   });
   it('有限任务与寒暄不需要用旧事给答案填尾巴', () => {
     for (const q of ['请帮我换算英尺。','给我翻译这一句。','23 + 18 等于多少？','只要结果']) {

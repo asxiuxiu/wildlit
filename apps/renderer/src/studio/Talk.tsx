@@ -13,6 +13,8 @@ import { Associations } from './Associations';
 import { NewsInput, NewsMenu, newsNotice, NewsSources, RetryReply } from './TopicNews';
 import { Transcript } from './Transcript';
 import { RecalledSources, RecallPreview, RecallSettings } from './Recall';
+import { sameRecipient, unverifiedRecallTurns } from '@inkframe/shared';
+import { RecipientLine } from './RecallTarget';
 import { Icon } from '../workbench/Icon';
 import { CopyButton, isChatSubmit, SendButton } from '../components/DiscussionControls';
 import { MaterialPicker } from '../collection/Materials';
@@ -20,7 +22,8 @@ import { Modal } from '../components/Modal';
 import { api } from '../lib/api';
 import { errorText } from '../graph/edit';
 import { useUi } from '../store';
-import { citation, readLocal, reminder, saveMemory, sourceKey, storeLocal, useMemory } from './topics';
+import { citation, readLocal, saveMemory, sourceKey, storeLocal, useMemory, useReminder, useTopicExcerpts } from './topics';
+import { DirectoryMore } from './DirectoryMore';
 import '../styles/talk.css';
 
 const newsMiss = { empty:'未找到相关报道', offline:'暂时连不上新闻搜索', unreadable:'没能读到报道正文' };
@@ -31,7 +34,7 @@ interface Props {
   personas: TopicPersonaState;
   autoNews: boolean; changeAutoNews: (value: boolean) => void;
   running: boolean;
-  id: string; base: string; planId: string | undefined; topic: Topic | undefined; topics: Topic[]; purpose: Topic['purpose'];
+  id: string; base: string; planId: string | undefined; topic: Topic | undefined; purpose: Topic['purpose'];
   branch: string; focus: string; target: string; busy: string; message: string; replyTo: string; unsaved: boolean; cycle: number;
   models: TopicModelState; sources: TopicSource[]; attach: (items: TopicSource[]) => void; write: (value:string, targetId?:string) => void;
   send: (input: TopicStart | TopicTurn, task?: 'reply' | 'organize', newsQuery?: string) => Promise<void>; stop: () => void;
@@ -39,7 +42,7 @@ interface Props {
 }
 
 export function Talk(props: Props) {
-  const { topic, topics, purpose, id, models, planId, branch, focus, busy, message, write, unsaved, sources, attach, send, stop, edit, base } = props;
+  const { topic, purpose, id, models, planId, branch, focus, busy, message, write, unsaved, sources, attach, send, stop, edit, base } = props;
   const model = models.current?.ref;
   const { replyTo,personas,autoNews,changeAutoNews } = props;
   const canReply = !!model && !!personas.current;
@@ -111,9 +114,12 @@ export function Talk(props: Props) {
   const memory = useMemory().data;
   const plan = purpose === 'plan';
   const paused = topic?.paused;
-  const recallCount = !plan && memory?.recall?.length ? topics.filter(t =>
-    t.purpose === 'collect' && t.id !== id && !t.archived && !t.paused && memory.recall?.includes(t.id)).length : 0;
+  const hasRecall = !plan && !!memory?.recall?.length;
+  const count = useQuery({queryKey:['topics','count',id], enabled:hasRecall, staleTime:0, gcTime:0,
+    queryFn:() => api.topicRecallCount(id)});
+  const recallCount = hasRecall ? count.data ?? 0 : 0;
   const recallReason = searching || autoNews ? '查新闻时暂停回想。' :
+    recallCount && !sameRecipient(memory?.recipient,models.current?.recipient) ? '当前接收方尚未获准。可在「管理授权」中确认，本轮仍可直接聊天。' :
     paused || props.guide || branch || topic?.archived ? '仅在普通随聊时回想。' :
     sources.length || replyTo || only || from || focus || exclude.length ? '本轮已限定材料或对话范围，暂停回想。' : '';
   const recall = recallCount > 0 && !skipped && !recallReason;
@@ -122,14 +128,19 @@ export function Talk(props: Props) {
   const last = turns.at(-1);
   const saving = sending && 'turnId' in sending && last?.id !== sending.turnId;
   const running = props.running;
-  const clue = !paused && reminder(topics,memory,message || last?.message || '',topic,!topic);
-  const active = turns.filter(t => !t.excluded && !t.cleared && !t.sources.length && (!t.chat || t.answer));
+  const clue = useReminder(memory,message || last?.message || '',topic);
+  const active = turns.filter(t => !t.excluded && !t.cleared && !t.sources.length && (!t.chat || t.answer || t.waiting));
   const [turnId, nextTurn] = useState(() => crypto.randomUUID());
   const input: TopicStart = { id, purpose, guide:props.guide, origin, revision:topic?.revision ?? 0, turnId, message, branch, mode:'follow', chat:true, ...(replyTo ? { replyTo } : {}),
     sources, only, organize:!!(!paused && organize), exclude, ...(focus ? { focus } : {}), ...(from ? { from } : {}), ...(planId ? { planId } : {}), ...(recall ? { recall:true } : {}) };
   const range = useQuery({ queryKey:['topic-preview',id,props.guide,input.revision,branch,focus,replyTo,from,only,input.organize,exclude,sources.map(sourceKey),preview ? message : '',
-    recall ? topics.filter(t => memory?.recall?.includes(t.id)).map(t => [t.id,t.revision]) : null],
-    enabled:preview && !!message.trim(), gcTime:0, retry:false, queryFn:() => api.previewTurn(input) });
+    turnId,models.current?.recipient,memory?.revision,recall ? count.dataUpdatedAt : null],
+    enabled:preview && !!message.trim(), gcTime:0, retry:false, queryFn:() => api.previewTurn({...input,previewModel:model}),
+    refetchInterval:q => preview && q.state.data?.indexing ? 800 : false });
+  const seen = useRef<{id:string;message:string;scope?:string}|undefined>(undefined);
+  useLayoutEffect(() => {
+    if (preview && message.trim()) seen.current = {id:turnId,message,scope:range.data?.recallScope};
+  },[preview,turnId,message,range.data]);
   useEffect(() => {
     nextTurn(crypto.randomUUID()); limit(undefined); start(''); omit([]); expand(false);
     setNewsQuery(readLocal(newsKey) || undefined);
@@ -148,6 +159,9 @@ export function Talk(props: Props) {
   const canSend = canReply && ok && (!searching || !!newsQuery.trim());
   async function submit(item: TopicStart | TopicTurn, task?: 'reply' | 'organize', retryNews?: string) {
     if (busy || sending) return;
+    if ('turnId' in item && item.recall && seen.current?.id === item.turnId && seen.current.message === item.message) {
+      item = {...item,recall:!!seen.current.scope,recallScope:seen.current.scope};
+    }
     setSending(item);
     if ('turnId' in item) composer.current?.focus({ preventScroll:true });
     try { await send(item,task,'turnId' in item ? (item.chat ? newsQuery?.trim() : undefined) : retryNews); }
@@ -161,12 +175,15 @@ export function Talk(props: Props) {
   function add(item: TopicSource) {
     if (sources.length < 5 && !sources.some(s => sourceKey(item) === sourceKey(s))) attach([...sources,item]);
   }
-  const oldMessages = picking === 'topics' ? topics.filter(t => t.id !== id)
-    .flatMap(t => [...t.turns.filter(r => !r.cleared), ...t.ideas.filter(i => i.state === 'kept' || i.state === 'decided')].map(item => citation(t,item)))
-    .filter(s => (s.title + s.excerpt).includes(q) && !sources.some(source => sourceKey(source) === sourceKey(s))) : [];
+  const old = useTopicExcerpts({kind:'citation',current:id,query:q},picking === 'topics');
+  const oldMessages = old.items.map(item => citation(item.topic,item))
+    .filter(s => !sources.some(source => sourceKey(source) === sourceKey(s)));
   const scopeLabel = '本轮范围 · ' + (only ? '仅本轮' : from || exclude.length ? '自定义' : '本话题') + (sources.length ? ' · 摘录 ' + sources.length : '') +
     (recall ? ' · 允许跨话题回想' : '');
-  const blocked = (turn: TopicTurn) => only || exclude.includes(turn.id) ? '本轮范围已排除这条回复，可在「本轮范围」调整。'
+  const uncertain = useMemo(() => unverifiedRecallTurns(topic?.turns ?? []), [topic]);
+  const blocked = (turn: TopicTurn) => turn.recalled?.length || turn.recallDependencies?.length || uncertain.has(turn.id)
+    ? '回复可能含有其他话题的旧话，不能指定引用。可直接在输入框继续聊。'
+    : only || exclude.includes(turn.id) ? '本轮范围已排除这条回复，可在「本轮范围」调整。'
     : replyTo && replyTo !== turn.id ? '请先移除输入框中已选的回复。' : '';
   const replyBlocked = (turn: TopicTurn) => turn.sources.length ? '含一次性摘录，这轮回复不能再次发送。'
     : turn.excluded ? '这轮已排除，恢复使用后才能回复。' : blocked(turn);
@@ -196,7 +213,7 @@ export function Talk(props: Props) {
           const available = !turn.cleared && !turn.excluded;
           const allowed = (plan || requestedGuide(turn)) && available && !turn.sources.length && !topic?.ideas.some(i=>i.blocked && i.turns.includes(turn.id));
           const branchAction = available && <button className="fork-turn" disabled={!!busy} title="从这里分岔" aria-label="从这里分岔" onClick={()=>setFork(turn.id)}><Icon name="trail"/></button>;
-          const retry = !busy && turn.chat && !turn.cleared && !turn.excluded && (!turn.answer || !turn.done);
+          const retry = !busy && turn.chat && !turn.waiting && !turn.cleared && !turn.excluded && (!turn.answer || !turn.done);
           const undo = turn.done && turn.organize && undoable.has(turn.id);
           const passage = !turn.chat && !turn.excluded && turn.sources.length === 1 && turn.sources[0]?.kind === 'passage' ? turn.sources[0] : undefined;
           return <article className="studio-turn" key={turn.id} id={'turn-' + turn.id} data-turn={turn.id} aria-label={'第 ' + position + ' 轮'} tabIndex={-1} data-testid="studio-turn">
@@ -221,6 +238,7 @@ export function Talk(props: Props) {
                       requestAnimationFrame(focusInput);
                     }}>带上原文和念头</button>}
                   {!turn.chat && <span>已记下 · 未调用模型</span>}
+                  {turn.waiting && <span role="status" title="本轮已结束，可以接着说">{turn.personaName ?? '墨团'}已读</span>}
                   {turn.correction && <span>更正</span>}
                   <button className={turn.excluded ? '' : 'studio-hover-action'} disabled={!!busy}
                     onClick={() => void edit({ op:'exclude',id:turn.id,value:!turn.excluded })}>{turn.excluded ? '已排除 · 恢复使用' : '后续不带这轮'}</button>
@@ -238,7 +256,7 @@ export function Talk(props: Props) {
               <b>{turn.personaName ?? '墨团'} <small title={turn.model}>AI</small></b>
               <p data-speaker="ai">{turn.answer}</p>
               {!!turn.recalled?.length && !turn.cleared && !turn.excluded &&
-                <RecalledSources refs={turn.recalled} topics={topics} memory={memory}/>}
+                <RecalledSources refs={turn.recalled} memory={memory} topicId={id} turnId={turn.id}/>}
               {!turn.answer.includes('未核对原文') && ((!turn.news && !turn.newsFrom && /《.+》/.test(turn.answer)) || turn.mode === 'reading' || turn.mode === 'books') && <small className="meta">库外联想 · 未核对原文</small>}
               {turn.news ? <NewsSources news={turn.news} topicId={id} turnId={turn.id} /> :
                 turn.newsMiss ? <small className="meta">{newsMiss[turn.newsMiss]} · 本轮未引用新报道</small> :
@@ -345,6 +363,7 @@ export function Talk(props: Props) {
           </div>
         </div>
         <div className="studio-hints">
+          {hasRecall && count.isError && <button className="btn-text" onClick={() => void count.refetch()}>未能核对回想范围，重试</button>}
           {recallCount > 0 && <button className="recall-hint" disabled={!!busy} onClick={() => expand(true)} title="查看本轮发送范围或暂停回想">
             <Icon name="records"/>{recall ? '允许回想 · ' + recallCount + ' 个话题' : searching || autoNews ? '查新闻时暂停回想' : '本轮暂停回想'}
           </button>}
@@ -363,13 +382,14 @@ export function Talk(props: Props) {
         </div>
       </div>
     </div>
-    {recallSettings && <RecallSettings topics={topics} current={id} close={() => {
+    {recallSettings && <RecallSettings current={id} model={models.current} close={() => {
       manageRecall(false);
       if (!preview) requestAnimationFrame(focusInput);
     }}/>}
     {preview && !recallSettings && <Modal title="本轮发送范围" width={650} onClose={() => expand(false)}>
       <div className="modal-body ink-flow">
-        <p>{model ? models.current?.provider + ' · ' + model.modelId : '未选模型'} · {input.organize ? '回复后由同一模型整理本话题和回复，不另附旧话' : '不整理'}</p>
+        <p>{model ? models.current?.provider + ' · ' + model.modelId : '未选模型'} · {input.organize ? '由同一模型整理，跳过引用旧话的回复及其转述' : '不整理'}</p>
+        <p className="meta">回复最多请求模型 2 次，含可能的复核或查新闻后作答。{input.organize && '自动整理另加 1 次。'}选「只记下」不请求模型。</p>
         {searching ? <p>本轮查新闻 · {newsQuery.trim() ? '关键词「' + newsQuery.trim() + '」' : '请先填写关键词'}。{newsNotice}</p> :
           autoNews && <p>{sources.length ? '本轮带有摘录，暂停自动查新闻。' : '已开启自动查新闻。需要时，' + newsNotice}</p>}
         {personas.current && <details><summary>对话角色 · {personas.current.name}（仅回复时发送设定）</summary>
@@ -377,8 +397,11 @@ export function Talk(props: Props) {
         <label className="choice"><input type="checkbox" checked={only} onChange={e => limit(e.target.checked)} />仅本轮，不使用历史和画布</label>
         {!only && <select className="select" aria-label="历史起点" value={from} onChange={e => start(e.target.value)}>
           <option value="">自动选择更正和近期上下文</option>{active.map(t => <option value={t.id} key={t.id}>从「{t.message.slice(0,28)}」开始</option>)}</select>}
-        {!plan && <RecallPreview topics={topics} count={recallCount} reason={recallReason} skipped={skipped} skip={skipRecall}
+        {!plan && <RecallPreview count={recallCount} reason={recallReason} skipped={skipped} skip={skipRecall}
           recalled={range.data ? (range.data.recalled ?? []) : undefined} manage={() => manageRecall(true)}/>}
+        {!!recallCount && <RecipientLine model={models.current}/>}
+        {range.data?.recallUnavailable && <p role="alert">有获准话题过长或无法读取。已暂停新回想，可以继续聊天，或在「管理授权」中缩小范围。</p>}
+        {range.data?.indexing && <p role="status">正在本机整理 {range.data.indexing.ready} / {range.data.indexing.total} 个话题。现在发送会跳过新回想。</p>}
         {range.isError && <p role="alert">{errorText(range.error)}</p>}
         {!message.trim() && <p>先写下想法，即可核对实际发送内容。</p>}
         {range.data && <>
@@ -402,12 +425,14 @@ export function Talk(props: Props) {
       onPick={items => { attach([...sources,...items]); pick(undefined); requestAnimationFrame(focusInput); }} />}
     {picking === 'topics' && <Modal title="在本机找旧话" onClose={() => pick(undefined)} initialFocus="input">
       <div className="modal-body ink-flow">
-        <input className="input" type="search" aria-label="搜索旧话" placeholder="一个细节、一句原话或作品名" value={q} onChange={e => search(e.target.value)} />
+        <input className="input" type="search" aria-label="搜索旧话" placeholder="一个细节、一句原话或作品名" value={q} maxLength={6000} onChange={e => search(e.target.value)} />
         <p className="meta">只把选中的摘录附在这一轮。不会默认发送原话题。</p>
-        {!oldMessages.length && <p>{q.trim() ? '没找到匹配的旧话，试试更短的关键词。' : '其他话题里还没有可选的摘录。'}</p>}
+        {old.isSuccess && !oldMessages.length && !old.hasNextPage &&
+          <p>{q.trim() ? '没找到匹配的旧话，试试更短的关键词。' : '其他话题里还没有可选的摘录。'}</p>}
         {oldMessages.map(s => <button className="ink-tile" key={sourceKey(s)} onClick={() => { add(s); pick(undefined); requestAnimationFrame(focusInput); }}>
           <b>{s.title} · {s.attribution}</b><span>{s.excerpt}</span>
         </button>)}
+        <DirectoryMore directory={old}/>
       </div>
     </Modal>}
     {editingOrigin && <OriginPicker value={origin} onChange={updateOrigin} onClose={()=>{editOrigin(false);requestAnimationFrame(focusInput);}}/>}

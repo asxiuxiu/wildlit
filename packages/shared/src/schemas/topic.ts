@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MaterialSchema } from './reflection';
 import { PersonaNameSchema } from './persona';
+import { ModelRefSchema, ProviderProtocolSchema } from './source';
 
 export const TOPIC_MODES = {
   follow: '顺着聊', listen: '只听我说', perspective: '换个角度', counter: '找反例', reading: '联想文学作品',
@@ -68,15 +69,32 @@ export const TopicOriginSchema = z.object({
 }).strict();
 export type TopicOrigin = z.infer<typeof TopicOriginSchema>;
 const recallRef = z.object({ topicId:id, turnId:id }).strict();
+const fingerprint = z.string().regex(/^[a-f0-9]{64}$/);
+export const RecallRecipientSchema = ModelRefSchema.extend({
+  protocol:ProviderProtocolSchema, baseUrl:z.string().url().refine(value => {
+    try {
+      const url = new URL(value);
+      return /^https?:$/.test(url.protocol) && !url.username && !url.password && !url.search && !url.hash;
+    } catch { return false; }
+  }),
+}).strict();
+export type RecallRecipient = z.infer<typeof RecallRecipientSchema>;
+export function sameRecipient(a?: RecallRecipient, b?: RecallRecipient) {
+  return !!a && !!b && a.sourceId === b.sourceId && a.modelId === b.modelId &&
+    a.protocol === b.protocol && a.baseUrl === b.baseUrl;
+}
 const options = z.object({
   // 本轮意愿不代替本机对旧话题的授权。请求不能指定旧话或伪造来源。
   recall:z.boolean().optional(),
+  // 仅限制已预览的范围。即使客户端自行填写，也不能指定或增加原话。
+  recallScope:fingerprint.optional(),
   origin:TopicOriginSchema.optional(),
   guide: z.enum(['novel','image','video','game']).optional(),
   message: text, mode: keys(TOPIC_MODES), branch, organize: z.boolean(), only: z.boolean(), from: id.optional(),
   focus: id.optional(), replyTo: id.optional(), exclude: z.array(id).max(200), sources: z.array(TopicSourceSchema).max(5),
 });
 export const TopicStartSchema = options.extend({
+  previewModel:ModelRefSchema.optional(),
   id, revision, purpose: z.enum(['collect','plan']), planId: id.optional(), turnId: id, chat: z.boolean(),
   note: z.object({
     kind: keys(WORK_KINDS), dependsOn: z.array(id).max(24), fromIdeas: z.array(id).max(24).optional(),
@@ -85,7 +103,11 @@ export const TopicStartSchema = options.extend({
   '世界设定只能单独记入构思。');
 export type TopicStart = z.infer<typeof TopicStartSchema>;
 export const TurnSchema = options.extend({
+  // 模型本轮主动把话留给作者。没有助手发言，也没有待完成的请求。
+  waiting: z.literal(true).optional(),
   recalled:z.array(recallRef).max(4).optional(),
+  recallDependencies:z.array(recallRef.extend({stamp:fingerprint})).max(32).optional(),
+  replyEndpoint:fingerprint.optional(),
   studioNote: z.literal(true).optional(),
   id, at: z.string(), answer: z.string().max(12000).optional(), model: z.string().max(300).optional(),
   replySourceId: z.string().optional(), personaName: PersonaNameSchema.optional(),
@@ -94,6 +116,18 @@ export const TurnSchema = options.extend({
   chat: z.boolean(), done: z.boolean(), correction: z.boolean(), excluded: z.boolean(), cleared: z.boolean().optional(),
 });
 export type TopicTurn = z.infer<typeof TurnSchema>;
+
+/** 旧版没有依赖链。清理引用后只剩 cleared，不能把后面的无版本答复重新当成独立材料。 */
+export function unverifiedRecallTurns(turns: readonly TopicTurn[]) {
+  const uncertain = new Set<string>();
+  let inherited = false;
+  for (const turn of turns) {
+    if ((turn.recalled?.length && !turn.recallDependencies?.length) ||
+        (turn.cleared && !turn.replyEndpoint)) inherited = true;
+    if (inherited && turn.answer && !turn.replyEndpoint) uncertain.add(turn.id);
+  }
+  return uncertain;
+}
 export const IdeaSchema = z.object({
   id, kind: keys(IDEA_KINDS), body: text, origin: z.enum(['author','ai','source']), state: keys(IDEA_STATES),
   turns: z.array(id).min(1), branch, time: branch, check: z.boolean(), touched: z.boolean(), batch: id,
@@ -108,7 +142,7 @@ export const TieSchema = z.object({
 });
 export type IdeaTie = z.infer<typeof TieSchema>;
 const board = z.object({ ideas: z.array(IdeaSchema), ties: z.array(TieSchema) });
-export const TopicSchema = board.extend({
+const topicVersion = board.extend({
   id, revision, updatedAt: z.string(), title: z.string().trim().min(1).max(100), purpose: z.enum(['collect','plan']),
   planId: id.optional(), turns: z.array(TurnSchema), paused: z.boolean(), archived: z.boolean(),
   versions: z.array(board.extend({
@@ -119,6 +153,10 @@ export const TopicSchema = board.extend({
   question: z.string().max(500), branches: z.array(branch),
   developed: z.object({ at:z.string().datetime(), turnId:id.optional() }).optional(),
   forks: z.array(z.object({ name:branch.min(1), turnId:id, at:z.string().datetime() })).optional(),
+});
+export const TopicSchema = topicVersion.extend({
+  // 冲突副本只供作者回看，不嵌套副本，也不作为独立话题取得回想权限。
+  syncConflicts: z.array(topicVersion).optional(),
 });
 export type Topic = z.infer<typeof TopicSchema>;
 export const TopicRequestSchema = z.object({
@@ -155,9 +193,13 @@ export const TopicOutputSchema = z.object({
 });
 export type TopicOutput = z.infer<typeof TopicOutputSchema>;
 export const TopicPreviewSchema = z.object({
-  recalled:z.array(recallRef.extend({message:z.string().min(1).max(300)})).max(4).optional(),
+  recallScope:fingerprint.optional(),
+  indexing:z.object({ready:revision,total:revision}).optional(),
+  recallUnavailable:z.literal(true).optional(),
+  recalled:z.array(recallRef.extend({message:z.string().min(1).max(300),at:z.string().optional()})).max(4).optional(),
   history: z.array(z.object({
     id, message: z.string(), answer: z.string().optional(), personaName:PersonaNameSchema.optional(),
+    waiting:z.literal(true).optional(),
     correction: z.boolean(), selected: z.literal(true).optional(),
     reports: z.array(NewsItemSchema.omit({ url:true })).max(4).optional(),
   })),
@@ -170,5 +212,74 @@ export const TopicMemorySchema = z.object({
   enabled: z.boolean(), home: z.boolean(), allowed: z.array(id), hidden: z.array(id),
   // 独立白名单。升级时不能拿旧版仅本机提示的 allowed 代替。
   recall:z.array(id).optional(),
+  // 仅在本机明确选择后覆盖现有和以后的对话。例外同时阻止向该话题自动带入旧话。
+  recallAll:z.boolean().optional(),
+  recallExcluded:z.array(id).optional(),
+  recipient:RecallRecipientSchema.optional(),
+  revision:revision.optional(),
+  dismissed:z.array(recallRef.extend({inTopic:id})).optional(),
 }).strict();
 export type TopicMemory = z.infer<typeof TopicMemorySchema>;
+export function hasRecallScope(memory?: TopicMemory) {
+  return !!(memory?.recallAll || memory?.recall?.length);
+}
+export function recallAllowed(memory: TopicMemory, topicId: string) {
+  return memory.recallAll ? !memory.recallExcluded?.includes(topicId) : !!memory.recall?.includes(topicId);
+}
+
+// 客户端只指定接收过旧话的那一轮。来源指针与版本都从这条回复读取。
+export const RecallHistoryQuerySchema = z.object({ topicId:id, turnId:id }).strict();
+export type RecallHistoryQuery = z.infer<typeof RecallHistoryQuerySchema>;
+export const RecallHistorySchema = z.array(z.union([
+  recallRef.extend({ status:z.literal('available'), at:z.string(), message:z.string().min(1).max(300) }),
+  recallRef.extend({ status:z.enum(['unknown','unavailable']) }),
+])).max(4);
+export type RecallHistory = z.infer<typeof RecallHistorySchema>;
+
+// 使用更新时间与 ID 组成的稳定游标。目录不持有对话、画布或历史版本。
+const directoryCursor = TopicSchema.pick({ updatedAt:true, id:true });
+export const TopicDirectoryQuerySchema = z.object({
+  cursor: directoryCursor.strict().optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+  scope: z.enum(['active','all','archived','recall']).optional(),
+  purpose: TopicSchema.shape.purpose.optional(),
+  planId: id.optional(),
+  search: z.enum(['title','conversation','trail']).optional(),
+  query: z.string().max(6000).optional(),
+  linkedTo: id.optional(),
+  countIdeas:z.boolean().optional(),
+}).strict();
+export type TopicDirectoryQuery = z.infer<typeof TopicDirectoryQuerySchema>;
+export const TopicDirectoryEntrySchema = TopicSchema.pick({
+  id:true, title:true, revision:true, updatedAt:true, purpose:true, archived:true, paused:true,
+}).extend({
+  branchCount:z.number().int().nonnegative(),
+  ideaCounts:z.record(keys(IDEA_KINDS),z.number().int().positive()).optional(),
+  hit:z.object({ id, branch, excerpt:z.string().max(110) }).strict().optional(),
+}).strict();
+export type TopicDirectoryEntry = z.infer<typeof TopicDirectoryEntrySchema>;
+export const TopicDirectorySchema = z.object({
+  items:z.array(TopicDirectoryEntrySchema).max(100), next:directoryCursor.optional(),
+}).strict();
+export type TopicDirectory = z.infer<typeof TopicDirectorySchema>;
+export const TopicReminderSchema = z.object({
+  topic:TopicSchema.pick({id:true, title:true, purpose:true, revision:true}),
+  idea:IdeaSchema.pick({id:true,body:true,origin:true}),
+}).strict();
+export type TopicReminder = z.infer<typeof TopicReminderSchema>;
+
+// 手工取材分页到具体一轮或一张卡，长话题也不必一次返回全部原话。
+const excerptCursor = directoryCursor.extend({ position:revision }).strict();
+export const TopicExcerptQuerySchema = z.object({
+  kind:z.enum(['citation','inspiration']),
+  current:id.optional(), query:z.string().max(6000), cursor:excerptCursor.optional(),
+}).strict();
+export type TopicExcerptQuery = z.infer<typeof TopicExcerptQuerySchema>;
+export const TopicExcerptsSchema = z.object({
+  items:z.array(z.object({
+    topic:TopicReminderSchema.shape.topic, id, origin:IdeaSchema.shape.origin.optional(),
+    body:text, at:z.string(), name:z.string().max(100),
+  }).strict()).max(20),
+  next:excerptCursor.optional(),
+}).strict();
+export type TopicExcerpts = z.infer<typeof TopicExcerptsSchema>;

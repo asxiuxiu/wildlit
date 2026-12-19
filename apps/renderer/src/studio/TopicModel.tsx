@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { ModelRef } from '@inkframe/shared';
+import { RecallRecipientSchema, type ModelRef } from '@inkframe/shared';
 import { api } from '../lib/api';
 import { Icon } from '../workbench/Icon';
 import { readLocal, storeLocal } from './topics';
@@ -19,7 +19,8 @@ export function useTopicModel(base: string) {
       ? [{ id:fallback.modelId, displayName:fallback.modelId }] : source.models;
     return models.map(item => {
       const ref = { sourceId:source.id,modelId:item.id };
-      return { ref, key:keyOf(ref), provider:source.name, origin:new URL(source.baseUrl).origin, name:item.displayName };
+      const recipient = RecallRecipientSchema.safeParse({ ...ref,protocol:source.protocol,baseUrl:source.baseUrl }).data;
+      return { ref, key:keyOf(ref), provider:source.name, origin:new URL(source.baseUrl).origin, name:item.displayName,recipient };
     });
   });
   const currentKey = selected || (fallback && keyOf(fallback));

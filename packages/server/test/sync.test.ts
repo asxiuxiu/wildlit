@@ -1,8 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { scrubTopic } from '@inkframe/core';
 import { startTurn, sourceNow, changeTopic } from '../src/services/topics';
+import { localMemory, recallCount, saveLocalMemory } from '../src/services/topicRecall';
+import { buildExport, importExport, renderMarkdown, writeExport } from '../src/workspace/exporter';
+import { createBackup, restoreBackup } from '../src/workspace/backup';
+import { createRepos, openSqlite } from '@inkframe/db';
 import { seedHistory } from './legacyWorkspace';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { AddressInfo } from 'node:net';
@@ -168,6 +172,179 @@ describe('多设备同步（假 GitHub）', () => {
       expect(JSON.stringify(local.topics.list())).not.toContain('晚霞896');
       expect(local.topics.get(story.id)?.turns[0]?.message).toBe('独立作者备注');
     }
+  });
+
+  it('离线续聊保留双方原话和排除，推送重试后只留一份只读版本，删除不复活', async () => {
+    const { a, b, gh } = await pair();
+    const input = { id:randomUUID(), purpose:'collect' as const, chat:false, mode:'follow' as const,
+      only:false, exclude:[], organize:false, branch:'', sources:[] };
+    const first = startTurn(a.ctx.repos, { ...input, turnId:randomUUID(), revision:0, message:'周末想去走走。' });
+    const turnId = first.turns[0]!.id;
+    await a.sync();
+    await b.sync();
+    const recipient = { sourceId:'synthetic', modelId:'synthetic', protocol:'openai-chat', baseUrl:'https://example.invalid' };
+    const otherId = randomUUID();
+    const permission = { enabled:true, home:true, allowed:[first.id, otherId], hidden:[], recall:[first.id], recipient,
+      dismissed:[{ inTopic:otherId, topicId:first.id, turnId }, { inTopic:first.id, topicId:otherId, turnId }] };
+    for (const d of [a,b]) {
+      d.ctx.repos.settings.putMany({ topicMemory:JSON.stringify(permission) });
+      expect(localMemory(d.ctx.repos).recall).toEqual([first.id]);
+    }
+    const blocked = changeTopic(a.ctx.repos, first.id, first.revision, { op:'exclude', id:turnId, value:true });
+    startTurn(a.ctx.repos, { ...input, turnId:randomUUID(), revision:blocked.revision, message:'打算去海边看潮水。' });
+    startTurn(b.ctx.repos, { ...input, turnId:randomUUID(), revision:first.revision, message:'想从旧码头沿河走。' });
+    await a.sync();
+    // 第一次推送冲突后，引擎会拿着未更新的基线再次合并已写回本机的结果。
+    gh.beforeNextPatch = async () => {
+      a.ctx.repos.messages.insert({ threadId: (a.db.prepare('SELECT id FROM thread').get() as { id:string }).id,
+        role:'user', content:'这次只改书内讨论。' });
+      await a.sync();
+    };
+    await b.sync();
+    await a.sync();
+    for (const d of [a, b]) {
+      const topic = d.ctx.repos.topics.get(first.id)!;
+      expect(topic.syncConflicts).toHaveLength(1);
+      const versions = [topic, ...topic.syncConflicts!];
+      expect(versions.map(t => t.turns[1]?.message).sort()).toEqual(['打算去海边看潮水。', '想从旧码头沿河走。'].sort());
+      expect(topic.turns[0]?.excluded).toBe(true);
+      expect(topic.revision).toBeGreaterThan(blocked.revision + 1);
+      expect(d.ctx.repos.topics.list()).toHaveLength(1);
+      expect(localMemory(d.ctx.repos)).toEqual({ enabled:true, home:true, allowed:[otherId], hidden:[], recall:[],
+        dismissed:permission.dismissed, revision:1 });
+      expect(await d.sync()).toMatchObject({ pushed:0, pulled:0, conflicts:0 });
+    }
+    const merged = a.ctx.repos.topics.get(first.id)!;
+    expect(b.ctx.repos.topics.get(first.id)).toEqual(merged);
+    b.ctx.repos.settings.putMany({ topicMemory:JSON.stringify({ ...permission, revision:2 }) });
+    changeTopic(b.ctx.repos, first.id, merged.revision, { op:'settings', question:'离线时仍在改动。' });
+    expect(a.ctx.repos.topics.erase(first.id, merged.revision, false, () => false)).toBe(true);
+    await a.sync();
+    await b.sync();
+    await a.sync();
+    for (const d of [a, b]) expect(d.ctx.repos.topics.list()).toEqual([]);
+    expect(localMemory(b.ctx.repos)).toEqual({ enabled:true, home:true, allowed:[otherId], hidden:[], recall:[],
+      dismissed:[], revision:3 });
+  });
+
+  it('开启全部后仅自动纳入本机新话题，同步新增、改动、冲突都等本机重新确认', async () => {
+    const {a,b} = await pair();
+    const input = {purpose:'collect' as const,chat:false,mode:'follow' as const,only:false,
+      exclude:[],organize:false,branch:'',sources:[],revision:0};
+    const add = (device:Device,message:string) => startTurn(device.ctx.repos,
+      {...input,id:randomUUID(),turnId:randomUUID(),message});
+    const first = add(a,'江口的潮位每天都不一样。');
+    await a.sync();
+    await b.sync();
+    const repos = b.ctx.repos;
+    const recipient = {sourceId:'local',modelId:'local',protocol:'openai-chat' as const,baseUrl:'https://example.invalid'};
+    repos.sources.insert({id:'local',name:'local',protocol:recipient.protocol,baseUrl:recipient.baseUrl,
+      models:[{id:'local',displayName:'local',contextWindow:null}]});
+    const initial = saveLocalMemory(repos,{...localMemory(repos),recallAll:true,recipient});
+    const current = randomUUID();
+    expect(recallCount(repos,current)).toBe(1);
+    const own = add(b,'我在今晚的渡轮上看见了灯塔。');
+    const incoming = add(a,'码头有新开的点心铺。');
+    const updated = changeTopic(a.ctx.repos,first.id,first.revision,{op:'settings',question:'哪一天水面最高？'});
+    await a.sync();
+    await b.sync();
+    expect(localMemory(a.ctx.repos).recallAll).toBeUndefined();
+    expect([...(localMemory(repos).recallExcluded ?? [])].sort()).toEqual([incoming.id,first.id].sort());
+    expect(recallCount(repos,current)).toBe(1);
+    expect(recallCount(repos,own.id)).toBe(0);
+    expect(()=>saveLocalMemory(repos,initial)).toThrow(/授权已经变化/);
+    const approved = saveLocalMemory(repos,{...localMemory(repos),recallExcluded:[]});
+    expect(recallCount(repos,current)).toBe(3);
+    await a.sync();
+    await b.sync();
+    expect(localMemory(repos)).toEqual(approved);
+    changeTopic(a.ctx.repos,first.id,updated.revision,{op:'settings',question:'远端的另一个问题。'});
+    changeTopic(repos,first.id,updated.revision,{op:'settings',question:'本机的另一个问题。'});
+    expect(a.ctx.repos.topics.erase(incoming.id,incoming.revision,false,()=>false)).toBe(true);
+    await a.sync();
+    await b.sync();
+    expect(repos.topics.get(first.id)?.syncConflicts).toHaveLength(1);
+    expect(repos.topics.get(incoming.id)).toBeUndefined();
+    expect(localMemory(repos)).toMatchObject({recallAll:true,recallExcluded:[first.id],recipient});
+    expect(recallCount(repos,current)).toBe(1);
+  });
+
+  it('新旧话题从工作区 JSON、备份回到新库，冲突副本不进入当前版 Markdown 或单书导出', async () => {
+    const env = await world();
+    const a = await device(env, 'from');
+    const b = await device(env, 'to');
+    const bookId = importBook(a);
+    const input = { purpose:'collect' as const, chat:false, mode:'follow' as const,
+      only:false, exclude:[], organize:false, branch:'', sources:[], revision:0 };
+    const old = startTurn(a.ctx.repos, { ...input, id:randomUUID(), turnId:randomUUID(), message:'旧版没有冲突字段。' });
+    const active = startTurn(a.ctx.repos, { ...input, id:randomUUID(), turnId:randomUUID(), message:'当前版的堤岸。' });
+    const snapshot = structuredClone(active);
+    snapshot.turns[0]!.message = '副本里的桅杆。';
+    const saved = a.ctx.repos.topics.save({ ...active, syncConflicts:[snapshot] })!;
+    a.ctx.repos.settings.putMany({ topicMemory:JSON.stringify({ enabled:true,home:true,allowed:[saved.id],hidden:[],recall:[saved.id] }) });
+    const appVersion = a.ctx.version;
+    expect(buildExport(a.db, { appVersion, bookId }).tables.topic).toEqual([]);
+    const md = renderMarkdown(buildExport(a.db, { appVersion }));
+    expect(md).toContain('当前版的堤岸');
+    expect(md).not.toContain('副本里的桅杆');
+    const doc = writeExport(a.db, { appVersion, format:'json', exportDir:env.root });
+    importExport(b.db, doc.path, () => {});
+    const backup = await createBackup(a.db, a.ctx);
+    const targetDir = join(env.root, 'restored');
+    expect((await restoreBackup(a.ctx, { backup:backup.name, targetDir })).ok).toBe(true);
+    const copied = openSqlite(join(targetDir, 'inkframe.db'));
+    try {
+      for (const repos of [b.ctx.repos, createRepos(copied)]) {
+        expect(repos.topics.get(old.id)).toEqual(old);
+        expect(repos.topics.get(saved.id)).toEqual(saved);
+        expect(repos.settings.getAll().topicMemory).toBeUndefined();
+        const edited = changeTopic(repos, saved.id, saved.revision, { op:'settings', title:'下次来看' });
+        expect(edited.syncConflicts).toEqual([snapshot]);
+      }
+    } finally { copied.close(); }
+  });
+
+  it('导入时合并本机和文件内的清理记录，隔离话题标识错配的副本，拒绝改写本机已有内容', async () => {
+    const env = await world();
+    const a = await device(env, 'a');
+    const b = await device(env, 'b');
+    const oldRoot = randomUUID();
+    const fileRoot = randomUUID();
+    const blocked = randomUUID();
+    const topic = startTurn(a.ctx.repos, { id:randomUUID(), turnId:randomUUID(), purpose:'collect', chat:true,
+      mode:'follow', only:false, exclude:[], organize:false, branch:'', sources:[], revision:0, message:'独立作者原话。' });
+    topic.turns[0]!.recalled = [{ topicId:oldRoot, turnId:randomUUID() }];
+    topic.turns[0]!.answer = '本机指向旧来源的答复。';
+    const copy = structuredClone(topic);
+    delete copy.turns[0]!.recalled;
+    copy.turns[0]!.recallDependencies = [{ topicId:fileRoot, turnId:randomUUID(), stamp:'f'.repeat(64) }];
+    copy.turns[0]!.answer = '副本中间接依赖文件来源的答复。';
+    a.ctx.repos.topics.save({ ...topic, syncConflicts:[copy] });
+    const doc = buildExport(a.db, { appVersion:a.ctx.version });
+    const path = join(env.root, 'history.json');
+    const run = (target: Device) => importExport(target.db, path, () => {});
+    b.db.prepare('INSERT INTO topic_erasure VALUES (?,1)').run(oldRoot);
+    const invalid = structuredClone(doc);
+    invalid.tables.topic![0]!.content = JSON.stringify({ ...topic, revision:2, syncConflicts:[{ ...copy, id:blocked }] });
+    writeFileSync(path, JSON.stringify(invalid));
+    expect(() => run(b)).toThrow(/话题版本不一致/);
+    expect(b.ctx.repos.topics.list()).toEqual([]);
+    doc.tables.topic_erasure = [{ id:fileRoot, purge:1 }, { id:oldRoot, purge:0 }];
+    writeFileSync(path, JSON.stringify(doc));
+    run(b);
+    const incoming = b.ctx.repos.topics.get(topic.id)!;
+    expect(incoming.turns[0]).toMatchObject({ message:'独立作者原话。', cleared:true, excluded:true });
+    expect(incoming.syncConflicts![0]!.turns[0]).toMatchObject({ cleared:true, excluded:true });
+    expect(JSON.stringify(incoming)).not.toContain('答复');
+    expect(count(b, 'SELECT COUNT(*) AS n FROM topic_erasure WHERE purge=1')).toBe(2);
+    doc.tables.topic = [];
+    writeFileSync(path, JSON.stringify(doc));
+    expect(() => run(a)).toThrow(/与本机话题或关联内容冲突/);
+    expect(a.ctx.repos.topics.get(topic.id)?.syncConflicts?.[0]?.turns[0]?.answer).toBe(copy.turns[0]!.answer);
+    doc.tables.topic_erasure = [{ id:topic.id, purge:0 }];
+    writeFileSync(path, JSON.stringify(doc));
+    expect(() => run(a)).toThrow(/与本机话题或关联内容冲突/);
+    expect(count(a, 'SELECT COUNT(*) AS n FROM topic_erasure')).toBe(0);
   });
 
   it('个人积累的观点版本与跨书引用同步，第二台电脑能回到自己的书', async () => {

@@ -59,6 +59,11 @@
 .trail-work .trail-text, .trail-source .trail-text { margin-top:5px; font-size:13px; }
 .trail-choice + .trail-choice { margin-top:10px; }
 .trail-choice .trail-text { margin:3px 0 0; font-size:13px; }
+.trail-gap { margin:0 0 20px 10px; padding:2px 0 2px 17px; border-left:1px dashed var(--if-border-strong); }
+.trail-gap button { max-width:100%; white-space:normal; }
+.trail-before { border-left:2px solid var(--if-border-strong); padding-left:12px; margin-block:6px; color:var(--if-text-2); }
+.trail-before .trail-text { font-size:13px; margin:2px 0 6px; }
+.trail-source > small { display:block; }
 .trail-origin { max-width:100%; overflow-wrap:anywhere; }
 .trail-origin .ui-icon { flex:none; width:14px; }
 .trail-fork { display:grid; gap:12px; }

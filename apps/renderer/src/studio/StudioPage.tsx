@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom';
 import { develop } from './develop';
 import { approaches } from './Guide';
 import type { Guide } from '../store';
-import { install, readLocal, storeLocal, useTopics, type StudioView } from './topics';
+import { install, readLocal, storeLocal, topicKey, useTopic, useTopicDirectory, type StudioView } from './topics';
 import { DeleteTopic, TopicSettings } from './TopicList';
 import { Talk } from './Talk';
 import { useTopicModel } from './TopicModel';
@@ -22,25 +22,32 @@ import { References } from './References';
 import '../styles/studio.css';
 
 export function StudioPage({ view }: { view: StudioView }) {
-  const list = useTopics();
+  const [draftId] = useState(() => crypto.randomUUID());
+  const lookup = !!view.planId && !view.id;
+  const plan = useTopicDirectory({scope:'all',planId:view.planId,limit:1},lookup);
+  const id = view.id ?? plan.items[0]?.id ?? draftId;
+  const active = useUi(s => s.activeTopic === id);
+  // 新对话在第一次保存前只订阅缓存，不向服务器查询一个尚不存在的 ID。
+  const current = useTopic(id,id !== draftId || active);
   const workspace = useWorkspaceStatus();
-  if (list.isError || workspace.isError) return <div className="empty" role="alert">未能读取话题。
-    <button className="btn" onClick={() => { void list.refetch(); void workspace.refetch(); }}>重试</button></div>;
-  if (!list.data || !workspace.data) return <div className="skeleton" style={{ height: 120 }} aria-label="读取谈话" />;
-  const topic = list.data.find(t => view.id ? t.id === view.id : view.planId && t.planId === view.planId);
-  if (!topic && view.id) return <div className="empty">话题已移除。
+  if ((current.isError && !current.data) || (lookup && plan.isError && !plan.data) || workspace.isError) return <div className="empty" role="alert">未能读取话题。
+    <button className="btn" onClick={() => {
+      if (current.isError) void current.refetch();
+      if (plan.isError) void plan.refetch();
+      if (workspace.isError) void workspace.refetch();
+    }}>重试</button></div>;
+  if (current.isLoading || (lookup && plan.isPending) || !workspace.data) return <div className="skeleton" style={{ height: 120 }} aria-label="读取谈话" />;
+  if (current.data === null) return <div className="empty">话题已移除。
     <button className="btn" onClick={() => useUi.getState().setView({ kind:'studio',purpose:view.purpose })}>回到话题</button></div>;
-  return <Studio view={view} topics={list.data} initial={topic} workspace={workspace.data.dataDir} />;
+  return <Studio view={view} id={id} topic={current.data} workspace={workspace.data.dataDir} />;
 }
 
-function Studio({ view, topics, initial, workspace }: { view: StudioView; topics: Topic[]; initial: Topic | undefined; workspace: string }) {
-  const purpose = initial?.purpose ?? view.purpose;
+function Studio({ view, id, topic, workspace }: { view: StudioView; id:string; topic: Topic | undefined; workspace: string }) {
+  const purpose = topic?.purpose ?? view.purpose;
   const [host,setHost] = useState<HTMLElement|null>(null);
   useLayoutEffect(()=>setHost(document.getElementById('conversation-tools')),[]);
   const plan = purpose === 'plan';
   const setView = useUi(s => s.setView);
-  const [id] = useState(() => initial?.id ?? crypto.randomUUID());
-  const topic = topics.find(t => t.id === id);
   const prefix = 'inkframe:studio:' + workspace + ':' + purpose + ':';
   const base = prefix + (topic?.id ?? view.planId ?? 'new');
   // 旧首页曾分开暂存两份草稿。保留各自的键，避免升级时合并或覆盖用户未发出的文字。
@@ -65,7 +72,7 @@ function Studio({ view, topics, initial, workspace }: { view: StudioView; topics
   const [settings, configure] = useState(false);
   const [space, openSpace] = useState<'references'>();
   const [deleteId, confirmDelete] = useState('');
-  const deleting = topics.find(t => t.id === deleteId);
+  const deleting = topic?.id === deleteId ? topic : undefined;
   const [sources, attach] = useState<TopicSource[]>(view.sources ?? []);
   const [saving, wait] = useState('');
   const [editError, fail] = useState('');
@@ -203,7 +210,7 @@ function Studio({ view, topics, initial, workspace }: { view: StudioView; topics
     updateRun(item.id);
     queryClient.removeQueries({ queryKey:mediaKey(item.id) });
     useUi.getState().forgetViews(entry => (entry.kind === 'studio' || entry.kind === 'trails' || entry.kind === 'world' || entry.kind === 'media') && entry.id === item.id);
-    queryClient.setQueryData<Topic[]>(['topics'],old => old?.filter(t => t.id !== item.id));
+    queryClient.removeQueries({queryKey:topicKey(item.id)});
     queryClient.removeQueries({ queryKey:['topic-sources'] });
     queryClient.removeQueries({ queryKey:['topic-preview'] });
     for (const key of ['topics','records','book-index','topic-memory']) void queryClient.invalidateQueries({ queryKey:[key] });
@@ -315,16 +322,16 @@ function Studio({ view, topics, initial, workspace }: { view: StudioView; topics
             {!focus && <span className="meta">{branch ? '沿用分岔前的对话与共享决定' : '不发送其他分支的私有谈话'}</span>}
           </div>}
           {error && <div role="alert" className="studio-alert">{error} <button className="btn-text" onClick={() => { fail(''); if (!pending) updateRun(id); }}>知道了</button></div>}
-          <Talk {...{ previousDraft, guide, switchGuide, fork, topic, topics, purpose, branch, focus, target, busy, message, replyTo, write, unsaved, sources, attach, send, edit, inspect, cycle, id, base, autoNews, changeAutoNews }}
+          <Talk {...{ previousDraft, guide, switchGuide, fork, topic, purpose, branch, focus, target, busy, message, replyTo, write, unsaved, sources, attach, send, edit, inspect, cycle, id, base, autoNews, changeAutoNews }}
             planId={view.planId ?? topic?.planId} models={models} personas={personas} running={!!pending?.stoppable} stop={() => pending?.controller.abort()} />
         </section>
-        {topic && onBoard && <IdeaBoard {...{ topic, topics, branch, edit, inspect, busy, choose, base }} target={view.target}
+        {topic && onBoard && <IdeaBoard {...{ topic, branch, edit, inspect, busy, choose, base }} target={view.target}
           discuss={idea => { if (idea.branch && idea.branch !== branch) choose(idea.branch); setFocus(idea.id); focusComposer(); }} />}
       </div>
     </div>
     {topic && space === 'references' && <References model={models.current} key={topic.id} topicId={topic.id} draft={message}
       onDraft={appendDraft} onClose={() => openSpace(undefined)} />}
-    {settings && topic && <TopicSettings {...{ topic, edit }} onDelete={() => {configure(false); confirmDelete(topic.id);}} onClose={() => configure(false)} />}
-    {deleting && <DeleteTopic topic={deleting} topics={topics} remove={remove} onClose={() => confirmDelete('')} />}
+    {settings && topic && <TopicSettings {...{ topic, edit }} model={models.current} onDelete={() => {configure(false); confirmDelete(topic.id);}} onClose={() => configure(false)} />}
+    {deleting && <DeleteTopic topic={deleting} remove={remove} onClose={() => confirmDelete('')} />}
   </div>;
 }

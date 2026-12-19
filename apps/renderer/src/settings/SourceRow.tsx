@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import type { SourceSummary } from '@inkframe/shared';
+import { ModelTrial } from './ModelTrial';
 
 interface Props {
   source: SourceSummary;
@@ -9,6 +11,7 @@ interface Props {
 
 export function SourceRow({ source, onEdit, onRemove, removing }: Props) {
   const test = source.lastTest;
+  const [trial, setTrial] = useState(false);
   return (
     <li className="source-row">
       <div className="source-info">
@@ -44,6 +47,8 @@ export function SourceRow({ source, onEdit, onRemove, removing }: Props) {
         </div>
       </div>
       <div className="source-actions">
+        <button type="button" className="btn btn-sm" disabled={removing || !source.models.length || !source.trialVersion}
+          onClick={() => setTrial(true)}>试聊</button>
         <button type="button" className="btn btn-sm" onClick={onEdit}>
           编辑
         </button>
@@ -51,6 +56,7 @@ export function SourceRow({ source, onEdit, onRemove, removing }: Props) {
           {removing ? '删除中…' : '删除'}
         </button>
       </div>
+      {trial && <ModelTrial key={source.trialVersion} source={source} close={() => setTrial(false)} />}
     </li>
   );
 }

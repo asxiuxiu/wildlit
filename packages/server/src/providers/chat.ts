@@ -32,6 +32,7 @@ export interface ChatRequest {
   signal?: AbortSignal;
   headers?: Record<string, string>;
   fetchImpl?: typeof fetch;
+  followRedirects?: boolean;
 }
 
 export interface ToolCall {
@@ -85,7 +86,7 @@ async function postJson(
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(body),
-        ...(request.webpImages ? { redirect:'error' } : {}),
+        ...(request.webpImages || request.followRedirects === false ? { redirect:'error' } : {}),
         signal: controller.signal,
       });
     } catch (error) {

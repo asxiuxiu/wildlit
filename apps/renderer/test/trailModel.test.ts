@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { TopicSchema, type TopicTurn, type Idea, type MediaAsset, type StudioReference } from '@inkframe/shared';
-import { matchesTrail, revisions, timeline } from '../src/studio/trailModel';
+import { matchesTrail, revisions, timeline, trailPage, trailWindow } from '../src/studio/trailModel';
 
 const at = (n:number) => new Date(Date.UTC(2026,11,18,n)).toISOString();
 const id = () => crypto.randomUUID();
@@ -85,4 +85,50 @@ it('搁置和重新采纳的时间使用当时的修改记录，保留当时的�
   ]);
   topic.turns[2]!.excluded = true;
   expect(changes()).toEqual([]);
+});
+
+it('改口对照只看同路径上一轮或明确引用，分岔首轮可回看锚点，排除和清理优先', () => {
+  const {topic} = fixture();
+  const [start, stop, fork] = topic.turns;
+  fork!.correction = true;
+  const previous = () => timeline(topic,undefined,'转折',[],[]).flatMap(row =>
+    row.kind === 'talk' && row.turn.id === fork!.id && row.previous ? [row.previous.id] : []);
+  expect(previous()).toEqual([start!.id]);
+  fork!.replyTo = stop!.id; // 虽然时间上紧邻，它在主线分岔点之后。
+  expect(previous()).toEqual([]);
+  fork!.replyTo = start!.id;
+  expect(previous()).toEqual([start!.id]);
+  start!.excluded = true;
+  expect(previous()).toEqual([]);
+  start!.excluded = false;
+  start!.cleared = true;
+  expect(previous()).toEqual([]);
+});
+
+it('单改内容也算转折，按真实修改时间核对原句，不展示旧版被禁止的卡片', () => {
+  const {topic} = fixture();
+  const item = topic.ideas[0]!;
+  const before = { ...item, body:'背对站台的固定机位' };
+  topic.versions.push({ revision:1, reason:'修改前', at:at(4), changedAt:at(7), ideas:[before], ties:[] });
+  const changes = () => timeline(topic,undefined,'转折',[],[]).filter(e => e.kind === 'choice');
+  expect(changes()).toMatchObject([{at:at(7), changes:[{beforeBody:before.body, after:item}]}]);
+  before.blocked = true;
+  expect(changes()).toEqual([]);
+});
+
+it('长链先显示首尾，分批展开后顺序完整，短链和空链不重复', () => {
+  const {topic} = fixture();
+  topic.turns = Array.from({length:121},(_,n) => ({...topic.turns[0]!, id:id(), at:at(n)}));
+  const rows = timeline(topic,'','全部',[],[]);
+  const initial = trailWindow(rows,trailPage);
+  expect(initial.head[0]).toBe(rows[0]);
+  expect(initial.tail.at(-1)).toBe(rows.at(-1));
+  expect(initial.gap).toBe(rows.length-trailPage);
+  const more = trailWindow(rows,trailPage*2);
+  expect(more.tail.slice(-initial.tail.length)).toEqual(initial.tail);
+  for (const list of [rows,rows.slice(0,2),[]]) {
+    const {head,gap,tail} = trailWindow(list,trailPage*3);
+    expect(gap).toBe(0);
+    expect([...head,...tail]).toEqual(list);
+  }
 });

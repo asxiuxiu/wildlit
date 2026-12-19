@@ -8,7 +8,8 @@ import { useWorkspaceStatus } from '../settings/WorkspacePages';
 import { useUi, type View } from '../store';
 import { Icon } from '../workbench/Icon';
 import { createWorld } from './createWorld';
-import { originName, readLocal, storeLocal, useTopics } from './topics';
+import { originName, readLocal, storeLocal, useTopic, useTopicDirectory } from './topics';
+import { DirectoryMore } from './DirectoryMore';
 import { materialName, mediaDescription } from './brief';
 import { MediaProfiles, mediaName, protocolName, useMediaProfiles } from './MediaProfiles';
 import { AssetPreview, Filmstrip, FramePicker, FrameThumb, ReviewImage, useReviewImage, frameSources, referenceKey, resolveFrame } from './MediaPreview';
@@ -52,19 +53,21 @@ function MediaMaterials({ topic, branch, draft, use, close }: {
 
 export function MediaStudio(props:Props) {
   const workspace = useWorkspaceStatus();
-  const topics = useTopics();
-  if (topics.isError || workspace.isError) return <div className="empty" role="alert">没有读到本机的创作空间。
-    <button className="btn" onClick={() => { void topics.refetch(); void workspace.refetch(); }}>重试</button></div>;
-  if (!topics.data || !workspace.data) return <div className="skeleton" aria-label="读取创作空间" style={{height:140}}/>;
-  const worlds = topics.data.filter(t => t.purpose === 'plan' && (!t.archived || t.id === props.id));
-  if (props.id && !worlds.some(t => t.id === props.id)) return <div className="empty">这份构思已经移除。
+  const current = useTopic(props.id);
+  const worlds = useTopicDirectory({purpose:'plan'});
+  if (current.isError || workspace.isError) return <div className="empty" role="alert">没有读到本机的创作空间。
+    <button className="btn" onClick={() => { if (props.id) void current.refetch(); void workspace.refetch(); }}>重试</button></div>;
+  if (current.isLoading || !workspace.data) return <div className="skeleton" aria-label="读取创作空间" style={{height:140}}/>;
+  if (props.id && current.data?.purpose !== 'plan') return <div className="empty">这份构思已经移除。
     <button className="btn" onClick={() => useUi.getState().setView({kind:'media'})}>打开图像与视频</button></div>;
   const prefix = 'inkframe:studio:' + workspace.data.dataDir + ':plan:';
   const base = prefix + (props.id || 'new') + ':media:' + (props.branch || '') + ':';
-  return <Workspace {...props} worlds={worlds} key={base+(props.assetId ?? '')} prefix={prefix} base={base} />;
+  return <Workspace {...props} topic={current.data ?? undefined} worlds={worlds} key={base+(props.assetId ?? '')} prefix={prefix} base={base} />;
 }
 
-function Workspace({ id = '', type:kind = 'image', branch, direction, initial, assetId, fromIdeas, worlds, prefix, base }:Props & {worlds:Topic[]; prefix:string; base:string}) {
+function Workspace({ id = '', type:kind = 'image', branch, direction, initial, assetId, fromIdeas, topic, worlds, prefix, base }:Props & {
+  topic?:Topic; worlds:ReturnType<typeof useTopicDirectory>; prefix:string; base:string;
+}) {
   const video = kind === 'video';
   const profiles = useMediaProfiles();
   const assets = useQuery({queryKey:mediaKey(id),queryFn:() => api.mediaAssets(id),enabled:!!id,staleTime:0,gcTime:0,retry:false});
@@ -85,7 +88,7 @@ function Workspace({ id = '', type:kind = 'image', branch, direction, initial, a
   const title = useRef<HTMLInputElement>(null);
   const jobs = useMediaJobs();
   const job = jobs[id];
-  const topic = worlds.find(w => w.id === id);
+  const choicesForWorld = topic && !worlds.items.some(w => w.id === id) ? [topic,...worlds.items] : worlds.items;
   const busy = !!job?.pending;
   const choices = (profiles.data ?? []).filter(profile => profile.kind === kind);
   const draft = drafts[kind];
@@ -192,8 +195,9 @@ function Workspace({ id = '', type:kind = 'image', branch, direction, initial, a
         <Icon name="world" />
         <select aria-label="所属构思" value={id} disabled={creating || unsaved || nameUnsaved} onChange={e => changeWorld(e.target.value)}>
           <option value="">新建构思</option>
-          {worlds.map(w => <option value={w.id} key={w.id}>{w.title}{jobs[w.id]?.pending ? ' · 生成中' : ''}</option>)}
+          {choicesForWorld.map(w => <option value={w.id} key={w.id}>{w.title}{jobs[w.id]?.pending ? ' · 生成中' : ''}</option>)}
         </select>
+        <DirectoryMore directory={worlds}/>
       </div>
       {id && <button className="btn btn-ghost" onClick={() => useUi.getState().setView({
         kind:'world',id,branch,direction:direction ?? kind,

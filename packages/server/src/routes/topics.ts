@@ -1,7 +1,10 @@
 import { createWorld } from '../services/createWorld';
+import { setImmediate } from 'node:timers/promises';
+import { hasRecallScope, RecallHistoryQuerySchema, TopicDirectoryQuerySchema, TopicExcerptQuerySchema } from '@inkframe/shared';
+import { recallHistory } from '../services/recallHistory';
 import { z } from 'zod';
 import { scrubTopic } from '@inkframe/core';
-import { localMemory, previewConversation } from '../services/topicRecall';
+import { localMemory, previewConversation, recallCount, saveLocalMemory, stopStaleRecall } from '../services/topicRecall';
 import { inspectReferences } from '../services/inspectReferences';
 import { CreateWorldSchema, InspectReferencesSchema, StudioReferenceSchema, TopicEditSchema, TopicMemorySchema, TopicPersonasSchema, TopicRequestSchema, TopicSourceSchema, TopicStartSchema } from '@inkframe/shared';
 import { readPersonas, savePersonas } from '../services/topicPersonas';
@@ -22,6 +25,37 @@ export function registerTopicRoutes(router: Router, { repos }: AppContext) {
   router.put('/v1/topic-personas', req => savePersonas(repos,TopicPersonasSchema.parse(req.body)));
   router.post('/v1/worlds', req => createWorld(repos,CreateWorldSchema.parse(req.body)));
   router.get('/v1/topics', () => repos.topics.list());
+  // 搜索词只放请求体，不进入 URL。白名单和卡片权限不接受客户端传值。
+  router.query('/v1/topic-directory', async req => {
+    const query = TopicDirectoryQuerySchema.parse(req.body);
+    const read = () => {
+      const memory = query.scope === 'recall' ? localMemory(repos) : undefined;
+      const listed = memory && [...memory.recall ?? [], ...memory.recallExcluded ?? []];
+      return repos.topics.directory(query,listed,96);
+    };
+    let page = read();
+    // 稀疏正文搜索按批让出事件循环。关闭弹窗或更换搜索词后不再扫描剩余话题。
+    while (!page.items.length && page.next && !req.res.destroyed) {
+      query.cursor = page.next;
+      await setImmediate();
+      page = read();
+    }
+    return page;
+  });
+  router.query('/v1/topic-excerpts', async req => {
+    const query = TopicExcerptQuerySchema.parse(req.body);
+    let page = repos.topics.excerpts(query,96);
+    while (!page.items.length && page.next && !req.res.destroyed) {
+      query.cursor = page.next;
+      await setImmediate();
+      page = repos.topics.excerpts(query,96);
+    }
+    return page;
+  });
+  router.query('/v1/topic-recall-history', req => recallHistory(repos,RecallHistoryQuerySchema.parse(req.body)));
+  router.get('/v1/topic-memory/count/:id', req =>
+    recallCount(repos,z.string().uuid().parse(req.params.id)));
+  router.get('/v1/topic-reminders', () => repos.topics.reminders(localMemory(repos)));
   router.get('/v1/topics/:id', req => currentTopic(repos,req.params.id!));
   // 参考板不加入 Topic，预览、模型、工作区导出和同步均不会隐式包含附件。
   const board = '/v1/topics/:id/references';
@@ -47,12 +81,12 @@ export function registerTopicRoutes(router: Router, { repos }: AppContext) {
     return { ok:true };
   });
   router.post('/v1/topics', req => startTurn(repos,TopicStartSchema.parse(req.body)));
-  router.post('/v1/topics/preview', req => {
+  router.query('/v1/topics/preview', req => {
     const input = TopicStartSchema.parse(req.body);
     const topic = startTurn(repos,input,true);
-    return previewConversation(repos,topic,topic.turns.find(t => t.id === input.turnId)!);
+    return previewConversation(repos,topic,topic.turns.find(t => t.id === input.turnId)!,true,input.previewModel);
   });
-  router.post('/v1/topics/resolve', req => z.array(TopicSourceSchema).max(300).parse(req.body).map(link => sourceNow(repos,link) ?? null));
+  router.query('/v1/topics/resolve', req => z.array(TopicSourceSchema).max(300).parse(req.body).map(link => sourceNow(repos,link) ?? null));
   router.put('/v1/topics/:id', req => {
     const { revision, action } = TopicEditSchema.parse(req.body);
     return changeTopic(repos,req.params.id!,revision,action);
@@ -78,15 +112,19 @@ export function registerTopicRoutes(router: Router, { repos }: AppContext) {
       const ideas = new Set(item.ideas.map(i => i.id));
       memory.allowed = memory.allowed.filter(t => t !== id);
       if (memory.recall) memory.recall = memory.recall.filter(t => t !== id);
+      if (memory.recallExcluded) memory.recallExcluded = memory.recallExcluded.filter(t => t !== id);
+      if (!hasRecallScope(memory)) delete memory.recipient;
+      if (memory.dismissed) memory.dismissed = memory.dismissed.filter(r=>r.inTopic !== id && r.topicId !== id);
+      memory.revision = (memory.revision ?? 0) + 1;
       memory.hidden = memory.hidden.filter(i => !ideas.has(i));
       repos.settings.putMany({ topicMemory:JSON.stringify(memory) });
     })();
+    stopStaleRecall(repos);
+    localMemory(repos);
     return { ok: true };
   });
   router.get('/v1/topic-memory', () => localMemory(repos));
   router.put('/v1/topic-memory', req => {
-    const data = TopicMemorySchema.parse(req.body);
-    repos.settings.putMany({ topicMemory: JSON.stringify(data) });
-    return data;
+    return saveLocalMemory(repos,TopicMemorySchema.parse(req.body));
   });
 }

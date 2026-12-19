@@ -8,19 +8,21 @@ import { errorText } from '../graph/edit';
 import { api } from '../lib/api';
 import { useUi } from '../store';
 import { boardViews, IdeaViews, type BoardView } from './IdeaViews';
-import { citation, originName, readLocal, storeLocal } from './topics';
+import { citation, originName, readLocal, storeLocal, useTopicDirectory } from './topics';
+import { DirectoryMore } from './DirectoryMore';
 
 interface BoardProps {
-  topic:Topic; topics:Topic[]; branch:string; target:string | undefined; base:string; busy:string;
+  topic:Topic; branch:string; target:string | undefined; base:string; busy:string;
   edit:(action:TopicAction) => Promise<boolean>; inspect:(id:string) => void; choose:(name:string) => void; discuss:(idea:Idea) => void;
 }
 export function IdeaBoard(props: BoardProps) {
-  const { topic,topics,edit,inspect,branch,busy,base,discuss } = props;
+  const { topic,edit,inspect,branch,busy,base,discuss } = props;
   const plan = topic.purpose === 'plan';
   const [mode, view] = useState<BoardView>(() => (readLocal(base + ':view') as BoardView) || (plan ? 'graph' : 'list'));
   const [selected, mark] = useState(() => props.target ?? readLocal(base + ':selection'));
   const [status, filter] = useState('');
   const [dialog, show] = useState('');
+  const destinations = useTopicDirectory({scope:'all', purpose:plan ? 'collect' : 'plan'},dialog === '带入');
   const [body, write] = useState('');
   const [scope, setScope] = useState('');
   const [time, date] = useState('');
@@ -62,8 +64,13 @@ export function IdeaBoard(props: BoardProps) {
   const go = (source:TopicSource) => {
     const ui = useUi.getState();
     if (source.kind === 'topic') {
-      const owner = topics.find(t => t.id === source.id);
-      if (owner) ui.setView({ kind:'studio',purpose:owner.purpose,id:source.id,target:source.item,back:{ kind:'studio',purpose:topic.purpose,id:topic.id,branch } });
+      const view = ui.view;
+      void api.topic(source.id).then(owner => {
+        const item = owner.ideas.find(i => i.id === source.item) ?? owner.turns.find(t => t.id === source.item);
+        if (!item) return fail('来源已移除，仍可查看当时的摘录。');
+        if (useUi.getState().view === view) ui.setView({ kind:'studio',purpose:owner.purpose,id:source.id,branch:item.branch,
+          target:source.item,back:{ kind:'studio',purpose:topic.purpose,id:topic.id,branch } });
+      }).catch(e => fail(errorText(e)));
     } else void openMaterial(source,{ kind:'studio',purpose:topic.purpose,id:topic.id,branch,target:idea?.id }).catch(e => fail(errorText(e)));
   };
   const title = (item:Idea) => [IDEA_KINDS[item.kind],originName[item.origin],IDEA_STATES[item.state],item.branch,item.time,item.check && '需要复核'].filter(Boolean).join(' · ');
@@ -140,8 +147,9 @@ export function IdeaBoard(props: BoardProps) {
             {dialog === '带入' ? <>
               <select className="select" value={other} aria-label="带到哪里" onChange={e => pick(e.target.value)}>
                 <option value="">{plan ? '新话题' : '新构思'}</option>
-                {topics.filter(t => t.purpose !== topic.purpose).map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
+                {destinations.items.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
               </select>
+              <DirectoryMore directory={destinations}/>
               <button className="btn btn-primary" onClick={() => useUi.getState().setView({ kind:'studio',purpose:plan ? 'collect' : 'plan',
                 ...(other ? { id:other } : {}), sources:[citation(topic,idea)],back:{ kind:'studio',purpose:topic.purpose,id:topic.id,branch,target:idea.id } })}>带上这条摘录</button>
             </> : dialog === '我的看法' ? <>

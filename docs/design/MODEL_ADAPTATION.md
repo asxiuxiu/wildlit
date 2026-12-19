@@ -2,7 +2,7 @@
 
 [统一路线图](../ROADMAP.md) · [记忆与撤权](LONG_TERM_MEMORY.md) · [中文样本](../development/CONVERSATION_SAMPLES.md) · [现行架构](../development/ARCHITECTURE.md)
 
-**设计提案。** 个人开发先把单模型随聊与本机回想做好。用合成题和模拟服务起步，零模型费用。用户可配方案、跨模型分工和分享按实际需要再做。
+**部分已实现。** 已接入逐模型手动试聊、发送前的接收方校验和单模型两版提示对照。用户可配方案、按任务选模型、跨模型分工和分享仍是提案。
 
 **象外不训练或微调模型。** 个人回想只为本人提供获准前情。评测和方案分享不收集或抽取任何人的私人原话、摘要、卡片、向量或衍生回复。调用第三方模型时，本轮材料会按范围发送给选定服务，需说明接收方、用途和可能的费用。其留存与训练政策由服务方及账户设置决定，象外无法代为保证。见[测试材料边界](../development/CONVERSATION_SAMPLES.md#个人记忆与测试材料分开)。
 
@@ -25,6 +25,7 @@
 
 | 公开实践 | 借鉴 | 适用边界 |
 | --- | --- | --- |
+| [When to Talk](https://arxiv.org/abs/1912.09879)、[TimelyChat](https://arxiv.org/abs/2506.14285) 和 [What, When, and How to Ground](https://aclanthology.org/2023.acl-industry.68/) | 单独评估接话时机。把说话动作与正文一起生成，衡量何时自然用到旧话 | 象外用一次请求做文本选择，不训练计时模型，也不模拟输入延迟 |
 | [微软小冰的对话管理](https://aclanthology.org/2020.cl-1.2/)与 [Google Wordcraft 作家实验](https://wordcraft-writers-workshop.appspot.com/learn) | 保留对话状态，理解作者何时需要试读或一起想点子 | 不以聊天轮数为目标。13 位英文作家的经验只给出测试方向。角色不接管作者的选择 |
 | [Anthropic 的上下文工程](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)和 [Character.AI 的提示装配](https://blog.character.ai/prompt-design-at-character-ai/) | 从简明目标出发，按需要、来源和预算组装材料 | 不把上一轮的坏例子逐条追加到提示。也无需引入它们的模板引擎 |
 | [LaMDA 的人工评价](https://research.google/blog/lamda-towards-safe-grounded-and-high-quality-dialog-models-for-everything/)、[Character.AI 的写作者评审](https://blog.character.ai/evaluating-our-models-using-principles-of-compelling-writing/)与 [OpenAI 的过度迎合复盘](https://openai.com/index/expanding-on-sycophancy/) | 分开看合理性、具体性、新意和独立判断，指出具体哪一句有用 | 收尾不考新意。单轮喜欢、持续聊天或自动总分不能覆盖误读与迎合 |
@@ -37,21 +38,23 @@
 | --- | --- | --- |
 | [来源配置](../../packages/shared/src/schemas/source.ts)、[模型列表](../../packages/server/src/providers/modelList.ts)、[请求适配](../../packages/server/src/providers/chat.ts) | 两种协议 `openai-chat`、`anthropic-chat` 共享消息、工具、取消和用量接口 | 连接测试只尝试短回复。窗口值可能来自名称推断。端点接受参数也可能忽略参数 |
 | [对话策略](../../packages/server/src/services/topicReply.ts)、[执行与校验](../../packages/server/src/services/topics.ts) | 随聊用文本，整理单独解析 JSON 并用 Zod 校验。明确索要小说正文时只呈现本地编辑问题 | 随聊和引导沿用固定的 3,600、6,000 输出 token 上限。中文纠偏规则、同模型复核和格式要求在其他模型上的效果未知 |
-| [上下文](../../packages/core/src/discussion/topic.ts)、[回想](../../packages/server/src/services/topicRecall.ts) | 预览和发送共用可见范围，授权变化时复查 | 当前历史与卡片共用 10,000 字符预算。旧话另按本机白名单和当轮许可选取，最多四条。字符数无法代表整次请求的 token 数 |
+| [上下文](../../packages/core/src/discussion/topic.ts)、[回想](../../packages/server/src/services/topicRecall.ts) | 预览和发送共用可见范围，授权变化时复查 | 当前历史与卡片共用 10,000 字符预算。旧话另按本机白名单和当轮许可选取，每轮最多新增两条。字符数无法代表整次请求的 token 数 |
 
 [109 轮实测](../development/WILDLIT_CONVERSATIONS_V2.md#method)来自 OpenCode Go 的 `deepseek-v4.1-flash`，含预跑、多版调试和复测，共 117 次请求。模拟聊天者从外卖单想到日记本，也碰到模型替家人断定动机。复核后有的回复更谨慎，也更平淡。一个模型、短历史和模拟聊天者无法代表长期体验。
 
 ### 从现版撤掉哪些干预
 
-现版[对话状态](../../packages/server/src/services/conversation.ts)可能把七个字符以内的短答当作对方没词了。[回应策略](../../packages/server/src/services/topicReply.ts)还可能因上轮有问号而要求陈述句收尾。[本机排序](../../packages/core/src/discussion/recall.ts)会给字面不重合的旧话留位置。三个判断相互叠加，模型读到的材料和被要求做的事都可能偏离当下。
+[对话状态](../../packages/server/src/services/conversation.ts)已撤下按字数猜测卡住、首轮禁止提问和问过一次就必须陈述的规则。[普通随聊](../../packages/server/src/services/topicReply.ts)区分随口接话、应邀回答和把话留给对方。服务端只认完整且符合本轮范围的留白动作。只有正文的普通模型也能回复。参见[接话与留白](../development/CONVERSATION_EVAL.md#接话与留白)和[选材复测](../development/CONVERSATION_INDEX.md)。
 
-[首轮基线](../development/CONVERSATION_BASELINE.md)保留了现版表现。先独立比较发送范围，随后固定材料做接话实验。实验版先移除由字数、标点、关键词推导的接话命令，以及强制贡献新观察、引用作品或采用特定句型的要求。给模型的核心信息是作者当下的问题、必要前情、可信来源和角色定位。模型可自行追问、反驳、停下或提出意外的联系，无需先输出意图标签。可测试一句简短的角色目标，例如“和作者一起弄清眼前有什么值得在意的地方，给他留下自己的判断”。它不规定答法，也不要求每轮都得出结论。
+[首轮基线](../development/CONVERSATION_BASELINE.md)保留改动前的表现。现在可用 `INKFRAME_CHAT_VARIANT=light` 在开发环境对普通随聊试用精简提示，不影响原有权限、取材、作者边界与复核。[七对真实答复](../development/CONVERSATION_COMPARE.md)固定同一份材料，只改变生成指引。两版在停顿时都有过度猜测，继续使用标准版。
 
 把权限、引用、明确拒绝、停止付费操作、原文保护和小说作者边界留在应用层。混合了保护与语气的条件先拆开，再独立验证。对疑似收回授权的表达先暂停有疑问的外发，提供可见的范围控制，不凭一句短答永久改偏好。角色示例与额外复核分别试验，避免同时改动而无法归因。
 
 ## 先区分能调用和聊得好
 
-建议在本机按来源、端点版本、协议和精确模型 ID 保存能力档案。网关或配置变化时失效，模型别名无法锁定版本时记录测试日期并定期复验。档案不随书库同步，不存密钥、请求头或对话原文。
+在「数据与设置 → AI 与模型 → 模型来源 → 试聊」里，先看接收方、[内置样本](../../packages/shared/src/modelTrials.ts)、估算用量和上限，点「发送一次」才发出请求。短聊只记录收到回复，嵌套 JSON 和长段更正按本地答案核对。一次最多输出 768 token，超时 45 秒，无工具、重定向和自动重试。停止无法撤回已发送的请求，实际费用以服务商为准。
+
+[试聊服务](../../packages/server/src/services/modelTrial.ts)按来源配置版本、协议、模型 ID 和样例保留日期、结果、耗时和用量，最多 128 项。输入用量缺失时按字符粗估。回复只供当次查看，失败不会覆盖上次结果。重新保存来源或刷新模型清单后旧版本结果不再显示。配置未变时无法检测供应商在同名模型背后换版，需按日期复验。试聊不改变默认模型或授权，不进入书库同步。下列更完整的能力档案仍待验证。
 
 - **传输能力**逐项记录支持、不支持或未知，附依据和日期。包括系统消息位置、输出上限参数、上下文窗口、停止原因、用量、流式、JSON 或严格 Schema、工具参数与结果回传、图片输入。分开记录预设、供应商声明、推测和实测。超时或限流保留未知状态。
 - **任务表现**按模型、任务、提示版本、上下文长度分别记样本量和结果。中文口语、纠错、关系推断、引文归属、分镜连续性、工具往返各自评价。用同一模型作答和复核时另测漏错及误改率。
@@ -105,6 +108,7 @@
 1. **先离线看请求。** 在临时库回放[12 组原创合成题](../development/CONVERSATION_CASES.md)，核对预览和模拟接收端的材料。先看告别、撤权、分支和归属，不读个人库，不调用真实模型。发现未授权外发、分支串入、代写正文落地或错误执行工具，就暂停对应路径。
 2. **有预算再读回答。** 先选一个模型、少数题，固定材料和采样比较现版与精简版。研究记忆时保持对话方案不变，比较无旧话、手选获准旧话和实际检索。若怀疑复核抹掉了好观察，再拿同一份合成初稿单独比较。无须测遍所有组合。
 3. **一个人也能盲看。** 隐藏版本并打乱左右顺序，先逐题记下愿意接话、被迫纠正或想停却被打断的具体句子，再揭晓结果。允许平局和安静收尾。换新事件复查，结合误读、无关回想和开销决定是否保留改动。证据不足保留旧版。个人偏好只代表这次试验，日后可请其他人独立评阅公开合成题。
+4. **把下一句留给人。** 对涉及启发的变更，用[同段阅读和自由续谈](../development/CONVERSATION_SAMPLES.md#从感受到表达)另查一次。本人后来多看见了什么，哪一点决定不接受，换媒介后还认不认得自己的选择？只看了固定输入的末轮答复时，记为未验证。口吻更像朋友、回答更长和愿意继续聊天都不能单独回答这些问题。
 
 报告注明提交与题目版本、模拟或真实调用、发送范围、失败与未测项。真实跑测另记模型、配置、用量和耗时，事先限制总请求数、时间和费用，含复核与重试。价格未知时只报用量。仅保存合成题结果与测试统计。
 

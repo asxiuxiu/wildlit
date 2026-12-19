@@ -57,6 +57,59 @@ function setup() {
 }
 
 describe('交谈与整理', () => {
+  it('角色的接话和回答只保留正文，动作不进入下一轮，未加标记的模型仍能聊天',async () => {
+    const { configure,start,ask,sent,repos } = setup();
+    await configure();
+    const a = await ask(start('我今天捡到一张旧车票。'),'【接话】\n哪年的？');
+    const b = await ask(start('你猜呢？',a),'【回答】 我猜是去年的。');
+    const c = await ask(start('是昨天的！',b),'哈哈。');
+    expect(c.turns.map(t=>t.answer)).toEqual(['哪年的？','我猜是去年的。','哈哈。']);
+    expect(sent).toHaveLength(3);
+    expect(sent.join('')).not.toMatch(/【接话】|【回答】/);
+    expect(JSON.stringify(repos.topics.get(c.id))).not.toMatch(/【接话】|【回答】/);
+  });
+
+  it('留白是一次已完成的随聊。重试不多发，原话在下一轮仍有来处，可以排除',async () => {
+    const { configure,start,ask,prompts,sent,repos } = setup();
+    await configure();
+    const opened = await ask(start('有人给旧信箱上了一把新锁。'),'你怎么看出来的？');
+    expect(prompts[0]).not.toContain('【等对方说完】');
+    const next = start('我捋捋，后面还有。',opened);
+    const paused = await ask(next,' 【等对方说完】 ','reply',undefined,undefined,{id:'cat'});
+    const last = paused.turns.at(-1)!;
+    expect(prompts.at(-1)).toContain('【等对方说完】');
+    expect(last).toMatchObject({waiting:true,done:true,organize:false,personaName:'罐头',replySourceId:provider.sourceId});
+    expect(last.answer).toBeUndefined();
+    expect(JSON.stringify(repos.topics.get(paused.id))).not.toContain('【等对方说完】');
+    expect((await ask(next,'不应再次请求')).revision).toBe(paused.revision);
+    await ask(paused,'不应整理','organize');
+    expect(sent).toHaveLength(2);
+    const more = start('锁上还挂着价签。',paused);
+    const turn = more.turns.at(-1)!;
+    expect(topicContext(more,turn).history.at(-1)).toMatchObject({waiting:true,message:last.message});
+    expect(topicContext(more,{...turn,exclude:[last.id]}).history.map(t=>t.id)).not.toContain(last.id);
+    await ask(more,'那也太新了。');
+    expect(sent.at(-1)).toContain(last.message);
+    expect(sent.at(-1)).not.toContain('【等对方说完】');
+    expect(JSON.parse(sent.at(-1)!).filter((m:{role:string})=>m.role==='assistant')).toHaveLength(1);
+  });
+
+  it('任务、提问、损坏的动作和真正的空答都不能悄悄记为已读',async () => {
+    const { configure,start,ask,prompts,repos } = setup();
+    await configure();
+    const prior = await ask(start('竹篮上有字。'),'写的什么？');
+    for (const [message,response] of [
+      ['帮我翻译下面这句话。','【等对方说完】'],['你想到了什么？','【等对方说完】'],
+      ['我捋捋。','【等对方说完】【查新闻：行业 事件】'],['嗯。','【接话】'],['哈。','【回答】好。【接话】哦。'],['哦。',''],
+    ] as const) {
+      const current = start(message,repos.topics.get(prior.id)!);
+      await expect(ask(current,response)).rejects.toThrow(/重试/);
+      expect(repos.topics.get(prior.id)!.turns.at(-1)?.waiting).toBeUndefined();
+      if (response === '【等对方说完】') expect(prompts.at(-1)).not.toContain(response);
+      expect((await ask(current,'嗯。')).turns.at(-1)?.answer).toBe('嗯。');
+    }
+  });
+
   it('手记出处可随话题找回，未抓取也未变成原文、新闻、回复或整理模型的上下文',async () => {
     const { start,configure,ask,sent,prompts,repos } = setup();
     await configure();
@@ -90,7 +143,10 @@ describe('交谈与整理', () => {
       expect(system.split(p.style)).toHaveLength(2);
       expect(system).toContain(p.sample);
       expect(system).toContain('局部可能');
-      for (const other of CHAT_PERSONAS.filter(o => o.id !== p.id)) expect(system).not.toContain(other.sample);
+      for (const other of CHAT_PERSONAS.filter(o => o.id !== p.id)) {
+        expect(system).not.toContain(other.sample);
+        expect(system).not.toContain(other.style.split('\n')[0]);
+      }
     }
   });
 
@@ -451,12 +507,18 @@ describe('交谈与整理', () => {
   it('只用本次允许的回复调整聊天节奏，避免连续追问、重复安慰和接连举例',async () => {
     const { configure, start, ask, prompts } = setup();
     await configure();
+    const mochi = CHAT_PERSONAS.find(p=>p.id === 'mochi')!;
     const first = await ask(start('下班了。'),'换谁都累。想看《合成作品》吗？');
+    expect(prompts.at(-1)).toContain(mochi.sample);
     const second = await ask(start('我想歇会儿。',first),'好。');
+    expect(prompts.at(-1)).toContain(mochi.style);
+    expect(prompts.at(-1)).not.toContain(mochi.sample);
+    expect(prompts.at(-1)).not.toContain('好奇本身就够了');
     expect(prompts.at(-1)).toContain('上一条已经问过');
     expect(prompts.at(-1)).toContain('不追加联想');
     expect(prompts.at(-1)).toContain('咨询话术');
     const third = await ask(start('重新开始。',second,{ only:true }),'好。');
+    expect(prompts.at(-1)).toContain(mochi.sample);
     expect(prompts.at(-1)).not.toMatch(/上一条已经问过|不追加联想|咨询话术/);
     await ask(start('新事情。',third,{ exclude:[first.turns[0]!.id,third.turns.at(-1)!.id] }),'好。');
     expect(prompts.at(-1)).not.toMatch(/上一条已经问过|不追加联想|咨询话术/);
@@ -466,7 +528,8 @@ describe('交谈与整理', () => {
     const { configure, start, ask, sent, prompts } = setup();
     await configure();
     const first = await ask(start('灯光从桌缝里漏出来。'),'已经翻面了，光还在催他。');
-    expect(prompts[0]).toContain('不等作者问');
+    expect(prompts[0]).not.toMatch(/不等作者问|主动从别处|说点他还没说过的|以陈述句结束/);
+    expect(prompts[0]).toContain('好奇本身就够了');
     expect(prompts[0]).not.toContain('顺着聊');
     const later = await ask(start('另外一件事',first),'很长的内容'.repeat(1998));
     const replyTo = first.turns[0]!.id;
@@ -789,7 +852,7 @@ describe('跨话题回想的授权与撤回', () => {
   const original = '放学路上我爱数墙上缺角的青砖。';
   const oldAnswer = '旧会话里的猜测是摞高的纸箱。';
   const derived = '后来那块碎瓦也有了自己的位置。';
-  const message = '在陌生地方也会找熟悉的纹路。';
+  const message = '在陌生地方也会找墙上缺角的纹路。';
   const enabled = { recall:true,organize:false };
   const markers = /缺角的青砖|摞高的纸箱|那块碎瓦/;
 
@@ -797,7 +860,8 @@ describe('跨话题回想的授权与撤回', () => {
     const run = setup();
     await run.configure();
     const old = await run.ask(run.start(original,undefined,{ organize:false }),oldAnswer);
-    const local = { enabled:true,home:true,allowed:[old.id],hidden:[] };
+    const local = { enabled:true,home:true,allowed:[old.id],hidden:[],
+      recipient:{ ...provider,protocol:'openai-chat',baseUrl:'https://example.invalid' } };
     const authorize = (recall?:string[]) => run.repos.settings.putMany({ topicMemory:JSON.stringify({ ...local,recall }) });
     const ref = { topicId:old.id,turnId:old.turns[0]!.id };
     return { ...run, old, authorize, ref };
@@ -834,7 +898,7 @@ describe('跨话题回想的授权与撤回', () => {
     const input:TopicStart = { id:randomUUID(),turnId:randomUUID(),revision:0,purpose:'collect',message,chat:true,
       branch:'',mode:'follow',only:false,sources:[],exclude:[],...enabled };
     expect((await call('/topics',{ ...input,recalled:[ref] })).status).toBe(400);
-    const preview = await call('/topics/preview',input);
+    const preview = await call('/topics/preview',{ ...input,previewModel:provider });
     expect(preview.status).toBe(200);
     expect(await preview.json()).toMatchObject({ recalled:[{ ...ref,message:original }] });
     expect(repos.topics.get(input.id)).toBeUndefined();

@@ -31,14 +31,16 @@ Electron 主进程 ── 启动本地 Node 服务，管理窗口、工作区与
 1. **预览。** 输入框保留本机草稿。需要预览时，`POST /v1/topics/preview` 临时组装本轮，不写入话题，不调用模型。[上下文计算](../../packages/core/src/discussion/topic.ts)筛选分支、引用与排除范围，[回想服务](../../packages/server/src/services/topicRecall.ts)按本机权限补充旧话。手选的书中原文、自己的想法和出处标记分别处理。
 2. **先保存用户原话。** `POST /v1/topics` 校验版本、轮次 ID、材料和引用循环。相同轮次重试不会写第二遍。「只记下」到这里即可结束。若手稿或来源已变，先让用户核对，不能用旧快照覆盖。
 3. **再回答。** `POST /v1/topics/:id/model` 按任务分回复与整理。服务端核对来源和模型，从可见历史生成请求。[回应策略](../../packages/server/src/services/topicReply.ts)结合[对话状态](../../packages/server/src/services/conversation.ts)控制联想、倾听和更正。[专业引导](../../packages/server/src/services/creativeGuide.ts)处理明确的创作请求。[作者边界](../../packages/server/src/services/authorship.ts)将明确索要小说正文的回答限制为本地编辑问题。
-4. **分开处理网络与记忆。** 新闻检索另有权限及[取材逻辑](../../packages/server/src/services/topicResearch.ts)。本机卡片提示用 `allowed`，跨话题发送旧话用 `recall`，两者不能互换。来源指针只表示发送过，没有授权效力。现版仅从明确选择的普通话题取原话，最多四条。完整限制见[积累与回想](../design/COLLECTION.md)。
+4. **分开处理网络与记忆。** 新闻检索另有权限及[取材逻辑](../../packages/server/src/services/topicResearch.ts)。本机卡片提示用 `allowed`，跨话题发送旧话用 `recall`，两者不能互换。来源指针只表示发送过，没有授权效力。现版仅从明确选择的普通话题取原话，每轮最多新增两条，要求来源、协议、端点、模型与本机确认一致。完整限制见[积累与回想](../design/COLLECTION.md)。
 5. **核对后保存。** 中止、输入变化、引用失效或回想范围改变会阻止过期结果写回。整理需要已保存的回答及同一模型，校验结构后再写板。回复成功、整理失败时可单独重试。普通随聊默认无需整理。
+
+[回想索引](../../packages/server/src/services/recallIndex.ts)按数据库连接保存在内存中，分批处理获准话题。[临时表与触发器](../../packages/db/src/repos/topicWatch.ts)记录当前连接的话题、来源和权限变动，其他连接提交后通过 `data_version` 作废缓存。先核对来源版本，再恢复带依赖的历史。预览指纹只能缩小范围。检查贯穿初答、复核、整理和写回。
 
 ## 三、数据归属
 
 ### 3.1 话题、分岔和构思
 
-[016](../../packages/db/migrations/016_topics.sql) 的 `topic` 表按话题保存一份带版本的 JSON。轮次、材料、想法、关系、分支、分岔点、历史版本共用同一话题 ID。保存时比较 revision，成功后版本加一。删除标志 `topic_erasure` 防止旧客户端把删除内容作为新增写回。
+[016](../../packages/db/migrations/016_topics.sql) 的 `topic` 表按话题保存一份带版本的 JSON。轮次、材料、想法、关系、分支、分岔点、历史版本共用同一话题 ID。保存时比较 revision，成功后版本加一。删除标志 `topic_erasure` 防止旧客户端把删除内容作为新增写回。[019](../../packages/db/migrations/019_topic_directory.sql) 增加按时间与 ID 翻页的目录索引。并发编辑的其他版本以只读 `syncConflicts` 保留，不参与主动回想。
 
 [展开构思](../../apps/renderer/src/studio/develop.ts)保留原话题，将用途从 `collect` 变为 `plan`，转移本地草稿失败时保留原稿。回到闲聊不逆转数据类型。小说、图像、视频和游戏共享素材及依赖。[板操作](../../packages/server/src/services/topicBoard.ts)处理采纳、撤销和复核。[灵感脉络](../../apps/renderer/src/studio/trailModel.ts)从保存的记录还原路径。不同媒介的展示顺序不改变因果关系。
 
@@ -47,6 +49,8 @@ Electron 主进程 ── 启动本地 Node 服务，管理窗口、工作区与
 ### 3.2 本机材料
 
 [017](../../packages/db/migrations/017_studio_reference.sql) 的 `studio_reference` 保存参考板。[018](../../packages/db/migrations/018_media.sql) 的 `media_asset` 存生成结果及二进制文件。二者按话题关联并随其删除。聊天不会自动携带图片。预览、选帧、生成和文件取回见[影像服务](MEDIA.md)。
+
+[模型试聊](../../packages/server/src/services/modelTrial.ts)只接受来源配置版本、已有模型和固定样例编号。`GET /v1/sources` 只读取本机结果，`POST /v1/model-trials` 最多发一次请求，结果保存在本机 `settings` 中，不保留回复或提示内容。
 
 ### 3.3 书籍和结构关系
 
@@ -76,7 +80,9 @@ Electron 主进程 ── 启动本地 Node 服务，管理窗口、工作区与
 
 ## 七、工作台
 
-[导航和工作台](../../apps/renderer/src/workbench/)负责返回与入口，[studio](../../apps/renderer/src/studio/)负责连续对话、构思稿、脉络和影像。最近对话仍使用全列表，单个话题修改也会读写整份内容。大库下的首屏开销、预览开销和上下文窗口是三个问题，测试方法见[长期记忆设计](../design/LONG_TERM_MEMORY.md)。
+[导航和工作台](../../apps/renderer/src/workbench/)负责返回与入口，[studio](../../apps/renderer/src/studio/)负责连续对话、构思稿、脉络和影像。最近对话从 [019 目录索引](../../packages/db/migrations/019_topic_directory.sql) 取元数据，按更新时间和 ID 倒序翻页，每页默认 40 项。新对话不等待目录，打开旧话题时用 `GET /v1/topics/:id` 取详情。单个话题的修改仍读写整份内容。
+
+[目录与手工取材](../../packages/server/src/routes/topics.ts)分别走 `POST /v1/topic-directory` 和 `POST /v1/topic-excerpts`。搜索词放在请求体里，和预览、核对来源一样不触发自动同步。找旧话每页最多 20 条摘录，游标可以从长话题中间继续。主动搜全文时本机按批查找，换词或关闭窗口可停止后续批次。检索范围、热查询和超长话题的测量边界见[规模复测](CONVERSATION_INDEX.md)。
 
 ## 八、故障和恢复
 

@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { randomUUID } from 'node:crypto';
 import { knownSchemaVersion, openSqlite } from '@inkframe/db';
 import { BACKUP_COUNTED, type CreateBackupResponse, type DiagnosticsSummary, type ExportResult, type ImportResult, type RecordsResponse, type RestoreReport, type SearchHit, type WorkspaceStatus } from '@inkframe/shared';
 import { bootstrap, bootstrapMaintenance, workspaceDirs, WorkspaceCorruptError } from '../src/main';
@@ -63,6 +64,21 @@ async function seeded() {
   repos.settings.putMany({ ui: JSON.stringify({ theme: 'light', typography: { fontSize: 19, lineHeight: 1.8, widthChars: 40 } }), defaultModelRef: JSON.stringify({ sourceId: 'source', modelId: 'fake-model' }), secretish: 'should-not-be-backed-up' });
   return { root, dataDir, server, bookId, nodeId: node.id, exerciseId };
 }
+
+it('搜索、手工取材和发送预览不启动自动同步，实际保存才通知同步服务', async () => {
+  const {server} = await seeded();
+  const write = vi.spyOn(server.boot.ctx.sync!,'touch').mockImplementation(() => {});
+  const note = {id:randomUUID(),turnId:randomUUID(),revision:0,purpose:'collect',message:'渡口的船灯',
+    chat:false,mode:'follow',branch:'',only:false,organize:false,exclude:[],sources:[]};
+  expect((await server.call('POST','/v1/topic-directory',{query:'渡口',search:'conversation'})).status).toBe(200);
+  expect((await server.call('POST','/v1/topic-excerpts',{query:'船灯',kind:'citation'})).status).toBe(200);
+  expect((await server.call('POST','/v1/topics/resolve',[])).status).toBe(200);
+  expect((await server.call('POST','/v1/topics/preview',note)).status).toBe(200);
+  expect(write).not.toHaveBeenCalled();
+  expect((await server.call('POST','/v1/topics',note)).status).toBe(200);
+  expect(write).toHaveBeenCalledTimes(1);
+  write.mockRestore();
+});
 
 describe('备份与恢复', () => {
   it('验收 1：备份是单文件，manifest 计数与实际一致；不含源文件路径、视图状态、设置表、搜索索引', async () => {
@@ -191,7 +207,7 @@ describe('备份与恢复', () => {
     expect(status).toMatchObject({ state: 'corrupt', problem: { code: 'WORKSPACE_TOO_NEW' } });
   });
 
-  it.each([14,15,16,17])('升级保护：从 v%i 先自动备份，再迁移；新库不备份', async (old) => {
+  it.each([14,15,16,17,18])('升级保护：从 v%i 先自动备份，再迁移；新库不备份', async (old) => {
     const context = await seeded();
     context.server.stop();
     const { backupDir } = workspaceDirs(context.dataDir);
@@ -201,7 +217,8 @@ describe('备份与恢复', () => {
     db.close();
     // 在临时测试库中还原旧版本的表结构，验证旧工作区升级。
     const raw = openSqlite(join(context.dataDir, 'inkframe.db'));
-    raw.exec('DROP TABLE media_asset;');
+    raw.exec('DROP INDEX topic_directory; DROP INDEX topic_recall_active;');
+    if (old < 18) raw.exec('DROP TABLE media_asset;');
     if (old < 17) raw.exec('DROP TABLE studio_reference;');
     if (old < 16) raw.exec('DROP TABLE topic; DROP TABLE topic_erasure;');
     if (old === 14) raw.exec('DROP INDEX idx_passage_offset; DROP TABLE reflection_dialogue; DROP TABLE reflection_revision; DROP TABLE reflection;');

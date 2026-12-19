@@ -1,15 +1,17 @@
 ---
 name: inkframe-model-config
-description: 给墨构 INKFRAME 配置模型来源。探测应用数据目录、按供应商预设写入 models.json（预设 + API Key + 默认模型），再调供应商 /models 校验并回填真实模型清单，打开设置页或重启应用后自动导入。当用户说“给墨构配模型”“inkframe 配 key”“模型列表不对”“换个默认模型”“配置 API”时使用。
+description: 给象外 WILDLIT（原墨构 INKFRAME）配置模型来源。探测应用数据目录、按供应商预设写入 models.json（预设 + API Key + 默认模型），再调供应商 /models 校验并回填真实模型清单，打开设置页或重启应用后自动导入。当用户说“给象外配模型”“给墨构配模型”“inkframe 配 key”“模型列表不对”“换个默认模型”“配置 API”时使用。
 ---
 
-# 墨构模型配置
+# 象外模型配置
 
-墨构启动时会把本机配置里有密钥的供应商预设自动导成「设置 · 模型来源」，并设好默认模型。这个 skill 只改配置文件，不碰数据库、不打印密钥。
+象外启动时会把本机配置里有密钥的供应商预设自动导成「设置 · 模型来源」，并设好默认模型。这个 skill 只改配置文件，不碰数据库、不打印密钥。
 
 把本目录放进 agent 的 skills 目录（如 `~/.kimi-code/skills/`）即可使用；命令都在 `SKILL.md` 所在目录执行。
 
 ## 目录
+
+优先沿用应用内复制的指令和其中的实际 `--dir`。旧目录名与脚本名用于兼容，不随产品改名迁移。
 
 | 运行方式 | 配置目录 |
 |---|---|
@@ -59,7 +61,7 @@ node scripts/inkframe-models.mjs remove --preset custom
 
 `--models` 用分号分隔多个模型，每项是 `id,显示名,上下文长度`，显示名和上下文可省略。地址必须带对版本段：OpenAI 兼容一般到 `/v1`，智谱到 `/api/paas/v4`，豆包到 `/api/v3`，千帆到 `/v2`，OpenCode Console 到 `/inference/openai/v1`，OpenCode Go 到 `/inference/go/openai/v1`。
 
-`--headers` 用于给某个供应商附加任意自定义请求头（如 `x-opencode-session`、`user-agent`），格式是 `名称=值` 用分号分隔；不传时保留已有 `headers`，传空字符串则清空。请求头会用于聊天、流式回复、模型列表校验和墨构里的连接测试。头名称必须是合法 HTTP 头名称，值不能包含换行；脚本只显示头名称，不打印值。
+`--headers` 用于给某个供应商附加任意自定义请求头（如 `x-opencode-session`、`user-agent`），格式是 `名称=值` 用分号分隔；不传时保留已有 `headers`，传空字符串则清空。请求头会用于聊天、流式回复、模型列表校验和象外里的连接测试。头名称必须是合法 HTTP 头名称，值不能包含换行；脚本只显示头名称，不打印值。
 
 OpenCode Console 的 `-free` 模型要求使用官方 OpenCode 客户端，`apply` 会自动过滤；Go 订阅用 `opencode-go` 预设。
 
@@ -88,7 +90,7 @@ OpenCode Console 的 `-free` 模型要求使用官方 OpenCode 客户端，`appl
 
 `default` 是 `预设key/模型id`。写了就按它设默认模型；不写则用第一个有密钥的预设的第一个模型。
 
-`headers` 是可选对象，键为请求头名称、值为字符串。它随预设导入到墨构来源，所有聊天、流式、模型列表与连接测试请求都会带上；修改 `models.json` 的 `headers` 后打开设置页或重启应用即可同步。
+`headers` 是可选对象，键为请求头名称、值为字符串。它随预设导入到象外来源，所有聊天、流式、模型列表与连接测试请求都会带上；修改 `models.json` 的 `headers` 后打开设置页或重启应用即可同步。
 
 ## 行为与边界
 

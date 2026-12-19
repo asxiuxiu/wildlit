@@ -13,8 +13,8 @@ export const mockProvider = {
 type Provider = Pick<ProviderPreset,'baseUrl' | 'protocol' | 'headers'> & { modelId:string; apiKey:string };
 
 // 不走桌面启动或工作区恢复。仅真实跑测入口可以提供另一组已选定的模型配置。
-export async function withReplay(provider:Provider, run:(repos:Repos) => Promise<void>) {
-  const repos = openStore(':memory:');
+export async function withReplay(provider:Provider, run:(repos:Repos) => Promise<void>, file = ':memory:') {
+  const repos = openStore(file);
   try {
     setDevKeyResolver(null);
     const backend = createInMemoryBackend();
@@ -45,18 +45,21 @@ export function seed(repos:Repos, message:string, answer = '这是旧话里的�
 }
 
 export function authorize(repos:Repos, recall:string[]) {
-  repos.settings.putMany({topicMemory:JSON.stringify({enabled:false,home:false,allowed:[],hidden:[],recall})});
+  const { baseUrl,protocol,models } = repos.sources.get('replay')!;
+  const recipient = {sourceId:'replay',modelId:models[0]!.id,baseUrl,protocol};
+  repos.settings.putMany({topicMemory:JSON.stringify({enabled:false,home:false,allowed:[],hidden:[],recall,recipient})});
 }
 
 export function preview(repos:Repos, input:TopicStart) {
   const topic = startTurn(repos,input,true);
-  return previewConversation(repos,topic,topic.turns.at(-1)!);
+  return previewConversation(repos,topic,topic.turns.at(-1)!,true,
+    {sourceId:'replay',modelId:repos.sources.get('replay')!.models[0]!.id});
 }
 
-export function reply(repos:Repos, topic:Topic, modelId:string, complete:Parameters<typeof runTopic>[4]) {
+export function reply(repos:Repos, topic:Topic, modelId:string, complete:Parameters<typeof runTopic>[4], variant?:'standard'|'light') {
   const unexpected = async ():Promise<never> => { throw new Error('回放不允许查新闻'); };
   return runTopic(repos,topic.id,{sourceId:'replay',modelId,task:'reply',turnId:topic.turns.at(-1)!.id,
-    revision:topic.revision},undefined,complete,unexpected,unexpected);
+    revision:topic.revision},undefined,complete,unexpected,unexpected,variant);
 }
 
 // 限定来源也走正式的范围检查，不把评审者选的原话直接塞进提示。

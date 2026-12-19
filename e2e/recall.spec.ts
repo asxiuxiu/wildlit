@@ -3,6 +3,54 @@ import { expect, test } from '@playwright/test';
 import type { Topic, TopicMemory } from '@inkframe/shared';
 import { api, captureWindow, noHorizontalOverflow, prepareAnalyzed, shots, size } from './helpers';
 
+test('更换接收模型先暂停回想，明确确认后才可带入，切回原模型也不沿用新许可', async () => {
+  const {app,win,model,sourceId} = await prepareAnalyzed('recall-recipient');
+  const button = (name:string) => win.getByRole('button',{name,exact:true});
+  const dialog = win.getByRole('dialog');
+  const input = win.getByLabel('写下想法');
+  const line = '散场后保安总把最后一盏灯留给收椅子的人。';
+  const message = '夜跑完了，最后一盏灯还亮着，我想多待一会儿。';
+  try {
+    const models = ['fake-model','other-chat'].map(id=>({id,displayName:id,contextWindow:null}));
+    expect((await api(win,'PATCH','/v1/sources/'+sourceId,{models})).status).toBe(200);
+    await button('新对话').click();
+    await input.fill(line);
+    await button('只记下').click();
+    await button('管理').click();
+    await win.getByLabel('允许模型回想这个话题里的原话').check();
+    await button('保存设置').click();
+    await expect(dialog).toHaveCount(0);
+    await button('新对话').click();
+    await input.fill(message);
+    await button('允许回想 · 1 个话题').click();
+    await expect(dialog).toContainText(line);
+    await button('回到输入').click();
+    await button('切换对话模型').click();
+    await win.getByRole('button',{name:/other-chat/}).click();
+    await button('本轮暂停回想').click();
+    await expect(dialog).toContainText('当前接收方尚未获准');
+    await expect(dialog).not.toContainText(line);
+    await button('管理授权').click();
+    await expect(button('保存授权')).toBeDisabled();
+    await win.getByRole('checkbox',{name:/替换之前的许可/}).check();
+    await button('保存授权').click();
+    await expect(dialog).toHaveAccessibleName('本轮发送范围');
+    await expect(dialog).toContainText(line);
+    expect((await api<TopicMemory>(win,'GET','/v1/topic-memory')).data.recipient?.modelId).toBe('other-chat');
+    await button('回到输入').click();
+    await button('切换对话模型').click();
+    await win.getByRole('button',{name:/跟随默认模型/}).click();
+    await button('本轮暂停回想').click();
+    await expect(dialog).toContainText('当前接收方尚未获准');
+    await expect(dialog).not.toContainText(line);
+    await button('回到输入').click();
+    await expect(input).toHaveValue(message);
+    await input.press('Enter');
+    await expect(win.getByTestId('studio-turn').locator('.studio-answer')).toBeVisible();
+    await expect(win.locator('.recall-sources')).toHaveCount(0);
+  } finally { await app.close(); await model.close(); }
+});
+
 test('随聊中只带另行授权的原话，能预览、暂停、回到来源、撤回授权和清理回复', async () => {
   const { app, win, model } = await prepareAnalyzed('recall');
   const button = (name:string) => win.getByRole('button',{ name,exact:true });
@@ -12,7 +60,7 @@ test('随聊中只带另行授权的原话，能预览、暂停、回到来源�
   const memory = async () => (await api<TopicMemory>(win,'GET','/v1/topic-memory')).data;
   const topics = async () => (await api<Topic[]>(win,'GET','/v1/topics')).data;
   const line = '散场后保安总把最后一盏灯留给收椅子的人。';
-  const first = '夜跑完了还想多待一会儿。';
+  const first = '夜跑完了，最后一盏灯还亮着，我想多待一会儿。';
   try {
     await button('新对话').click();
     await input.fill(line);
@@ -84,6 +132,7 @@ test('随聊中只带另行授权的原话，能预览、暂停、回到来源�
     await expect(allowed).toBeFocused();
     await input.press('Enter');
     const sent = turns.last().locator('.recall-sources');
+    await expect(turns.last().getByRole('button',{name:'回复',exact:true})).toBeDisabled();
     await sent.locator('summary').press('Enter');
     await expect(sent.locator('p')).toHaveText(line);
     await noHorizontalOverflow(win);
@@ -92,7 +141,13 @@ test('随聊中只带另行授权的原话，能预览、暂停、回到来源�
     expect(current.turns[0]?.recalled).toBeUndefined();
     expect(current.turns[1]?.recalled).toEqual([{ topicId:source.id, turnId:source.turns[0]!.id }]);
     await win.screenshot({path:join(shots,'recall-sources.png'),scale:'css'});
-    await sent.getByRole('button').click();
+    await sent.getByRole('button',{name:'这两件事没关系'}).click();
+    await expect(sent.getByRole('button',{name:/本话题不再联想这句/})).toBeVisible();
+    expect((await memory()).dismissed).toEqual([{inTopic:current.id,topicId:source.id,turnId:source.turns[0]!.id}]);
+    await sent.getByRole('button',{name:/本话题不再联想这句/}).press('Enter');
+    await expect(sent.getByRole('button',{name:'这两件事没关系'})).toBeVisible();
+    expect((await memory()).dismissed).toEqual([]);
+    await sent.getByTitle('回到这句原话').click();
     await expect(turns).toHaveCount(1);
     await expect(turns).toContainText(line);
     await button('管理').click();

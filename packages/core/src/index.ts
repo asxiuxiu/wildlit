@@ -1,5 +1,5 @@
 export * from './discussion/topic';
-export { recallCandidates, recallableTurnIds } from './discussion/recall';
+export { recallCandidates, recallableTurnIds, recallEntries, recallIntent, recallTerms } from './discussion/recall';
 export * from './domain/book';
 export * from './domain/block';
 export * from './domain/chapter';

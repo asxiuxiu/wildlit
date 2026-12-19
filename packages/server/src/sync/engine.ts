@@ -9,6 +9,7 @@ import { diag } from '../diagnostics';
 import { decryptFile, encryptFile, keyId, SyncCryptoError, type KeyFile } from './crypto';
 import { GitHubError, type GitHubClient } from './github';
 import { mergeRows, rowHash, type BaseHashes, type TableRows } from './merge';
+import { reconcileTopicMemory } from './topicConflict';
 import { FOREIGN_KEYS, layoutHash, materializeBook, readScope, readSource, writeScope, type BookLinks, type LensDef, type SourceData } from './snapshot';
 import type { SyncStore } from './store';
 
@@ -434,7 +435,11 @@ async function syncScope(
   if (merge.risky) backup();
   const lenses = { ...(remoteDoc?.lenses ?? {}), ...local.lenses };
   const written = merge.pulled > 0
-    ? db.transaction(() => writeScope(db, links, bookId, merge.merged, lenses))()
+    ? db.transaction(() => {
+      const applied = writeScope(db, links, bookId, merge.merged, lenses);
+      if (!bookId) reconcileTopicMemory(ctx.repos, local.tables, merge.merged);
+      return applied;
+    })()
     : { held: new Set<string>(), written: 0, deleted: 0 };
   if (bookId && (written.written > 0 || written.deleted > 0)) {
     ctx.chapterChars.delete(bookId);

@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import {
   ERROR_MESSAGES,
   ModelRefSchema,
+  ModelTrialRequestSchema,
+  type ModelTrialRecord,
   SourceCreateSchema,
   SourcePatchSchema,
   type ModelInfo,
@@ -18,6 +20,7 @@ import { listModels as listOpenAiModels } from '../providers/openaiChat';
 import { listModels as listAnthropicModels } from '../providers/anthropicChat';
 import { ProviderError } from '../providers/errors';
 import { probeChat } from '../providers/chat';
+import { readTrials, runModelTrial, trialVersion } from '../services/modelTrial';
 import { decryptApiKey, deleteApiKey, encryptApiKey, hasApiKey } from '../secrets';
 import type { SourceRow } from '@inkframe/db';
 
@@ -31,7 +34,7 @@ function maskDevKey(key: string): string {
   return key.length <= 8 ? '••••' : `${key.slice(0, 3)}…${key.slice(-4)}`;
 }
 
-async function toSummary(row: SourceRow, dataDir: string): Promise<SourceSummary> {
+async function toSummary(row: SourceRow, dataDir: string, trials: ModelTrialRecord[] = []): Promise<SourceSummary> {
   let hasKey = false;
   let maskedKey: string | null = null;
   let keyUnreadable = false;
@@ -45,7 +48,10 @@ async function toSummary(row: SourceRow, dataDir: string): Promise<SourceSummary
     maskedKey = null;
   }
   const devKey = devKeyForSource(dataDir, row);
+  const version = trialVersion(row);
   return {
+    trialVersion: version,
+    trials: trials.filter(t => t.sourceId === row.id && t.version === version),
     id: row.id,
     name: row.name,
     protocol: row.protocol,
@@ -69,8 +75,19 @@ export function registerSourceRoutes(router: Router, ctx: AppContext): void {
     // 配置文件可能在应用运行期间改过：打开设置页时按最新配置同步来源
     ensureDevSources(ctx.repos, ctx.dataDir);
     const rows = ctx.repos.sources.list();
-    return Promise.all(rows.map((row) => toSummary(row, ctx.dataDir)));
+    const trials = readTrials(ctx.repos);
+    return Promise.all(rows.map((row) => toSummary(row, ctx.dataDir, trials)));
   });
+
+  // 仅写本机设置，试聊不触发工作区同步。
+  router.add('POST', '/v1/model-trials', async request => {
+    const input = ModelTrialRequestSchema.parse(request.body);
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    request.res.once('close', cancel);
+    try { return await runModelTrial(ctx.repos, input, controller.signal); }
+    finally { request.res.off('close', cancel); }
+  }, true);
 
   router.post('/v1/sources', async (request) => {
     const parsed = SourceCreateSchema.safeParse(request.body);
@@ -132,6 +149,10 @@ export function registerSourceRoutes(router: Router, ctx: AppContext): void {
   router.delete('/v1/sources/:id', async (request) => {
     const id = request.params.id!;
     const ok = ctx.repos.sources.delete(id);
+    const trials = readTrials(ctx.repos);
+    if (trials.some(t => t.sourceId === id)) {
+      ctx.repos.settings.putMany({ modelTrials: JSON.stringify(trials.filter(t => t.sourceId !== id)) });
+    }
     try {
       await deleteApiKey(id);
     } catch {
