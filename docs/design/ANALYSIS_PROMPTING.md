@@ -1,4 +1,4 @@
-# 墨构 INKFRAME · 拆书分析的提示词与质量规范
+# 象外 WILDLIT · 拆书分析的提示词与质量规范
 
 - **版本** v1.2 · 2026-12-18，区分自由提问和按拆法分析。
 - **适用范围** 参见[提示词](../../packages/server/src/agent/harness/prompt.ts)、[节点类型](../../packages/core/src/lens/nodeTypes.ts)和[关系类型](../../packages/core/src/lens/relationTypes.ts)。

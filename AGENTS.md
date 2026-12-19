@@ -1,6 +1,8 @@
-# 墨构 INKFRAME · 仓库工作指南
+# 象外 WILDLIT · 仓库工作指南
 
-墨构是本地优先的写作学习桌面应用。读者导入作品，核对 AI 拆书结论和原文证据，再把发现用于练习和创作。当前优先打磨 Windows 与 macOS 的稳定性和使用体验。日常开发在本地完成，只有用户明确要求发布时才推送版本标签、触发发布工作流或创建 GitHub Release。
+象外是本地优先的个人创作工作台。用户从阅读、观察和闲聊出发，按自己的节奏积累、分岔和构思。小说、画面、视频与游戏可以共用一条思路，小说正文由作者自己写。保留原文证据、作者判断、AI 提议和后续修改的来处。包名、安装标识和数据目录沿用 InkFrame。
+
+当前优先打磨 Windows 与 macOS 的稳定性和使用体验。日常开发在本地完成，只有用户明确要求发布时才推送版本标签、触发发布工作流或创建 GitHub Release。
 
 ## 开始工作
 
@@ -14,6 +16,8 @@
 | 任务 | 先看 |
 | --- | --- |
 | 产品范围、验收条件 | [需求基线](docs/PRD.md)、[路线图](docs/ROADMAP.md) |
+| 对话、分岔、跨媒介构思 | [对话与积累](docs/design/COLLECTION.md)、[构思](docs/design/PLANNING.md)、[创作](docs/design/CREATION.md) |
+| 回想、模型与评测 | [实测记录](docs/development/CONVERSATION_EVAL.md)、[长期记忆提案](docs/design/LONG_TERM_MEMORY.md)、[模型适配提案](docs/design/MODEL_ADAPTATION.md) |
 | 界面、导航、键盘与焦点 | [交互规范](docs/design/INTERACTION_SPEC.md)、[设计资料索引](docs/design/README.md) |
 | 接口、存储、依赖、迁移 | [工程约定与护栏](docs/development/CONVENTIONS.md)、[架构](docs/development/ARCHITECTURE.md) |
 | 拆书、证据与模型质量 | [提示词设计](docs/design/ANALYSIS_PROMPTING.md)、[人工评审样例](docs/design/lens-rubrics/) |

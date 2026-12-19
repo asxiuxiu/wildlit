@@ -1,6 +1,6 @@
-# 墨构 INKFRAME 开发指南
+# 象外 WILDLIT 开发指南
 
-日常启动用 `pnpm dev`。首次使用从下方安装步骤开始。交给 Agent 修改项目时，仓库约定见 [AGENTS.md](AGENTS.md)。
+日常启动用 `pnpm dev`。首次使用从下方安装步骤开始。创作流程见[上手指南](docs/UPGRADE.md)，仓库约定见 [AGENTS.md](AGENTS.md)。正式安装的内部标识、目录和发布文件名沿用 InkFrame。
 
 [调试](#日常调试) · [VS Code](#vs-code-调试) · [模型配置](#本机模型配置) · [测试](#日常验证) · [真实模型跑测](#真实模型跑测) · [发布](#桌面安装与发布)
 
@@ -33,6 +33,7 @@ pnpm dev
 | `pnpm dev:debug` | 自动打开开发者工具，主进程监听 127.0.0.1:9229，本地服务监听 127.0.0.1:9230 |
 | 终端输入 `q` 回车、Ctrl+C 或关闭主窗口 | 退出整套开发环境，包括 macOS |
 | `pnpm build` 然后 `pnpm start` | 验证静态构建，不启动热更新。使用原有 Electron 用户目录，与下方开发目录不同 |
+| `pnpm build` 然后 `pnpm preview:mac` | 在 `release/wildlit-preview/mac` 或 `mac-arm64` 下生成独立的 WildlitPreview.app。预览版使用单独的应用标识和数据目录，不签名、不更新安装版、不发布。可设置 `INKFRAME_PACKAGED_EXE` 指向包内的 `Contents/MacOS/WildlitPreview` 后运行 `node scripts/smoke-desktop.mjs` |
 
 ### 本机数据与排错
 
@@ -55,9 +56,9 @@ INKFRAME_DEV_HOME="$HOME/.inkframe/sandbox" pnpm dev
 
 ## VS Code 调试
 
-在「运行和调试」中选择 **墨构：启动并调试桌面应用**，按 F5。任务启动 `pnpm dev:debug`，窗口就绪后连接主进程和本地服务，可以在 TypeScript 源码中设置断点。渲染进程用桌面开发者工具调试。停止附加后，在任务终端输入 `q` 回车退出应用。
+在「运行和调试」中选择 **象外：启动并调试桌面应用**，按 F5。任务启动 `pnpm dev:debug`，窗口就绪后连接主进程和本地服务，可以在 TypeScript 源码中设置断点。渲染进程用桌面开发者工具调试。停止附加后，在任务终端输入 `q` 回车退出应用。
 
-若已在终端运行 `pnpm dev:debug`，直接选择「墨构：附加主进程」或「墨构：附加本地服务」，避免重复启动。
+若已在终端运行 `pnpm dev:debug`，直接选择「象外：附加主进程」或「象外：附加本地服务」，避免重复启动。
 
 Windows 用 `Ctrl+Shift+P`，macOS 用 `Cmd+Shift+P` 打开命令面板，选择 `Tasks: Run Task`。按「开发」「构建」「检查」「测试」「工具」查找任务，完整清单见 [tasks.json](.vscode/tasks.json)，断点配置见 [launch.json](.vscode/launch.json)。
 
@@ -87,6 +88,8 @@ Windows 第一次保存密钥可能需要约 10 秒。[全局准备](e2e/globalS
 
 ## 真实模型跑测
 
+对话与跨媒介引导使用[合成场景和真实模型](docs/development/CONVERSATION_EVAL.md)。桌面实测在相同的三个环境变量下执行 `pnpm exec playwright test --config playwright.real.config.ts e2e/journey.real.spec.ts`。仅将选定的预设和密钥暂存在权限受限的测试目录，关闭测试窗口后自动删除。
+
 按[工程约定](docs/development/CONVENTIONS.md)验证提示词、Agent 工具、分析流程或分析界面。真实测试会向供应商发送作品片段并可能产生费用。仅使用允许发送的文本和模型来源。日常单测和普通桌面测试无需真实模型。
 
 1. 准备 `corpus/《极道天魔》作者：滚开.txt`，该目录已被 Git 忽略。确认本机配置文件中有可用密钥。仅在系统安全存储中填写的密钥无法供独立测试直接读取。
@@ -108,7 +111,7 @@ INKFRAME_CONFIG_DIR="$HOME/.inkframe/dev" pnpm test:real
 
 `INKFRAME_REAL_MODEL` 默认取预设的首个模型。[文学细读等拆法](packages/server/test/lenses.real.test.ts)支持用 `INKFRAME_REAL_DEPTH=deep` 验证深入档。[章节分析用例](packages/server/test/golden3.real.test.ts)支持 `INKFRAME_REAL_FROM`、`INKFRAME_REAL_TO`（默认第 1–3 章）和 `INKFRAME_REAL_DEPTH`（默认 `quick`，可选 `deep`）。
 
-先运行服务端用例，再跑[桌面分析流程](e2e/analysis.real.spec.ts)。缺少真实书或模型时检查跳过记录。结合[评审样例](docs/design/lens-rubrics/)核对原文证据和结论，检查讨论、练习、方法草稿及界面截图。截图可能包含原文，分享前检查内容。
+先运行服务端用例，再跑[桌面分析流程](e2e/analysis.real.spec.ts)。缺少真实书或模型时检查跳过记录。结合[评审样例](docs/design/lens-rubrics/)核对原文证据和结论，检查讨论、方法草稿及界面截图。截图可能包含原文，分享前检查内容。
 
 只改积累或构思对话时，构建后按上文指定模型配置目录，运行 `pnpm exec vitest run --config vitest.real.config.ts packages/server/test/topics.real.test.ts`。这组测试使用合成对话，不需要真实书。新闻用例包括手动指定「外卖骑手 红灯停表」和模型从合成场景中提炼关键词的自动检索。关键词提交给 360 资讯，必要时改查央视网。本地服务还会读取公开新闻网站的报道正文，最多两篇、每篇 6,000 字交给所选模型。检查角色口吻、纠正后的反应、联想的具体联系、原文阅读状态和来源编号。普通桌面测试 `pnpm exec playwright test e2e/studio-news.spec.ts` 使用模拟新闻和模型，不需要外网。
 
@@ -124,11 +127,11 @@ INKFRAME_CONFIG_DIR="$HOME/.inkframe/dev" pnpm test:real
 python -m http.server 5917 --directory site
 ```
 
-示例作品《雾港守灯人》《沙漠驿站的最后一桶水》都是虚构的；官网不得使用真实作品的文本或截图。
+「站台上的干伞」是虚构示例。官网和测试截图只使用合成资料。推送到 `main` 时，[网站工作流](.github/workflows/pages.yml)会在官网文件变化后部署页面。桌面正式版另行发布。
 
 ## 桌面安装与发布
 
-当前优先本地开发，旧预览版已撤下。恢复正式发布后，使用者可在 [GitHub Releases](https://github.com/asxiuxiu/inkframe/releases) 下载 `InkFrame-<版本>-windows-x64.exe` 或 `InkFrame-<版本>-mac-x64.dmg`。官网会按访问者的操作系统选择对应安装包。安装包内含桌面应用、同架构后台 Node 和 SQLite。创作首页、构思自查、阅读不需要模型。需要 AI 时在「设置 → AI 与模型」配置来源。
+当前优先本地开发，旧预览版已撤下。恢复正式发布后，使用者可在 [GitHub Releases](https://github.com/asxiuxiu/inkframe/releases) 下载 `InkFrame-<版本>-windows-x64.exe` 或 `InkFrame-<版本>-mac-x64.dmg`。官网会按访问者的操作系统选择对应安装包。安装包内含桌面应用、同架构后台 Node 和 SQLite。只记下、查看脉络、构思自查和阅读不需要模型。需要 AI 时在「设置 → AI 与模型」配置来源。
 
 发布构建使用 Node 24。Windows 安装包在 Windows x64 构建，macOS 安装包在同架构 macOS 构建。macOS x64 包可在 Apple 芯片 Mac 上通过 Rosetta 2 运行。
 
@@ -174,7 +177,7 @@ Windows 流程针对可导出的 PFX，macOS 流程使用 Developer ID 与 Apple
 
 1. 首发前在独立 Windows x64 与 macOS x64 运行签名包。Windows 检查安装目录、开始菜单、任务栏图标和 Authenticode。macOS 检查 DMG 拖入 Applications、Finder/Dock 图标、Gatekeeper 与 Developer ID。两平台都检查「关于与更新」三档偏好。
 2. 用两个递增的签名版本做升级演练，两个平台分别验证。旧版先写入测试作品、章纲、伏笔和阅读进度。验证只提醒不下载、后台下载不强退、点击稍后、正常退出不安装、断网重试。正式发布前可用独立测试仓库同步替换更新源与打包校验里的仓库名。
-3. 安装前保存本机暂存卡片，等同步和分析结束。备份只含工作区已保存内容，不含首页留言和本机草稿。确认备份失败、签名主体不符、文件损坏均不能安装。成功后核对版本和数据，从备份恢复到新目录抽查。发布者主体变更前要用旧证书发布兼容过渡版。
+3. 安装前保存本机暂存卡片，等同步和分析结束。备份只含工作区已保存内容，不含本机草稿。确认备份失败、签名主体不符、文件损坏均不能安装。成功后核对版本和数据，从备份恢复到新目录抽查。发布者主体变更前要用旧证书发布兼容过渡版。
 4. 发现严重问题时暂停推广，保留原始校验信息，发布更高版本号的修复版。不要直接用旧程序覆盖已经迁移过的工作区。正式放量前还要评估 Electron 版本支持状态、第三方依赖许可和安全更新计划。
 
 图标源文件在 `site/inkframe.svg`。更换后在 macOS 仓库根目录执行 `pnpm exec electron scripts/build-icons.cjs`，将生成的 1024 PNG、多尺寸 ICO 和 ICNS 一并提交。
