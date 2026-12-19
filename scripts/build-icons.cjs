@@ -7,8 +7,8 @@ const { join } = require('node:path');
 
 app.whenReady().then(async () => {
   const window = new BrowserWindow({ show: false });
-  const svg = readFileSync(join(__dirname, '../site/inkframe.svg')).toString('base64');
   const output = join(__dirname, '../apps/desktop/assets');
+  const svg = readFileSync(join(output, 'inkframe.svg')).toString('base64');
   await window.loadURL('data:text/html,<canvas></canvas>');
   const sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
   const header = Buffer.alloc(6 + 16 * sizes.length);

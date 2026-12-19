@@ -187,15 +187,6 @@
       "dependsOn": ["构建：仅 Node 端"],
       "problemMatcher": [],
       "presentation": { "reveal": "always", "panel": "dedicated" }
-    },
-    {
-      "label": "工具：预览官网",
-      "detail": "http://127.0.0.1:5917（需要 Python）",
-      "type": "shell",
-      "command": "python -m http.server 5917 --bind 127.0.0.1 --directory site",
-      "isBackground": true,
-      "problemMatcher": [],
-      "presentation": { "reveal": "always", "panel": "dedicated" }
     }
   ]
 }

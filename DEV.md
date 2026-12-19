@@ -137,19 +137,9 @@ INKFRAME_CONFIG_DIR="$HOME/.inkframe/dev" pnpm test:real
 
 桌面应用把它们放在工作区之外的 `userData` 下：`backups/`、`exports/`、`restored/`、`diag.log`；切换过的工作区记在 `userData/workspace.json`。独立运行本地服务时放在工作区目录旁边（`<工作区>-backups` 等），也可以用 `INKFRAME_BACKUP_DIR` / `INKFRAME_EXPORT_DIR` / `INKFRAME_RESTORE_DIR` / `INKFRAME_DIAG_FILE` 指定。
 
-## 官网
-
-`site/` 是产品官网，纯静态页面（`index.html` + `styles.css` + `main.js`），没有构建步骤和依赖。本地预览：
-
-```bash
-python -m http.server 5917 --directory site
-```
-
-「站台上的干伞」是虚构示例。官网和测试截图只使用合成资料。推送到 `main` 时，[网站工作流](.github/workflows/pages.yml)会在官网文件变化后部署页面。桌面正式版另行发布。
-
 ## 桌面安装与发布
 
-当前优先本地开发，旧预览版已撤下。恢复正式发布后，使用者可在 [GitHub Releases](https://github.com/asxiuxiu/inkframe/releases) 下载 `InkFrame-<版本>-windows-x64.exe` 或 `InkFrame-<版本>-mac-x64.dmg`。官网会按访问者的操作系统选择对应安装包。安装包内含桌面应用、同架构后台 Node 和 SQLite。只记下、查看脉络、构思自查和阅读不需要模型。需要 AI 时在「设置 → AI 与模型」配置来源。
+当前优先本地开发，旧预览版已撤下。恢复正式发布后，使用者可在 [GitHub Releases](https://github.com/asxiuxiu/inkframe/releases) 下载 `InkFrame-<版本>-windows-x64.exe` 或 `InkFrame-<版本>-mac-x64.dmg`。安装包内含桌面应用、同架构后台 Node 和 SQLite。只记下、查看脉络、构思自查和阅读不需要模型。需要 AI 时在「设置 → AI 与模型」配置来源。
 
 发布构建使用 Node 24。Windows 安装包在 Windows x64 构建，macOS 安装包在同架构 macOS 构建。macOS x64 包可在 Apple 芯片 Mac 上通过 Rosetta 2 运行。
 
@@ -191,13 +181,11 @@ Windows 流程针对可导出的 PFX，macOS 流程使用 Developer ID 与 Apple
 
 ### 更新与验收
 
-默认仅手动检查。「设置 → 关于与更新」可开启自动提醒或后台下载，偏好按设备保存。开启时、启动约 30 秒后及每 6 小时查询一次。Windows 使用 NSIS 更新器并校验 Authenticode 发布者，macOS 使用 Squirrel.Mac，安装包与后续更新必须保持 Developer ID 签名连续。使用同一个公开 GitHub 仓库提供官网、手动检查和自动更新。变更仓库前先发布能找到新地址的过渡版本，保留旧版更新入口。参考 [electron-updater 文档](https://www.electron.build/docs/features/auto-update/)、[Windows 签名配置](https://www.electron.build/docs/features/code-signing/code-signing-win/) 和 [macOS 签名与公证](https://www.electron.build/docs/features/code-signing/code-signing-mac/)。
+默认仅手动检查。「设置 → 关于与更新」可开启自动提醒或后台下载，偏好按设备保存。开启时、启动约 30 秒后及每 6 小时查询一次。Windows 使用 NSIS 更新器并校验 Authenticode 发布者，macOS 使用 Squirrel.Mac，安装包与后续更新必须保持 Developer ID 签名连续。手动检查和自动更新使用同一个公开 GitHub 仓库。变更仓库前先发布能找到新地址的过渡版本，保留旧版更新入口。参考 [electron-updater 文档](https://www.electron.build/docs/features/auto-update/)、[Windows 签名配置](https://www.electron.build/docs/features/code-signing/code-signing-win/) 和 [macOS 签名与公证](https://www.electron.build/docs/features/code-signing/code-signing-mac/)。
 
 1. 首发前在独立 Windows x64 与 macOS x64 运行签名包。Windows 检查安装目录、开始菜单、任务栏图标和 Authenticode。macOS 检查 DMG 拖入 Applications、Finder/Dock 图标、Gatekeeper 与 Developer ID。两平台都检查「关于与更新」三档偏好。
 2. 用两个递增的签名版本做升级演练，两个平台分别验证。旧版先写入测试作品、章纲、伏笔和阅读进度。验证只提醒不下载、后台下载不强退、点击稍后、正常退出不安装、断网重试。正式发布前可用独立测试仓库同步替换更新源与打包校验里的仓库名。
 3. 安装前保存本机暂存卡片，等同步和分析结束。备份只含工作区已保存内容，不含本机草稿。确认备份失败、签名主体不符、文件损坏均不能安装。成功后核对版本和数据，从备份恢复到新目录抽查。发布者主体变更前要用旧证书发布兼容过渡版。
 4. 发现严重问题时暂停推广，保留原始校验信息，发布更高版本号的修复版。不要直接用旧程序覆盖已经迁移过的工作区。正式放量前还要评估 Electron 版本支持状态、第三方依赖许可和安全更新计划。
 
-图标源文件在 `site/inkframe.svg`。更换后在 macOS 仓库根目录执行 `pnpm exec electron scripts/build-icons.cjs`，将生成的 1024 PNG、多尺寸 ICO 和 ICNS 一并提交。
-
-官网由 **Website** 工作流部署 `site/`，当前公网地址是 [https://asxiuxiu.github.io/inkframe/](https://asxiuxiu.github.io/inkframe/)。发布源在仓库 **Settings → Pages** 中设置为 **GitHub Actions**。
+图标源文件在 `apps/desktop/assets/inkframe.svg`。更换后在 macOS 仓库根目录执行 `pnpm exec electron scripts/build-icons.cjs`，将生成的 1024 PNG、多尺寸 ICO 和 ICNS 一并提交。

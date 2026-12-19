@@ -8,7 +8,7 @@ import { relativeTime } from '../lib/format';
 import { modifier } from '../lib/shortcut';
 import { Modal } from '../components/Modal';
 import { Icon } from './Icon';
-import mark from '../../../../site/inkframe.svg';
+import mark from '../../../desktop/assets/inkframe.svg';
 
 function Search({close}:{close:()=>void}) {
   const [text,write] = useState('');
