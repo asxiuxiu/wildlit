@@ -11,6 +11,36 @@ const base = (): DiscussionContextInput => ({
 const long = (char: string, length: number): string => char.repeat(length);
 
 describe('讨论上下文装配', () => {
+  it('没有单独选段的旧提问也按原问题继续，忽略旧版写作属性', () => {
+    const input = base();
+    input.reading = { question: '「三会转」是什么意思？' };
+    input.node = { typeLabel: '发现', question: null, title: '原文写的是「三会传」', summary: '这是客人点的曲子。', attrs: { mechanism: '按旧模板分析写法' } };
+    input.history = [{ role: 'user', content: '现实里也有吗？' }];
+    const context = assembleDiscussionContext(input);
+    expect(context.messages[0]!.content).toContain('【原问题】「三会转」是什么意思？');
+    expect(context.messages[1]).toEqual({ role: 'assistant', content: '原文写的是「三会传」\n这是客人点的曲子。' });
+    expect(context.messages[0]!.content).not.toContain('【读者选段');
+    expect(JSON.stringify(context)).not.toContain('按旧模板分析写法');
+    expect(context.system).not.toContain('三会转');
+    expect(context.system).toContain('一般背景知识');
+    expect(context.system).toContain('背景知识和推测不能标成原文');
+    expect(context.system).toContain('不替读者写结论');
+    expect(context.messages.slice(2)).toEqual(input.history);
+  });
+
+  it('选段和追问都很长时保留引文、问题和完整追问，在材料预算内标明选段截短', () => {
+    const input = base();
+    input.reading = { question: '为什么？', selection: { chapter: 1, quote: long('选', 2000) } };
+    input.history = [{ role: 'user', content: long('追', 2000) }];
+    const context = assembleDiscussionContext(input);
+    expect(context.messages[0]!.content).toContain('【读者选段 · 第 1 章】选');
+    expect(context.messages[0]!.content).toContain('（选段已截短）');
+    expect(context.messages.reduce((sum, message) => sum + message.content.length, 0)).toBeLessThanOrEqual(DISCUSSION_CONTEXT_LIMIT);
+    expect(context.stats.chars).toBeLessThanOrEqual(DISCUSSION_CONTEXT_LIMIT);
+    expect(context.stats.evidence.kept).toBe(2);
+    expect(context.messages.slice(2)).toEqual(input.history);
+  });
+
   it('材料齐全时全部带上：节点、证据、章节原文、消息', () => {
     const context = assembleDiscussionContext(base());
     expect(context.system).toContain('标题：疼痛切入');

@@ -11,7 +11,7 @@ import { useGlossary } from '../components/Glossary';
 import { back as returnFromEvidence } from '../reader/jump';
 
 /** 顶栏对象路径：每种视图都有自己的路径，不出现「未知」 */
-function sectionOf(view: View, names: { book?: string | undefined; method?: string | undefined }): string {
+function sectionOf(view: View, names: { book?: string | undefined; method?: string | undefined; answering: boolean }): string {
   switch (view.kind) {
     case 'home': return '创作首页';
     case 'book': return '书库 / ' + (names.book ?? '参考书');
@@ -19,7 +19,7 @@ function sectionOf(view: View, names: { book?: string | undefined; method?: stri
     case 'import': return '书库 / 导入参考书';
     case 'reader': return `${names.book ?? '参考书'} / 阅读`;
     case 'reslice': return `${names.book ?? '参考书'} / 章节切分`;
-    case 'analysis': return `${names.book ?? '参考书'} / 拆书分析`;
+    case 'analysis': return `${names.book ?? '参考书'} / ${names.answering ? '阅读问答' : '拆书分析'}`;
     case 'outline': return `${names.book ?? '参考书'} / 全书大纲`;
     case 'studio': return view.purpose === 'collect' ? '积累' : '构思';
     case 'plan': return '构思';
@@ -31,7 +31,7 @@ function sectionOf(view: View, names: { book?: string | undefined; method?: stri
   }
 }
 
-export function TopBar() {
+export function TopBar({ answering }: { answering: boolean }) {
   const canBack = useUi(state => state.previous.length > 0);
   const canForward = useUi(state => state.following.length > 0);
   const travel = useUi(state => state.travel);
@@ -42,7 +42,7 @@ export function TopBar() {
   const bookId = view.kind === 'book' || view.kind === 'reader' || view.kind === 'reslice' || view.kind === 'analysis' || view.kind === 'outline' ? view.bookId : null;
   const book = books.data?.find((item) => item.id === bookId);
   const method = useMethod(view.kind === 'method' || view.kind === 'method-edit' ? view.methodId : undefined);
-  const section = sectionOf(view, { book: book?.title, method: method.data?.name });
+  const section = sectionOf(view, { book: book?.title, method: method.data?.name, answering });
 
   return (
     <header className="topbar">

@@ -11,7 +11,7 @@ export function FilterBar({ graph, filters, onChange }: { graph: SemanticGraph; 
   }, [graph]);
   const reviews = useMemo(() => [...new Set(graph.nodes.map((node) => node.review))] as NodeReview[], [graph]);
   const toggle = <T,>(list: T[], value: T): T[] => (list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
-  if (graph.nodes.length === 0) return null;
+  if (graph.nodes.length === 0 || (types.length < 2 && reviews.length < 2 && !isFiltering(filters))) return null;
   return (
     <div className="filter-bar" role="toolbar" aria-label="筛选">
       {types.map(([type, info]) => (

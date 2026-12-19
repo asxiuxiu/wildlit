@@ -11,7 +11,11 @@ test('细读、亲历、质疑与重写，带入构思', async () => {
     await win.getByTestId('lens-humanity').click();
     await win.screenshot({ scale: 'css', path: join(shots, 'reading-options.png') });
     await win.getByTestId('start-run').click();
-    await win.locator('.node-card', { hasText: '听声时的迟疑' }).dispatchEvent('click');
+    await win.locator('.node-table-row', { hasText: '听声时的迟疑' }).click();
+    await expect(win.getByTestId('run-status')).toContainText('已完成');
+    await expect(win.getByRole('tablist', { name: '分析视图' })).toHaveCount(0);
+    await win.keyboard.press('2');
+    await expect(win.getByTestId('graph-canvas')).toHaveCount(0);
     await expect(win.getByTestId('node-inspector')).toContainText('另一种可能');
     await button('记下我的读法').click();
     await expect(win.locator('#note-title')).toHaveValue('');

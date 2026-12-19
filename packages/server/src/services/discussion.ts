@@ -1,6 +1,6 @@
 import type { MessageRow, Repos } from '@inkframe/db';
 import { assembleDiscussionContext, blockTextOf, extractQuotes, type DiscussionContextInput } from '@inkframe/core';
-import { ModelRefSchema, QUICK_PROMPTS, type DiscussEvent, type DiscussRequest, type MessageRef, type ModelRef, type ThreadMessage } from '@inkframe/shared';
+import { ModelRefSchema, QUICK_PROMPTS, RunScopeSchema, type DiscussEvent, type DiscussRequest, type MessageRef, type ModelRef, type ThreadMessage } from '@inkframe/shared';
 import { decryptApiKey } from '../secrets';
 import { ProviderError } from '../providers/errors';
 import { streamChat as defaultStreamChat, type StreamChat } from '../providers/stream';
@@ -38,6 +38,9 @@ const CONTEXT_RADIUS = 3;
 /** 节点、证据、证据所在段与前后段（按章分组）、历史消息 */
 export function contextInputFor(repos: Repos, nodeId: string, history: MessageRow[], hint?: string): DiscussionContextInput {
   const node = repos.nodes.get(nodeId)!;
+  const run = repos.runs.get(node.runId)!;
+  const scope = run.question ? RunScopeSchema.safeParse(JSON.parse(run.scope)).data : undefined;
+  const selection = scope?.selection;
   const graph = buildRunGraph(repos, node.runId)!;
   const view = graph.nodes.find((item) => item.id === nodeId)!;
   const evidence = graph.evidence[nodeId] ?? [];
@@ -50,12 +53,15 @@ export function contextInputFor(repos: Repos, nodeId: string, history: MessageRo
   for (const block of blocks) {
     const chapter = chapters.find((item) => block.id >= item.startBlock && block.id <= item.endBlock);
     if (!chapter) continue;
+    // 追问章节首尾的句子时，邻近段落也不能带出阅读范围外的剧情。
+    if (scope && (chapter.ordinal < scope.chapterFrom || chapter.ordinal > scope.chapterTo)) continue;
     let group = grouped.at(-1);
     if (!group || group.title !== chapter.title) { group = { title: chapter.title, paragraphs: [] }; grouped.push(group); }
     group.paragraphs.push({ label: `§${block.id - chapter.startBlock + 1}`, text: blockTextOf(text, block) });
   }
   return {
     node: { typeLabel: view.typeLabel, question: view.typeQuestion, title: view.title, summary: view.summary, attrs: view.attrs },
+    ...(run.question ? { reading: { question: run.question, ...(selection ? { selection } : {}) } } : {}),
     evidence: evidence.map((item) => ({ label: item.anchor ? `第 ${item.anchor.chapterOrdinal} 章 §${item.anchor.paragraph}` : '待定位', quote: item.quote })),
     chapters: grouped,
     history: history.map((message) => ({ role: message.role, content: message.content, interrupted: message.status === 'interrupted' })),

@@ -15,6 +15,7 @@ import { buildTimeline, type TimelineRow, type ToolCallRecord } from './timeline
 
 export interface RunDetail {
   id: string;
+  question: string | null;
   bookId: string;
   depth: RunDepth;
   status: RunStatus;
@@ -56,8 +57,13 @@ function StatusPill({ run, nodes, edges }: { run: RunDetail; nodes: number; edge
   let text: string = RUN_STATUS_LABEL[run.status];
   if (run.status === 'running' && run.paused) { glyph = '❚❚'; tone = 'muted'; text = '已暂停'; }
   else if (run.status === 'awaiting_scope') { glyph = '❚❚'; tone = 'warn'; text = '等待你确认范围'; }
-  else if (run.status === 'done') { glyph = budgetStop ? '■' : '✓'; tone = budgetStop ? 'warn' : 'ok'; text = budgetStop ? `已停止 · ${stop}` : `已完成 · ${nodes} 张卡片 ${edges} 条关系 · 用了 ${duration(run.startedAt, run.endedAt)}`; }
-  else if (run.status === 'cancelled') { glyph = '■'; tone = 'muted'; text = `已取消 · 保留 ${nodes} 张卡片`; }
+  else if (run.status === 'done') {
+    glyph = budgetStop ? '■' : '✓';
+    tone = budgetStop ? 'warn' : 'ok';
+    const result = run.question ? '回答已完成' : `已完成 · ${nodes} 张卡片${edges ? ' ' + edges + ' 条关系' : ''}`;
+    text = budgetStop ? `已停止 · ${stop}` : `${result} · 用了 ${duration(run.startedAt, run.endedAt)}`;
+  }
+  else if (run.status === 'cancelled') { glyph = '■'; tone = 'muted'; text = run.question ? '已取消提问' : `已取消 · 保留 ${nodes} 张卡片`; }
   else if (run.status === 'failed') { glyph = '✕'; tone = 'danger'; text = `失败 · ${(run.error ?? '').split(':')[0] || '未知错误'}`; }
   return <span className="run-pill" data-tone={tone} data-testid="run-status"><span aria-hidden="true">{glyph}</span>{text}</span>;
 }
@@ -69,8 +75,9 @@ interface RunDockProps {
 }
 
 export function RunDock({ run, graph, chapters }: RunDockProps) {
-  const open = useGraphUi((state) => state.dockOpen);
-  const setOpen = useGraphUi((state) => state.setDockOpen);
+  const asking = !!run?.question;
+  const open = useGraphUi((state) => asking ? state.answerDockOpen : state.dockOpen);
+  const setOpen = useGraphUi((state) => asking ? state.setAnswerDockOpen : state.setDockOpen);
   const select = useGraphUi((state) => state.select);
   const inflight = useLive((state) => state.inflight);
   const usage = useLive((state) => state.usage);
@@ -82,7 +89,7 @@ export function RunDock({ run, graph, chapters }: RunDockProps) {
   const [atBottom, setAtBottom] = useState(true);
   const listBox = useRef<HTMLDivElement>(null);
 
-  const rows = useMemo(() => buildTimeline(run?.toolCalls ?? [], inflight, graph, chapters), [run?.toolCalls, inflight, graph, chapters]);
+  const rows = useMemo(() => buildTimeline(run?.toolCalls ?? [], inflight, graph, chapters, asking), [run?.toolCalls, inflight, graph, chapters, asking]);
   const detail = rows.find((row) => row.key === picked) ?? null;
   const active = run?.status === 'running' || run?.status === 'awaiting_scope' || run?.status === 'queued';
 

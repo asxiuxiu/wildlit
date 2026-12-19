@@ -43,6 +43,7 @@ function fromDraft(fields: AttrField[], draft: AttrDraft): Record<string, unknow
 export function NodeEditor({ node, types, onDone }: NodeEditorProps) {
   const [base] = useState(node.updatedAt);
   const [type, setType] = useState(node.type);
+  const answering = node.type === 'finding';
   const [title, setTitle] = useState(node.title);
   const [summary, setSummary] = useState(node.summary);
   const [note, setNote] = useState('');
@@ -101,19 +102,20 @@ export function NodeEditor({ node, types, onDone }: NodeEditorProps) {
         if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && titleOk && summaryOk) { event.preventDefault(); void save(buildPatch(), base); }
       }}
     >
-      <label className="form-field">
+      {!answering && <label className="form-field">
         <span>类型 <span className="meta">只能在本拆法的角度里选</span></span>
         <select className="select" value={type} onChange={(event) => changeType(event.target.value)} data-testid="edit-type">
           {(types?.nodeTypes ?? [{ type: node.type, label: node.typeLabel }]).map((item) => <option key={item.type} value={item.type}>{item.label}</option>)}
         </select>
-      </label>
-      {typeDef ? <p className="editor-question"><span className="inspector-question-label">回答</span>{typeDef.question}</p> : null}
+      </label>}
+      {answering ? <p className="editor-question">{node.typeQuestion}</p>
+        : typeDef && <p className="editor-question"><span className="inspector-question-label">回答</span>{typeDef.question}</p>}
       <label className="form-field">
-        <span>标题 <span className="meta mono" data-over={!titleOk}>{title.trim().length}/{NODE_TITLE_MAX}</span></span>
+        <span>{answering ? '回答' : '标题'} <span className="meta mono" data-over={!titleOk}>{title.trim().length}/{NODE_TITLE_MAX}</span></span>
         <input className="input" value={title} onChange={(event) => setTitle(event.target.value)} aria-invalid={!titleOk} data-testid="edit-title" autoFocus />
       </label>
       <label className="form-field">
-        <span>摘要 <span className="meta mono" data-over={!summaryOk}>{summary.length}/{NODE_SUMMARY_MAX}</span></span>
+        <span>{answering ? '补充说明（选填）' : '摘要'} <span className="meta mono" data-over={!summaryOk}>{summary.length}/{NODE_SUMMARY_MAX}</span></span>
         <textarea className="textarea" rows={6} value={summary} onChange={(event) => setSummary(event.target.value)} aria-invalid={!summaryOk} data-testid="edit-summary" />
       </label>
       {fields.length > 0 ? (

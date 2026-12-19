@@ -30,11 +30,11 @@ export function createNode(ctx: ToolContext, input: CreateNodeInput): CreateNode
     };
   }
 
-  if (input.summary.length < 10 || input.summary.length > 600) {
+  if ((!nodeType.askedByReader && input.summary.length < 10) || input.summary.length > 600) {
     return {
       ok: false,
       reason: 'invalid_summary',
-      hint: 'summary 长度必须在 10-600 字之间',
+      hint: nodeType.askedByReader ? '补充说明最多 600 字' : 'summary 长度必须在 10-600 字之间',
     };
   }
 
@@ -45,6 +45,9 @@ export function createNode(ctx: ToolContext, input: CreateNodeInput): CreateNode
   const spec = LensSpecSchema.parse(JSON.parse(lens.spec));
   if (!spec.nodeTypes.includes(input.type)) {
     return { ok: false, reason: 'invalid_node_type', hint: '该节点类型不属于当前镜头' };
+  }
+  if (nodeType.askedByReader && ctx.repos.nodes.listByRun(ctx.runId).length) {
+    return { ok: false, reason: 'already_answered', hint: '回答已保存，请直接调用 conclude 结束。' };
   }
   if (spec.evidencePolicy === 'required' && input.evidence.length === 0) {
     return {

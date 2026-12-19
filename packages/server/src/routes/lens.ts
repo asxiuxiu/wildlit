@@ -42,7 +42,9 @@ export function registerLensRoutes(router: Router, ctx: AppContext): void {
     return {
       nodeTypes: spec.nodeTypes.flatMap((type) => {
         const def = getNodeType(type);
-        return def ? [{ type, label: def.label, question: def.question, fields: describeFields(def.attrsSchema) }] : [];
+        if (!def) return [];
+        const fields = def.askedByReader && spec.version >= 2 ? [] : describeFields(def.attrsSchema);
+        return [{ type, label: def.label, question: def.question, fields }];
       }),
       relationTypes: [...spec.relationTypes, ...STRUCTURAL_RELATIONS.filter((type) => !spec.relationTypes.includes(type))].flatMap((type) => {
         const def = getRelationType(type);

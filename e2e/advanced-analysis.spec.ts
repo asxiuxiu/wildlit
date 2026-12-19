@@ -27,6 +27,8 @@ test('时代感语料、可读关系、构思版本及分段全书大纲', async
     await expect(workspace.getByRole('searchbox')).toHaveValue('骨笼');
     await win.getByTestId('book-tab-runs').click();
     await win.getByTestId('view-tab-2').click();
+    await expect(win.getByTestId('view-tab-2')).toContainText('图谱');
+    await expect(win.getByTestId('view-tab-1')).toHaveCount(0);
     const edge = win.locator('.react-flow__edge').first();
     await expect(edge).toBeAttached();
     await edge.locator('.react-flow__edge-interaction').dispatchEvent('click');

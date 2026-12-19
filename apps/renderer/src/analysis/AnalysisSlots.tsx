@@ -11,7 +11,7 @@ export function AnalysisInspector() {
   const run = useRunDetail(runId);
   const { toggle } = usePanelToggle('inspector');
   const scope = run.data ? { from: run.data.scope.chapterFrom, to: run.data.scope.chapterTo } : null;
-  return <NodeInspector graph={graph.data} model={run.data?.modelRef ?? null} lensId={run.data?.lensId} scope={scope} loading={runId !== undefined && graph.isLoading} onCollapse={toggle} />;
+  return <NodeInspector answering={!!run.data?.question} graph={graph.data} model={run.data?.modelRef ?? null} lensId={run.data?.lensId} scope={scope} loading={runId !== undefined && graph.isLoading} onCollapse={toggle} />;
 }
 
 /** 工作台底部：运行坞 */

@@ -119,6 +119,30 @@ const graphOf = async (context: Context) => (await context.call<RunGraphResponse
 const nodeOf = async (context: Context, id: string): Promise<GraphNode> => (await graphOf(context)).nodes.find((node) => node.id === id)!;
 
 describe('讨论', () => {
+  it('从阅读问答继续追问，带上原问题和选段，章末证据不带出下一章', async () => {
+    const context = await setup();
+    const { repos, bookId } = context;
+    await context.call('POST', '/v1/lens/seed-builtins');
+    const lens = repos.lens.getByKey('ask', 2)!;
+    const scope = { bookId, chapterFrom: 1, chapterTo: 1, selection: { chapter: 1, quote: '远处传来骨笼的轻响' } };
+    const run = repos.runs.insert({ bookId, lensId: lens.id, lensVersion: lens.version, scope: JSON.stringify(scope), modelRef: '{}', question: '骨笼是什么？' });
+    const node = repos.nodes.insert({ runId: run.id, bookId, type: 'finding', title: '远处发出声音的东西', summary: '这段文字没有交代它的具体形状。', attrs: '{}' });
+    const { located } = locateInBook(repos, bookId, context.quote(1, 14), {});
+    repos.evidence.insert({ nodeId: node.id, ...located!, status: 'resolved' });
+    repos.runs.update(run.id, { status: 'done' });
+
+    const events = await discuss(context, node.id, { message: '怎么知道它在响？' });
+    expect(events.at(-1)).toMatchObject({ t: 'done' });
+    const sent = context.model.bodies[0]!.messages;
+    expect(sent[0]!.content).not.toContain(scope.selection.quote);
+    expect(sent[1]!.content).toContain('【原问题】骨笼是什么？');
+    expect(sent[1]!.content).toContain('【读者选段 · 第 1 章】远处传来骨笼的轻响');
+    expect(sent[1]!.content).toContain(context.quote(1, 14));
+    expect(sent[1]!.content).not.toContain('第2章 骨笼');
+    expect(sent[2]).toEqual({ role: 'assistant', content: `${node.title}\n${node.summary}` });
+    expect(sent.at(-1)).toEqual({ role: 'user', content: '怎么知道它在响？' });
+  });
+
   it('讨论 → 结论 → 节点显示「我」：三表各自只有自己的写入，讨论不改节点（G6 回归）', async () => {
     const context = await setup();
     const before = fingerprint(context.repos);
@@ -320,6 +344,26 @@ describe('失效提示', () => {
     await context.call('POST', `/v1/nodes/${middle}/ack-fresh`);
     const next = await graphOf(context);
     expect(next.nodes.find((item) => item.id === top)!.validity).toBe('potentially_stale');
+  });
+
+  it('自由提问重查保留问题和范围内选段，新版编辑不显示旧写法字段', async () => {
+    const context = await setup();
+    const { repos, bookId } = context;
+    await context.call('POST', '/v1/lens/seed-builtins');
+    const lens = repos.lens.getByKey('ask', 2)!;
+    const types = await context.call('GET', '/v1/lens/ask/2/types');
+    expect(types.data).toMatchObject({ nodeTypes: [{ type: 'finding', fields: [] }] });
+    const scope = { bookId, chapterFrom: 1, chapterTo: 1, selection: { chapter: 1, quote: '骨笼' } };
+    const question = '这个词是什么意思？';
+    const run = repos.runs.insert({ bookId, lensId: lens.id, lensVersion: lens.version, scope: JSON.stringify(scope), modelRef: '{}', question });
+    const node = repos.nodes.insert({ runId: run.id, bookId, type: 'finding', title: '骨笼是声响的来源', summary: '原文没有进一步解释它的形状。', attrs: '{}' });
+    repos.runs.update(run.id, { status: 'done' });
+    const started = await context.call<{ runId: string }>('POST', `/v1/nodes/${node.id}/recheck`, { chapterFrom: 1, chapterTo: 1 });
+    expect(started.status).toBe(200);
+    const recheck = repos.runs.get(started.data.runId)!;
+    expect(recheck).toMatchObject({ targetNodeId: node.id, question });
+    expect(JSON.parse(recheck.scope)).toEqual(scope);
+    await context.call('POST', `/v1/runs/${recheck.id}/cancel`);
   });
 
   it('重新检查：以节点为目标发起局部运行，范围受镜头上限约束', async () => {

@@ -27,6 +27,16 @@ const SCRIPT: Call[] = [
   { name: 'conclude', input: () => ({ summary: '以身体感知切入，用不停的计数把期待推到章末。' }) },
 ];
 
+const ASK: Call[] = [
+  { name: 'read_blocks', input: () => ({ chapter: 1, from: 1, to: 40 }) },
+  { name: 'create_node', input: () => ({
+    title: '骨笼是远处发出轻响的东西',
+    summary: '他醒来时只听见一下一下的响声，像有人在数数。这一段没有写出骨笼的样子，也没说里面装着什么。仅凭这个名字，还不能确定它是不是用骨头做的笼子。',
+    evidence: [{ quote: `远处传来骨笼的轻响，一下，又一下，${q(1, 3)}` }],
+  }) },
+  { name: 'conclude', input: () => ({ summary: '这一段只交代了骨笼的声音。' }) },
+];
+
 const HUMANITY: Call[] = [
   { name: 'list_chapters', input: () => ({}) },
   { name: 'read_blocks', input: () => ({ chapter: 1, from: 1, to: 40 }) },
@@ -127,6 +137,8 @@ export async function startFakeModel(stepDelayMs = 350, streamDelayMs = 90): Pro
           ? [JSON.stringify({ sentence: 2, prompt: 1 })]
           : system.includes('局部剧情阶段')
           ? [JSON.stringify({ title: '夜行的压力上升', summary: '前两章把远处的声响逐步带到人物面前。', turningPoints: [{ kind: '加压', finding: '第一章建立威胁，第二章声响进一步逼近。', chapters: [1, 2] }], openQuestions: ['后文何时兑现期待？'] })]
+          : system.includes('接着读者的原问题')
+          ? ['还有声音的节奏。', `原文说 [[远处传来骨笼的轻响，一下，又一下，${q(1, 3)}]]。`, '“像”表明这是听者的感觉，还不能断定真有人在数。']
           : [...DISCUSS_REPLY];
         const timer = setInterval(() => {
           const piece = pieces.shift();
@@ -153,6 +165,7 @@ export async function startFakeModel(stepDelayMs = 350, streamDelayMs = 90): Pro
       const range = messages.find((message) => typeof message.content === 'string' && message.content.includes('本次范围'))?.content;
       const chapters = typeof range === 'string' ? /第 (\d+)–(\d+) 章/.exec(range) : null;
       const script = typeof lens === 'string' && lens.startsWith('镜头：章纲速览') && chapters ? outlineScript(Number(chapters[1]), Number(chapters[2]))
+        : typeof lens === 'string' && lens.startsWith('镜头：自由提问') ? ASK
         : typeof lens === 'string' && lens.startsWith('镜头：时代感与语料') ? ATMOSPHERE : typeof lens === 'string' && lens.startsWith('镜头：人性与关系') ? HUMANITY : SCRIPT;
       const call = script[Math.min(step, script.length - 1)]!;
       setTimeout(() => {

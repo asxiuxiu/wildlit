@@ -14,10 +14,21 @@ export type RunStatus = z.infer<typeof RunStatusSchema>;
 export const DeleteRunResponseSchema = z.object({ runId: z.string() });
 export type DeleteRunResponse = z.infer<typeof DeleteRunResponseSchema>;
 
+/** 自由提问时单独保留选段，读者可以随时重写问题。选段只提供语境，证据仍须在原文中定位。 */
+export const ASK_QUOTE_MAX = 2000;
+export const RunSelectionSchema = z.object({
+  chapter: z.number().int().positive(),
+  /** 章内起始段号，和 read_blocks 的 from 使用同一套编号。 */
+  paragraph: z.number().int().positive().optional(),
+  quote: z.string().trim().min(1).max(ASK_QUOTE_MAX),
+});
+export type RunSelection = z.infer<typeof RunSelectionSchema>;
+
 export const RunScopeSchema = z.object({
   bookId: z.string(),
   chapterFrom: z.number().int().positive(),
   chapterTo: z.number().int().positive(),
+  selection: RunSelectionSchema.optional(),
 });
 export type RunScope = z.infer<typeof RunScopeSchema>;
 

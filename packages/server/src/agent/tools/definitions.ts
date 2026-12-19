@@ -1,10 +1,12 @@
 import type { ZodIssue, ZodType } from 'zod';
+import type { RunDepth } from '@inkframe/shared';
 import {
   ToolNameSchema,
   ListChaptersInputSchema,
   ReadBlocksInputSchema,
   SearchBookInputSchema,
   CreateNodeInputSchema,
+  ReadingAnswerInputSchema,
   CreateEdgeInputSchema,
   RequestScopeExpandInputSchema,
   ConcludeInputSchema,
@@ -28,7 +30,7 @@ const DESCRIPTIONS = {
   create_node: '用镜头规定的类型创建一个带逐字证据的节点。先阅读足够上下文，再填写该类型规定的 attrs；证据必须完整、不少于 12 字。',
   create_edge: '连接已创建的节点，from 和 to 使用 create_node 返回的 nodeId；关系类型必须属于当前镜头。',
   request_scope_expand: '申请读取额外章节。会暂停并等待用户决定，不能先读取范围外原文。',
-  conclude: '只有在满足当前镜头的节点类型与数量要求、必要关系已创建后才调用，以一句话总结本次发现。',
+  conclude: '满足当前镜头的节点类型与数量要求后调用，以一句话总结本次发现。没有直接依据时无需建立关系。',
 };
 
 interface SchemaDef {
@@ -116,6 +118,16 @@ export const toolDefinitions: ToolDefinition[] = Object.entries(toolInputSchemas
   inputSchema: fieldJsonSchema(schema),
 }));
 
+export function answerToolDefinitions(depth: RunDepth): ToolDefinition[] {
+  const tools = [
+    { name: 'read_blocks', description: '按 chapter 章序号读取原文，默认从章首读 100 段。用 nextFrom 作为下一次的 from 续读。', inputSchema: fieldJsonSchema(ReadBlocksInputSchema) },
+    { name: 'create_node', description: '一次保存完整回答。title 是直接回答问题的第一句话，必要时才用 summary 补充新信息。evidence 是能核对的原文引句。', inputSchema: fieldJsonSchema(ReadingAnswerInputSchema) },
+    { name: 'conclude', description: '回答保存成功后，用一句话概括答案并结束。', inputSchema: fieldJsonSchema(ConcludeInputSchema) },
+  ];
+  if (depth === 'deep') tools.push({ name: 'request_scope_expand', description: DESCRIPTIONS.request_scope_expand, inputSchema: fieldJsonSchema(RequestScopeExpandInputSchema) });
+  return tools;
+}
+
 export type ParsedToolInput = { ok: true; input: unknown } | { ok: false; error: { code: string; message: string } };
 
 /** 把参数校验错误写成模型能照着改的中文说明 */
@@ -130,15 +142,16 @@ function explainIssue(issue: ZodIssue, value: unknown): string {
   return `${path}: ${issue.message}`;
 }
 
-export function parseToolInput(name: string, rawArguments: string | undefined, input: unknown): ParsedToolInput {
+export function parseToolInput(name: string, rawArguments: string | undefined, input: unknown, answering = false): ParsedToolInput {
   if (!ToolNameSchema.safeParse(name).success) return { ok: false, error: { code: 'UNKNOWN_TOOL', message: `未知工具：${name}` } };
-  const schema = toolInputSchemas[name as keyof typeof toolInputSchemas];
+  const saveAnswer = answering && name === 'create_node';
+  const schema = saveAnswer ? ReadingAnswerInputSchema : toolInputSchemas[name as keyof typeof toolInputSchemas];
   let value = input;
   if (rawArguments !== undefined) {
     try {
       value = JSON.parse(rawArguments || '{}');
     } catch {
-      return { ok: false, error: { code: 'INVALID_JSON', message: '工具参数不是有效的 JSON，可能是输出过长被截断。只重发这一个调用，并缩短 summary 与 attrs 的文字，证据每条一句' } };
+      return { ok: false, error: { code: 'INVALID_JSON', message: '工具参数不是有效的 JSON，可能是输出过长被截断。只重发这一个调用，并缩短文字，证据每条一句' } };
     }
   }
   const parsed = schema.safeParse(value);
@@ -154,7 +167,7 @@ export function parseToolInput(name: string, rawArguments: string | undefined, i
       },
     };
   }
-  return { ok: true, input: parsed.data };
+  return { ok: true, input: saveAnswer ? { summary: '', ...parsed.data, type: 'finding', attrs: {} } : parsed.data };
 }
 
 export function isToolInputError(result: ParsedToolInput): result is { ok: false; error: { code: string; message: string } } {

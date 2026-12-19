@@ -10,11 +10,11 @@ import { isSecretError, secretUnreadableMessage } from '../../services/modelFail
 import { addChars, addStep, addTokens, checkBudget, createBudget, getUsage, type BudgetState } from './budget';
 import { createScope, expandScope, type ScopeState } from './scope';
 import { RunJournal } from './journal';
-import { ANGLE_LIMIT, buildFullPrompt, type RecheckTarget } from './prompt';
+import { ANGLE_LIMIT, buildFullPrompt, isReaderQuestion, type RecheckTarget } from './prompt';
 import type { ToolContext } from '../tools/context';
 import { ToolError } from '../tools/context';
 import { toolRegistry } from '../tools/registry';
-import { parseToolInput, toolDefinitions } from '../tools/definitions';
+import { answerToolDefinitions, parseToolInput, toolDefinitions } from '../tools/definitions';
 import { randomUUID } from 'node:crypto';
 
 export interface HarnessOptions {
@@ -178,21 +178,24 @@ export function failInterruptedRuns(repos: Repos, idleMs = 10 * 60_000): number 
 function withProgress(result: unknown, nodes: Array<{ id: string; type: string; title: string; attrs: string }>, lens: LensSpec, depth: RunDepth): unknown {
   const counts: Record<string, number> = {};
   for (const node of nodes) counts[node.type] = (counts[node.type] ?? 0) + 1;
-  const missing = lens.nodeTypes.filter((type) => !counts[type]);
+  const missing = lens.outputContract.requireEachNodeType ? lens.nodeTypes.filter(type => !counts[type]) : [];
+  if (isReaderQuestion(lens)) {
+    return { ...(result as object), progress: { created: counts, missing }, note: '回答已保存，请直接调用 conclude 结束。' };
+  }
   const latest = nodes.at(-1);
   // 带 chapter 字段的类型（章末钩子、章纲、场景）按章计数：不同章各一个是预期，同章重复才提醒
   const chapterOf = (attrs: string): unknown => { try { return (JSON.parse(attrs) as { chapter?: unknown }).chapter; } catch { return undefined; } };
   const latestChapter = latest ? chapterOf(latest.attrs) : undefined;
   const same = latest ? nodes.filter((node) => node.type === latest.type && (latestChapter === undefined || chapterOf(node.attrs) === latestChapter)).length : 0;
-  // 读者提问的类型按问题的方面数，不按角度上限提醒
-  const asked = latest ? getNodeType(latest.type)?.askedByReader === true : false;
   const limit = latest?.type === 'language_example' ? (depth === 'deep' ? 8 : 5)
     : latest?.type === 'atmosphere_mechanism' ? (depth === 'deep' ? 3 : 2)
       : (latest ? getNodeType(latest.type)?.perChapter?.[depth] : undefined) ?? ANGLE_LIMIT[depth];
-  const repeated = latest && same > limit && !asked
+  const repeated = latest && same > limit
     ? `本次运行已有 ${same} 个 ${latest.type} 节点${latestChapter !== undefined ? `（第 ${String(latestChapter)} 章）` : ''}，超过${depth === 'deep' ? '深入' : '快速'}分析每个角度 ${limit} 个的约定。只有在它们说明的是不同机制时才保留，不要再建同类节点。`
     : '';
-  const next = missing.length > 0 ? `尚缺类型：${missing.join('、')}。` : '镜头要求的类型已齐，可以连接关系后 conclude。';
+  const next = missing.length > 0
+    ? `尚缺类型：${missing.join('、')}。`
+    : `${lens.relationTypes.length ? '只在原文能说明直接关系时连线。' : ''}满足输出要求即可 conclude。`;
   // 列出已建节点（含 id），避免批量调用部分失败后重发成功的，也让 create_edge 用真实 id
   const built = nodes.map((node) => `${node.id} ${node.type}「${node.title.slice(0, 16)}」`).join('、');
   return { ...(result as object), progress: { created: counts, missing }, note: `${repeated}已建：${built}。${next}` };
@@ -244,9 +247,11 @@ export async function runHarness(options: HarnessOptions): Promise<void> {
   if (existing) return;
   const depth: RunDepth = options.depth ?? repos.runs.get(runId)?.depth ?? 'quick';
   const target = options.target ?? recheckTargetOf(repos, runId);
-  // 重新检查只要求目标角度的一个节点
-  const lens: LensSpec = target
-    ? { ...options.lens, nodeTypes: [target.type], outputContract: { minNodes: 1, requireEachNodeType: true } }
+  // 旧库的 ask:1 仍声明 minNodes=2。新提问和重查都只生成一份回答，不改历史拆法和结果。
+  const answering = isReaderQuestion(options.lens);
+  const tools = answering ? answerToolDefinitions(depth) : toolDefinitions;
+  const lens: LensSpec = target || answering
+    ? { ...options.lens, nodeTypes: target ? [target.type] : options.lens.nodeTypes, outputContract: { minNodes: 1, requireEachNodeType: true } }
     : options.lens;
   const budgetState = createBudget(budget);
   const scopeState = createScope(repos, scope);
@@ -277,7 +282,7 @@ export async function runHarness(options: HarnessOptions): Promise<void> {
   try {
     const totalChars = chapterChars(repos, bookId, Array.from(scopeState.allowedChapters));
     const question = options.question ?? repos.runs.get(runId)?.question ?? undefined;
-    const prompt = buildFullPrompt({ lens, bookTitle, chapterFrom: scope.chapterFrom, chapterTo: scope.chapterTo, totalChars, depth, ...(target ? { target } : {}), ...(question ? { question } : {}) });
+    const prompt = buildFullPrompt({ lens, bookTitle, chapterFrom: scope.chapterFrom, chapterTo: scope.chapterTo, totalChars, depth, target, question, selection: scope.selection });
     const messages: ChatMessage[] = [...prompt.messages];
     const provider = options.provider ?? await (async () => {
       const source = repos.sources.get(model.sourceId);
@@ -306,7 +311,7 @@ export async function runHarness(options: HarnessOptions): Promise<void> {
         model: model.modelId,
         system: prompt.system,
         messages,
-        tools: toolDefinitions,
+        tools,
         maxTokens,
         signal: abortController.signal,
       });
@@ -324,9 +329,11 @@ export async function runHarness(options: HarnessOptions): Promise<void> {
       exhaustedTurn = !assistantContent.length && response.usage.tokensOut >= maxTokens;
       if (!response.toolCalls.length) {
         if (++emptyTurns >= 3) throw new ProviderError('BAD_RESPONSE', false, '模型连续三轮没有执行分析，请重试或切换模型。');
-        messages.push({ role: 'user', content: exhaustedTurn
-          ? '上一轮耗尽了输出额度。请缩小到一个角度，立即调用一次工具。已有证据就先创建一个节点，不要一次规划整张图。'
-          : '你没有调用工具。请继续阅读、创建符合镜头要求的节点，完成后调用 conclude。不要只用文字描述。' });
+        messages.push({ role: 'user', content: answering
+          ? '请调用工具。用 read_blocks 核对原文后用 create_node 保存回答。若已保存，直接调用 conclude。'
+          : exhaustedTurn
+            ? '上一轮耗尽了输出额度。请缩小到一个角度，立即调用一次工具。已有证据就先创建一个节点，不要一次规划整张图。'
+            : '你没有调用工具。请继续阅读、创建符合镜头要求的节点，完成后调用 conclude。不要只用文字描述。' });
         continue;
       }
       emptyTurns = 0;
@@ -343,7 +350,10 @@ export async function runHarness(options: HarnessOptions): Promise<void> {
         let ok = true;
         let errorText: string | undefined;
         try {
-          const parsed = parseToolInput(call.name, call.rawArguments, call.input);
+          if (!tools.some(tool => tool.name === call.name)) {
+            throw new ToolError('UNKNOWN_TOOL', `本次只能调用 ${tools.map(tool => tool.name).join('、')}。`);
+          }
+          const parsed = parseToolInput(call.name, call.rawArguments, call.input, answering);
           if (!parsed.ok) {
             result = { ok: false, reason: parsed.error.code, hint: parsed.error.message };
             errorText = parsed.error.message;
@@ -398,7 +408,9 @@ export async function runHarness(options: HarnessOptions): Promise<void> {
               const missingTypes = lens.nodeTypes.filter((type) => !nodes.some((node) => node.type === type));
               const missingCount = Math.max(0, lens.outputContract.minNodes - nodes.length);
               if (lens.outputContract.requireEachNodeType && missingTypes.length > 0) {
-                result = { ok: false, reason: 'incomplete_output', hint: `尚缺节点类型：${missingTypes.join('、')}。请阅读相关原文并创建带证据的节点后再 conclude。` };
+                result = { ok: false, reason: 'incomplete_output', hint: answering
+                  ? '尚未保存回答。请先用 read_blocks 核对原文，再用 create_node 保存回答和引文。'
+                  : `尚缺节点类型：${missingTypes.join('、')}。请阅读相关原文并创建带证据的节点后再 conclude。` };
                 ok = false;
                 errorText = (result as { hint: string }).hint;
               } else if (missingCount > 0) {
@@ -452,11 +464,17 @@ export async function startRun(repos: Repos, input: { bookId: string; lensKey: s
   if (!lens) throw new Error('LENS_NOT_FOUND');
   if (!repos.sources.get(input.model.sourceId)) throw new Error('SOURCE_NOT_FOUND');
   const spec = LensSpecSchema.parse(JSON.parse(lens.spec));
-  const needsQuestion = spec.nodeTypes.some((type) => getNodeType(type)?.askedByReader);
+  const needsQuestion = isReaderQuestion(spec);
   const question = input.question?.trim();
   if (needsQuestion && !question) throw new Error('QUESTION_REQUIRED');
   if (input.scope.bookId !== input.bookId || input.scope.chapterFrom > input.scope.chapterTo) throw new Error('INVALID_SCOPE');
+  const { selection, chapterFrom, chapterTo } = input.scope;
+  if (selection && (!needsQuestion || selection.chapter < chapterFrom || selection.chapter > chapterTo)) throw new Error('INVALID_SCOPE');
   const chapters = repos.chapters.list(input.bookId);
+  if (selection?.paragraph) {
+    const chapter = chapters.find(item => item.ordinal === selection.chapter);
+    if (!chapter || selection.paragraph > chapter.endBlock - chapter.startBlock + 1) throw new Error('INVALID_SCOPE');
+  }
   if (!chapters.some((chapter) => chapter.ordinal === input.scope.chapterFrom) || !chapters.some((chapter) => chapter.ordinal === input.scope.chapterTo)) throw new Error('INVALID_SCOPE');
   const run = repos.runs.insert({ bookId: input.bookId, lensId: lens.id, lensVersion: lens.version, scope: JSON.stringify(input.scope), modelRef: JSON.stringify(input.model), depth: input.depth ?? 'quick', ...(input.targetNodeId ? { targetNodeId: input.targetNodeId } : {}), ...(needsQuestion && question ? { question } : {}) });
   setImmediate(() => void runHarness({

@@ -89,12 +89,13 @@ export type SceneAttrs = z.infer<typeof SceneAttrsSchema>;
 
 export const FindingConfidenceSchema = z.enum(['low', 'medium', 'high']);
 
+/** 旧版自由提问的四个字段留给历史记录编辑。新回答只保存标题、正文和引文。 */
 export const FindingAttrsSchema = z.object({
   mechanism: z.string(),
   condition: z.string(),
   uncertainty: z.string(),
   confidence: FindingConfidenceSchema,
-});
+}).partial();
 export type FindingAttrs = z.infer<typeof FindingAttrsSchema>;
 
 const AtmosphereMechanismAttrsSchema = z.object({
@@ -273,10 +274,10 @@ export const NODE_TYPE_REGISTRY: Record<string, NodeTypeDef> = {
   },
   finding: {
     type: 'finding',
-    label: '发现',
+    label: '回答',
     attrsSchema: FindingAttrsSchema,
     question: '读者提出的问题',
-    guide: '每个节点回答读者问题的一个方面，标题是一句判断。mechanism 写作者具体怎么做；condition 写它在这里为什么成立（人物处境、信息差、节奏位置等）；uncertainty 写哪里还拿不准、可能有别的解释，拿得准就写「无」；confidence 只能取 low / medium / high。',
+    guide: '先用一句话直接回答，再按需解释。核对原文中的字词、指代和人物说法。只在读者问到写法时讨论写法。',
     askedByReader: true,
   },
   atmosphere_mechanism: {

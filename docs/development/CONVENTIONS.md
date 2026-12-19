@@ -29,7 +29,7 @@
 | G9 | 不为「以后可能用到」提前建通用插件或脚本系统 | LENS-085 |
 | G10 | 不用全屏转圈或居中转圈代替骨架 | 交互契约 |
 | G11 | 不得对正文表执行 UPDATE | DEC-003 |
-| G12 | 拆书分析不得由检索、词频、正则或打分公式判定；结论只来自 Agent 读原文、引证据、建节点 | 3.9 |
+| G12 | 书中判断由 Agent 阅读原文并给出证据，不能靠检索、词频、正则或打分公式判定。问答补充书外常识时须标明边界 | 3.9 |
 
 
 ## 三、实现要点
@@ -44,7 +44,8 @@
 ### 拆书 Agent
 
 - 镜头 = 一组节点类型（角度）+ 关系类型 + 练习设置。节点类型在 `core/src/lens/nodeTypes.ts` 声明问题、阅读指引、attrs 结构；按章计数的类型声明 `perChapter`，回答读者问题的类型声明 `askedByReader`。新增镜头只加 JSON 与类型，不改 harness。
-- 内置镜头：黄金三章、章纲与场景、自由提问（`core/src/lens/builtins/`）。自由提问的问题存在 `run.question`，检查器里「回答 …」显示读者自己的问题。
+- 自由提问（`ask:2`）将问题存入 `run.question`，选段、章节与可用的章内起始段号存入 `run.scope.selection`。段号与 `read_blocks` 一致，从 1 开始且计入空行。先核对原文，再以一个 `finding` 保存回答和 1–2 条引文。首句能答清时可省略 `summary`。不生成写作属性或关系，旧版 `ask:1` 的结果、属性与讨论保留。
+- 按拆法分析时，只提示缺少的必需角度，允许零条关系。可用视图由完整结果决定，筛选不改变视图集合。见[交互规范 §4.4](../design/INTERACTION_SPEC.md#44-分析证据与返回)。
 - 证据不成立就不建节点；引文由 harness 在已读范围内逐字定位。
 - 「包含」是唯一参与失效计算的关系，不进拆书提示词，只由用户添加；失效只向上传播一层，用户逐层确认。
 - 事件先落库再转发，SSE 可续传；本地服务启动时把 10 分钟无活动的运行标为失败并保留节点。
@@ -83,6 +84,6 @@
 - **升级保护**：启动时有待执行的迁移且不是新库，先自动备份（文件名带 `pre-migrate-vN`，留最近 5 份），备份失败就不迁移；数据版本比应用认识的高（装回了旧版本），不打开数据库，进入维护页提示升级（`WORKSPACE_TOO_NEW`）。
 - **Windows 上强杀后 API Key 解不开**：Chromium 的 Local State 主密钥首次加密后约 10 秒才写盘。保存 Key 时要等主密钥落盘再回复（`apps/desktop/src/main.ts`）。e2e 整轮只预热一次主密钥（`e2e/globalSetup.ts`）。
 - **禁用端口**：本机动态端口从 1024 起，`listen(0)` 可能分到 10080 等 Fetch 规范的 bad port，Node fetch 与 Chromium 都会拒绝。本地服务与测试都用 `listenLocal` 重抽（`packages/server/src/listen.ts`）。
-- **elkjs 0.12 的 partitioning 不生效**：场景流程用不可见的章节「闸门」节点约束列顺序。
+- **elkjs 0.12 的 partitioning 不生效**。图谱用不可见的章节「闸门」节点约束列顺序。
 - **Electron 拉起 core 用系统 node**：打包前需要 `@electron/rebuild` 让 `better-sqlite3` 对齐 Electron ABI。
 - **推理模型的输出上限包含思考**：讨论 4000、反馈 8000 token；推理时界面显示「正在思考…」。

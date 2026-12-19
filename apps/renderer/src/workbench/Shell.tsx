@@ -20,11 +20,11 @@ interface ShellProps {
   /** 内容区底部的运行坞 */
   dock?: ReactNode;
   /** 不同工作台的面板宽度分别记忆 */
-  layout?: 'reader' | 'analysis' | 'method';
+  layout?: 'reader' | 'analysis' | 'answer' | 'method';
 }
 
-const SIDEBAR_LABEL = { analysis: '分析索引', reader: '章节目录', method: '方法筛选' } as const;
-const INSPECTOR_LABEL = { analysis: '卡片详情', reader: '阅读排版', method: 'AI 建议' } as const;
+const SIDEBAR_LABEL = { analysis: '分析索引', answer: '分析索引', reader: '章节目录', method: '方法筛选' } as const;
+const INSPECTOR_LABEL = { analysis: '卡片详情', answer: '回答详情', reader: '阅读排版', method: 'AI 建议' } as const;
 
 function drawerControls(dialog: HTMLElement) {
   return Array.from(dialog.querySelectorAll<HTMLElement>('button, input, textarea, select, a[href], summary, [tabindex]'))
@@ -102,7 +102,7 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
       inspectorRef.current?.collapse();
       focusReveal('inspector');
     } else inspectorRef.current?.expand();
-  }, [inspectorCollapsed]);
+  }, [inspectorCollapsed, hasInspector]);
 
   useEffect(() => {
     // 窄屏自动收起的面板，回到宽屏时再展开；用户自己收起的保持收起
@@ -197,7 +197,7 @@ export function Shell({ children, sidebar, inspector, dock, layout = 'reader' }:
 
   return (
     <div className="shell" data-page={page} data-platform={window.inkframe?.platform}>
-      <TopBar />
+      <TopBar answering={layout === 'answer'} />
       <div className="shell-body" onClick={(event) => {
         const target = event.target as HTMLElement;
         if (compact && target.closest('.reader-panel-toggle, [data-drawer="sidebar"]')) toggleDrawer('sidebar');

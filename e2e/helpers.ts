@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { _electron as electron, expect, type ElectronApplication, type Page } from '@playwright/test';
@@ -10,6 +10,12 @@ export const repoRoot = resolve(__dirname, '..');
 const mainPath = join(repoRoot, 'apps', 'desktop', 'dist', 'main.js');
 export const fixture = join(repoRoot, 'fixtures', 'synthetic', 'utf8-5ch.txt');
 export const shots = join(repoRoot, 'e2e', '.artifacts', 'shots');
+
+/** Electron 缩放后 page.screenshot 只截到左上角，改为截取整窗。 */
+export async function captureWindow(app: ElectronApplication, file: string): Promise<void> {
+  const data = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0]!.webContents.capturePage()).toPNG().toString('base64'));
+  writeFileSync(file, Buffer.from(data, 'base64'));
+}
 
 export function launch(dataDir: string, env: Record<string, string> = {}): Promise<ElectronApplication> {
   return electron.launch({

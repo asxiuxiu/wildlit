@@ -122,6 +122,7 @@
 .library-run-head { border-top: 1px solid var(--if-border); padding-block: 12px 8px; }
 .library-run-head .btn-text { font-size: 12px; }
 .recent-book {
+  overflow-wrap: anywhere;
   display: flex;
   width: 100%;
   align-items: center;

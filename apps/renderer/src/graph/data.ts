@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import type { ViewState, ViewStateResponse } from '@inkframe/shared';
 import { api } from '../lib/api';
 import { queryClient } from '../lib/queryClient';
@@ -29,7 +29,6 @@ export function useRunDetail(runId: string | undefined) {
     queryKey: ['run', runId],
     queryFn: () => api.getRun(runId!),
     enabled: runId !== undefined,
-    placeholderData: runId ? keepPreviousData : undefined,
     // 暂停、范围确认没有独立事件，运行中低频轮询状态
     refetchInterval: (query) => (query.state.data && ACTIVE.has(query.state.data.status) ? 2500 : false),
   });

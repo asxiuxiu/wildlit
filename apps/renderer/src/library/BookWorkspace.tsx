@@ -4,7 +4,7 @@ import { emptyFilters, type UndoToken } from '@inkframe/shared';
 import { back } from '../reader/jump';
 import { StartRunDialog } from '../analysis/StartRunDialog';
 import { useBook, useBookRuns } from '../graph/data';
-import { RUN_STATUS_LABEL, shortDateTime } from '../graph/labels';
+import { RUN_STATUS_LABEL, selectionPreview, shortDateTime } from '../graph/labels';
 import { viewScroll } from '../graph/scroll';
 import { useGraphUi, type InspectorTab } from '../graph/state';
 import { api } from '../lib/api';
@@ -139,6 +139,7 @@ export function BookPage({ view }: { view: BookView }) {
       {!matching.length && <p>{chapter ? '本章还没有分析。可以查看全书，或从这一章开始。' : '这本书还没有分析。'}</p>}
       {matching.map(r => <button type="button" className="book-index-item" key={r.id} onClick={() => openRun(bookId, r.id)}>
         <b>{r.question || lenses.data?.find(l => l.id === r.lensId)?.name || '拆书分析'}</b>
+        {r.scope.selection && <span className="book-index-quote">{selectionPreview(r.scope.selection)}</span>}
         <span className="meta">第 {r.scope.chapterFrom}–{r.scope.chapterTo} 章 · {RUN_STATUS_LABEL[r.status]} · {shortDateTime(r.startedAt)}</span>
       </button>)}
     </section>}

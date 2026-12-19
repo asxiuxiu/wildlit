@@ -18,6 +18,7 @@ export function LanguageExamples({ bookId, runId, graph, initialScrollTop, onOpe
   const [query, setQuery] = useState(() => sessionStorage.getItem(key) ?? '');
   const [category, setCategory] = useState(() => sessionStorage.getItem(`${key}:category`) ?? '');
   const scroll = useRef<HTMLDivElement>(null);
+  const chapter = useGraphUi(state => state.filters.chapter);
   const rows = useMemo(() => graph.nodes.flatMap((node) => {
     if (node.type !== 'language_example') return [];
     const result = LanguageExampleAttrsSchema.safeParse(node.attrs);
@@ -37,7 +38,8 @@ export function LanguageExamples({ bookId, runId, graph, initialScrollTop, onOpe
   }, [graph.edges]);
   const categories = [...new Set(rows.map((row) => row.attrs.category))];
   const word = query.trim().toLocaleLowerCase();
-  const visible = rows.filter(({ attrs, evidence }) => (!category || attrs.category === category)
+  const visible = rows.filter(({ node, attrs, evidence }) => (chapter === null || node.chapterOrdinal === chapter)
+    && (!category || attrs.category === category)
     && (!word || [attrs.term, attrs.context, attrs.usage, ...evidence.map((item) => item.quote)].some((value) => value.toLocaleLowerCase().includes(word))));
 
   useLayoutEffect(() => { if (scroll.current) scroll.current.scrollTop = initialScrollTop ?? 0; }, [initialScrollTop]);
@@ -51,6 +53,10 @@ export function LanguageExamples({ bookId, runId, graph, initialScrollTop, onOpe
           {categories.map((item) => <option key={item} value={item}>{item}</option>)}
         </select>
         <span className="meta" aria-live="polite">{visible.length} 条语料</span>
+        {chapter !== null && <button type="button" className="btn-text" onClick={() => {
+          const ui = useGraphUi.getState();
+          ui.setFilters({ ...ui.filters, chapter: null });
+        }}>第 {chapter} 章 · 显示全部章节</button>}
       </div>
       <div className="language-scroll" ref={scroll} onScroll={(event) => { viewScroll.current = event.currentTarget.scrollTop; }}>
         {rows.length === 0 ? (

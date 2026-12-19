@@ -5,6 +5,13 @@ import { useGraphUi } from '../graph/state';
 import { useUi, type View } from '../store';
 
 const destinations = new WeakMap<UndoToken, View>();
+const inspectorDrawers = new WeakSet<UndoToken>();
+
+function rememberSource(token: UndoToken) {
+  const { view, drawer } = useUi.getState();
+  if (view.kind === 'analysis' && view.returnTo) destinations.set(token, view.returnTo);
+  if (drawer === 'inspector') inspectorDrawers.add(token);
+}
 
 /**
  * 跳转与返回协议。
@@ -18,6 +25,7 @@ export function goto(input: {
   evidence: GraphEvidence[];
   index: number;
   focus: UndoToken['focus']['kind'];
+  focusId?: string;
 }): UndoToken | null {
   const target = input.evidence[input.index];
   // 待定位证据绝不跳转，也不猜「最像」的位置
@@ -29,13 +37,13 @@ export function goto(input: {
     runId: input.runId,
     chapterOrdinal: ui.currentChapter ?? target.anchor.chapterOrdinal,
     scrollTop: Math.max(0, viewScroll.current),
-    focus: { kind: input.focus, id: input.focus === 'evidence-row' ? target.id : input.nodeId },
+    focus: { kind: input.focus, id: input.focusId ?? (input.focus === 'evidence-row' ? target.id : input.nodeId) },
     canvas: { zoom: graph.canvas.zoom, pan: { x: graph.canvas.x, y: graph.canvas.y } },
     view: graph.view,
     selection: graph.selection,
     filters: graph.filters,
   };
-  if (ui.view.kind === 'analysis' && ui.view.returnTo) destinations.set(token,ui.view.returnTo);
+  rememberSource(token);
   graph.push(token);
   graph.setEvidenceFocus({ runId: input.runId, nodeId: input.nodeId, index: input.index });
   showEvidence(input.bookId, target);
@@ -73,6 +81,7 @@ export function back(): boolean {
   // 核对原文后用返回条、Backspace 或顶栏后退，三种方式都只退一层。
   if (prior?.kind === 'analysis' && prior.bookId === token.bookId) ui.travel('back', restored);
   else ui.setView(restored);
+  if (inspectorDrawers.has(token)) ui.revealInspector();
   return true;
 }
 
@@ -93,7 +102,7 @@ export function stepEvidence(delta: number): boolean {
   const next = located[(position + delta + located.length) % located.length]!;
   const index = evidence.indexOf(next);
   graph.setEvidenceFocus({ ...focus, index });
-  graph.setEvidenceIndex(index);
+  if (graph.selection === focus.nodeId) graph.setEvidenceIndex(index);
   return showEvidence(data.bookId, next);
 }
 
@@ -106,7 +115,7 @@ export function gotoRef(input: { bookId: string; runId: string; focusId: string;
   if (!anchor) return false;
   const graph = useGraphUi.getState();
   const ui = useUi.getState();
-  graph.push({
+  const token: UndoToken = {
     bookId: input.bookId,
     runId: input.runId,
     chapterOrdinal: ui.currentChapter ?? anchor.chapterOrdinal,
@@ -116,7 +125,9 @@ export function gotoRef(input: { bookId: string; runId: string; focusId: string;
     view: graph.view,
     selection: graph.selection,
     filters: graph.filters,
-  });
+  };
+  rememberSource(token);
+  graph.push(token);
   graph.setEvidenceFocus(null);
   ui.requestJump({ bookId: input.bookId, chapterOrdinal: anchor.chapterOrdinal, blockId: anchor.blockId, highlight: { charStart: anchor.charStart, charEnd: anchor.charEnd } });
   ui.setView({ kind: 'reader', bookId: input.bookId, chapterOrdinal: anchor.chapterOrdinal });

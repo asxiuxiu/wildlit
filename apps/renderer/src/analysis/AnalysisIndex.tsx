@@ -8,7 +8,7 @@ import { Modal } from '../components/Modal';
 import { api } from '../lib/api';
 import { useUi } from '../store';
 import { useBook, useBookRuns, useChapters, useRunDetail, useRunGraph } from '../graph/data';
-import { DEPTH_LABEL, RUN_STATUS_LABEL, shortDateTime } from '../graph/labels';
+import { ANSWER_DEPTH_LABEL, DEPTH_LABEL, RUN_STATUS_LABEL, selectionPreview, shortDateTime } from '../graph/labels';
 import { useGraphUi } from '../graph/state';
 import { StartRunDialog } from './StartRunDialog';
 import { useActiveRun } from './useActiveRun';
@@ -36,7 +36,12 @@ export function AnalysisIndex({ onSelect }: { onSelect?: () => void }) {
 
   const lensName = useMemo(() => new Map((lenses.data ?? []).map((lens) => [lens.id, lens.name])), [lenses.data]);
   const sortedRuns = useMemo(() => [...(runs.data ?? [])].sort((a, b) => ((a.startedAt ?? '') < (b.startedAt ?? '') ? 1 : -1)), [runs.data]);
-  const describe = (item: RunItem) => `${item.target ? '重新检查 · ' + item.target.title : item.question ?? lensName.get(item.lensId) ?? '拆法'} · ${shortDateTime(item.startedAt)} · ${RUN_STATUS_LABEL[item.status]}`;
+  const describe = (item: RunItem) => {
+    const title = item.target ? '重新检查 · ' + item.target.title : item.question ?? lensName.get(item.lensId) ?? '拆法';
+    const preview = item.scope.selection ? ' ' + selectionPreview(item.scope.selection) : '';
+    const depth = (item.question ? ANSWER_DEPTH_LABEL : DEPTH_LABEL)[item.depth];
+    return `${title}${preview} · ${depth} · ${shortDateTime(item.startedAt)} · ${RUN_STATUS_LABEL[item.status]}`;
+  };
   const remove = useMutation({
     mutationFn: api.deleteRun,
     onSuccess: async ({ runId: deleted }) => {
@@ -85,11 +90,11 @@ export function AnalysisIndex({ onSelect }: { onSelect?: () => void }) {
             <span className="index-book-title">{book?.title ?? '…'}</span>
             <span className="meta">{book ? `${book.chapterCount.toLocaleString('zh-CN')} 章 · ${(book.charCount / 10000).toFixed(1)} 万字` : ''}</span>
           </div>
-          <button type="button" className="btn btn-sm index-read" onClick={() => setView({ kind: 'reader', bookId })}>回到阅读</button>
+          {!run.data?.question && <button type="button" className="btn btn-sm index-read" onClick={() => setView({ kind: 'reader', bookId })}>回到阅读</button>}
         </section>
 
         <section className="index-section">
-          <h3 className="index-label">运行<button ref={newRun} type="button" className="index-action" onClick={() => setStarting(true)} data-testid="new-run">新建分析</button></h3>
+          <h3 className="index-label">记录<button ref={newRun} type="button" className="index-action" onClick={() => setStarting(true)} data-testid="new-run">新建分析</button></h3>
           {runs.isLoading ? <div className="skeleton" style={{ width: '70%' }} /> : sortedRuns.length === 0 ? <p className="index-empty">尚无分析记录。</p> : (
             <ul className="index-list">
               {sortedRuns.map((item) => (
@@ -100,11 +105,17 @@ export function AnalysisIndex({ onSelect }: { onSelect?: () => void }) {
                     data-current={item.id === runId}
                     data-status={item.status}
                     data-testid={`run-item-${item.id}`}
-                    title={`${item.question ? `提问：${item.question}` : lensName.get(item.lensId) ?? '拆法'} · ${DEPTH_LABEL[item.depth]} · ${RUN_STATUS_LABEL[item.status]} · ${shortDateTime(item.startedAt)}`}
-                    onClick={() => { setView({ kind: 'analysis', bookId, runId: item.id }); useGraphUi.setState({ selection: null }); onSelect?.(); }}
+                    title={describe(item)}
+                    onClick={() => { setView({ kind: 'analysis', bookId, runId: item.id }); useGraphUi.setState({ selection: null, filters: emptyFilters(), inspectorTab: 'detail' }); onSelect?.(); }}
                   >
                     <span className="index-glyph" aria-hidden="true">{STATUS_GLYPH[item.status] ?? '○'}</span>
-                    <span className="index-text">{item.target ? <span data-testid="run-recheck" title={`重新检查「${item.target.title}」`}>重新检查 · {item.target.title}</span> : item.question ? <span data-testid="run-question">问 · {item.question}</span> : lensName.get(item.lensId) ?? '拆法'}{item.depth === 'deep' ? <span className="index-sub" data-testid="run-depth">·深入</span> : null}<span className="sr-only"> · {RUN_STATUS_LABEL[item.status]}</span></span>
+                    <span className="index-text">
+                      {item.target ? <span data-testid="run-recheck" title={`重新检查「${item.target.title}」`}>重新检查 · {item.target.title}</span>
+                        : item.question ? <span className="index-question" data-testid="run-question">问 · {item.question}</span> : lensName.get(item.lensId) ?? '拆法'}
+                      {item.depth === 'deep' && <span className="index-sub" data-testid="run-depth">{item.question ? '·详答' : '·深入'}</span>}
+                      {item.scope.selection && <span className="index-quote">{selectionPreview(item.scope.selection)}</span>}
+                      <span className="sr-only"> · {RUN_STATUS_LABEL[item.status]}</span>
+                    </span>
                     <span className="meta mono">{shortDateTime(item.startedAt)}</span>
                   </button>
                   {['done', 'failed', 'cancelled'].includes(item.status) ? (
@@ -120,11 +131,11 @@ export function AnalysisIndex({ onSelect }: { onSelect?: () => void }) {
         {scope ? (
           <section className="index-section">
             <h3 className="index-label">范围</h3>
-            <p className="index-fact">第 {scope.chapterFrom}–{scope.chapterTo} 章 · {run.data ? DEPTH_LABEL[run.data.depth] : ''} · <span className="mono">{run.data?.modelRef.modelId}</span></p>
+            <p className="index-fact">第 {scope.chapterFrom}{scope.chapterFrom !== scope.chapterTo && '–' + scope.chapterTo} 章 · {run.data && (run.data.question ? ANSWER_DEPTH_LABEL : DEPTH_LABEL)[run.data.depth]} · <span className="mono">{run.data?.modelRef.modelId}</span></p>
           </section>
         ) : null}
 
-        {scopeChapters.length > 0 ? (
+        {!run.data?.question && scopeChapters.length > 0 ? (
           <section className="index-section">
             <h3 className="index-label">章节结构{filters.chapter !== null ? <button type="button" className="index-action" onClick={() => setFilters({ ...filters, chapter: null })}>显示全部</button> : null}</h3>
             <ul className="index-list">
@@ -153,7 +164,7 @@ export function AnalysisIndex({ onSelect }: { onSelect?: () => void }) {
         <Modal title="删除这条分析记录？" width={440} onClose={() => { if (!remove.isPending) setRemoving(null); }}>
           <div className="modal-body">
             <p style={{ overflowWrap: 'anywhere' }}>{describe(removing)}</p>
-            <p>本次分析的卡片、关系、证据、讨论和你的结论都会删除，无法撤销。原文、其他分析和已保存的引用摘录会保留。</p>
+            <p>{removing.question ? '这次提问、回答、原文依据、追问和你的结论' : '本次分析的卡片、关系、证据、讨论和你的结论'}都会删除，无法撤销。原文、其他分析和已保存的引用摘录会保留。</p>
             {remove.error ? <p className="field-error" role="alert">{remove.error.message} 请重试或取消。</p> : null}
           </div>
           <div className="modal-actions">
@@ -164,7 +175,7 @@ export function AnalysisIndex({ onSelect }: { onSelect?: () => void }) {
           </div>
         </Modal>
       ) : null}
-      {starting ? <StartRunDialog bookId={bookId} onCancel={() => setStarting(false)} onStarted={(id) => { setStarting(false); setView({ kind: 'analysis', bookId, runId: id }); useGraphUi.setState({ selection: null }); }} /> : null}
+      {starting ? <StartRunDialog bookId={bookId} onCancel={() => setStarting(false)} onStarted={(id) => { setStarting(false); setView({ kind: 'analysis', bookId, runId: id }); useGraphUi.setState({ selection: null, filters: emptyFilters(), inspectorTab: 'detail' }); }} /> : null}
     </aside>
   );
 }

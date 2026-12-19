@@ -352,7 +352,7 @@ export function Reader({ bookId, initialOrdinal }: { bookId: string; initialOrdi
           <div className="reader-empty">本章没有内容。可能区间切错了，可回到书库重新切分。</div>
         ) : (
           <>
-            <SelectionAsk scrollRef={scrollRef} bookId={bookId} chapterOrdinal={ordinal} />
+            {chapter && <SelectionAsk scrollRef={scrollRef} bookId={bookId} chapterOrdinal={chapter.ordinal} chapterStart={chapter.startBlock} />}
             <ParagraphList ref={pageRef} blocks={blocks} flashBlockId={flashBlock} overlay={<HighlightOverlay pageRef={pageRef} highlight={highlight} version={blocks} />} />
             <div className="reader-page" style={{ paddingTop: 0 }}>
               <div className="chapter-end">

@@ -1,6 +1,12 @@
-import type { NodeOrigin, NodeReview, NodeValidity, RunDepth, RunStatus } from '@inkframe/shared';
+import type { NodeOrigin, NodeReview, NodeValidity, RunDepth, RunSelection, RunStatus } from '@inkframe/shared';
 
 export const DEPTH_LABEL: Record<RunDepth, string> = { quick: '快速', deep: '深入' };
+export const ANSWER_DEPTH_LABEL: Record<RunDepth, string> = { quick: '简答', deep: '详答' };
+
+export function selectionPreview(selection: RunSelection): string {
+  const chars = Array.from(selection.quote.replace(/\s+/g, ' '));
+  return '「' + chars.slice(0, 24).join('') + (chars.length > 24 ? '…' : '') + '」';
+}
 
 export const REVIEW_LABEL: Record<NodeReview, string> = {
   draft: '草稿',

@@ -1,0 +1,70 @@
+.answer-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable both-edges;
+}
+.answer-page {
+  width: min(100%, 780px);
+  margin-inline: auto;
+  padding: clamp(22px, 4vh, 44px) clamp(16px, 3vw, 38px) 44px;
+  color: var(--if-text);
+  overflow-wrap: anywhere;
+}
+.answer-page h1 {
+  font-size: 22px;
+  line-height: 1.5;
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+.answer-passage {
+  margin-top: 15px;
+  padding-left: 14px;
+  border-left: 2px solid var(--if-border-strong);
+}
+.answer-passage blockquote {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  color: var(--if-text-2);
+  font-size: 14px;
+  line-height: 1.8;
+}
+.answer-passage blockquote[data-folded='true'] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.answer-section, .answer-progress, .answer-retry {
+  margin-top: 24px;
+  padding-top: 22px;
+  border-top: 1px solid var(--if-border);
+}
+.answer-progress, .answer-retry { color: var(--if-text-2); }
+.answer-retry button { margin-top: 12px; }
+.answer-byline, .answer-actions, .answer-source { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.answer-byline .state-tag { font-size: 12px; color: var(--if-text-2); }
+.answer-section h2 { font-size: 18px; line-height: 1.55; margin: 9px 0; font-weight: 600; }
+.answer-text, .answer-conclusion p { font-size: 16px; line-height: 1.95; white-space: pre-wrap; }
+.answer-evidence, .answer-conclusion { margin-top: 20px; }
+.answer-section h3 { font-size: 13px; color: var(--if-text-2); font-weight: 600; margin-bottom: 7px; }
+.answer-evidence blockquote {
+  margin: 6px 0 0;
+  padding: 11px 15px;
+  background: var(--if-subtle);
+  border-radius: var(--radius-control);
+}
+.answer-evidence p { font-size: 14px; color: var(--if-text-2); line-height: 1.8; white-space: pre-wrap; }
+.answer-source { color: var(--if-text-3); font-size: 12px; margin-top: 4px; }
+.answer-page .btn-text { font-size: 12px; display: inline-flex; align-items: center; gap: 3px; min-height: 24px; }
+.answer-source .ui-icon { width: 13px; }
+.answer-actions { margin-top: 20px; gap: 12px 18px; }
+.answer-page footer { margin-top: 16px; }
+.answer-page footer .btn-text { color: var(--if-text-3); }
+.answer-page footer .btn-text:hover { color: var(--if-text); }
+@media (max-width: 600px) {
+  .answer-page h1 { font-size: 19px; }
+  .answer-section h2 { font-size: 16px; }
+  .answer-text { font-size: 15px; }
+  .answer-page { padding-inline: 10px; }
+}

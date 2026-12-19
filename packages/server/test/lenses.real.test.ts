@@ -8,7 +8,7 @@ import ask from '../../core/src/lens/builtins/ask.json';
 import { bootstrap, defaultDataDir } from '../src/main';
 import { findDevModel } from '../src/presets';
 import { commitInspection, inspectFile } from '../src/services/library';
-import { RUN_BUDGETS, RunDepthSchema } from '@inkframe/shared';
+import { RUN_BUDGETS, RunDepthSchema, type RunSelection } from '@inkframe/shared';
 import { runHarness } from '../src/agent/harness/run';
 import { buildRunGraph } from '../src/services/graph';
 
@@ -21,14 +21,14 @@ const model = findDevModel(defaultDataDir());
 const depth = RunDepthSchema.parse(process.env.INKFRAME_REAL_DEPTH ?? 'quick');
 const ready = existsSync(CORPUS) && model !== null;
 
-async function runLens(dir: string, lens: LensSpec, chapters: { from: number; to: number }, question?: string, path = CORPUS) {
+async function runLens(dir: string, lens: LensSpec, chapters: { from: number; to: number; selection?: RunSelection }, question?: string, path = CORPUS) {
   const boot = bootstrap(dir);
   const repos = boot.ctx.repos;
   const inspected = inspectFile(boot.ctx, { path, charset: 'auto' });
   const { bookId } = commitInspection(boot.ctx, inspected.token, inspected.chapters);
   repos.lens.insert({ key: lens.key, version: lens.version, name: lens.name, spec: JSON.stringify(lens), builtin: true });
   repos.sources.insert({ id: 'dev', name: model!.label, protocol: model!.protocol, baseUrl: model!.baseUrl, models: [] });
-  const scope = { bookId, chapterFrom: chapters.from, chapterTo: chapters.to };
+  const scope = { bookId, chapterFrom: chapters.from, chapterTo: chapters.to, ...(chapters.selection ? { selection: chapters.selection } : {}) };
   const run = repos.runs.insert({ bookId, depth, lensId: repos.lens.getByKey(lens.key, lens.version)!.id, lensVersion: lens.version, scope: JSON.stringify(scope), modelRef: JSON.stringify({ sourceId: 'dev', modelId: model!.modelId }), ...(question ? { question } : {}) });
   const started = Date.now();
   await runHarness({
@@ -115,13 +115,18 @@ describe.skipIf(!ready)(`真实模型 · 文学细读、章纲与场景、自由
     expect(evidence.every((item) => item.located), '有证据无法在原文定位').toBe(true);
   });
 
-  it('自由提问 · 第 1 章：回答读者的问题，检查器显示这个问题', async () => {
+  it.each([
+    { question: '三会转是什么意思啊？', selection: { chapter: 1, paragraph: 34, quote: '三会传' } },
+    { question: '主角在第一章里是怎样让读者对他产生好奇的？', selection: undefined },
+  ])('自由提问 · 第 1 章 · $question', async ({ question, selection }) => {
     const lens = LensSpecSchema.parse(ask);
-    const question = '主角在第一章里是怎样让读者对他产生好奇的？';
-    const { boot, finished, graph, evidence } = await runLens(tempDir(), lens, { from: 1, to: 1 }, question);
+    const { boot, finished, graph, evidence } = await runLens(tempDir(), lens, { from: 1, to: 1, ...(selection ? { selection } : {}) }, question);
     closers.push(boot.close);
     expect(finished.status, finished.error ?? '').toBe('done');
-    expect(graph.nodes.length).toBeGreaterThanOrEqual(2);
+    expect(graph.nodes).toHaveLength(1);
+    expect(graph.edges).toHaveLength(0);
+    expect(evidence.length).toBeGreaterThan(0);
+    console.log('    回答：', graph.nodes[0]!.summary);
     expect(graph.nodes.every((node) => node.type === 'finding' && node.typeQuestion === question)).toBe(true);
     expect(evidence.every((item) => item.located), '有证据无法在原文定位').toBe(true);
   });

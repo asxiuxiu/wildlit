@@ -12,6 +12,7 @@ import { QuickChips } from './QuickAskBar';
 import { openMethodEditor } from '../../methods/data';
 
 interface DiscussionPanelProps {
+  answering?: boolean;
   node: GraphNode;
   bookId: string;
   onBack: () => void;
@@ -22,7 +23,7 @@ interface DiscussionPanelProps {
  * 节点讨论：在检查器内替换内容区，顶部保留节点标题栏。
  * 讨论只写消息；「证据不足，我保留原判断」只把审阅改为有争议，不碰摘要与结论。
  */
-export function DiscussionPanel({ node, bookId, onBack, onConclude }: DiscussionPanelProps) {
+export function DiscussionPanel({ node, bookId, onBack, onConclude, answering = false }: DiscussionPanelProps) {
   const thread = useNodeThread(node.id);
   const stream = useDiscussion((state) => state.streams[node.id]);
   const send = useDiscussion((state) => state.send);
@@ -139,7 +140,7 @@ export function DiscussionPanel({ node, bookId, onBack, onConclude }: Discussion
         if (event.key === 'Escape' && streaming && !event.nativeEvent.isComposing) { event.preventDefault(); event.stopPropagation(); stop(node.id); }
       }}
     >
-      <button type="button" className="discussion-head" onClick={onBack} title="返回卡片详情">
+      <button type="button" className="discussion-head" onClick={onBack} title={answering ? '返回回答详情' : '返回卡片详情'}>
         <Icon name="left" />
         <span className="discussion-head-type">{node.typeLabel}</span>
         <span className="discussion-head-title">{node.title}</span>
@@ -154,7 +155,7 @@ export function DiscussionPanel({ node, bookId, onBack, onConclude }: Discussion
           setShowLatest(!pinned.current);
         }}
         role="log"
-        aria-label="卡片讨论"
+        aria-label={answering ? '继续追问' : '卡片讨论'}
         aria-live="polite"
         aria-busy={streaming}
       >
@@ -162,12 +163,12 @@ export function DiscussionPanel({ node, bookId, onBack, onConclude }: Discussion
         {thread.isError ? <div className="error-box"><span>讨论没有加载出来</span><span className="mono meta">{errorText(thread.error)}</span><button type="button" className="btn btn-sm" onClick={() => void thread.refetch()}>重试</button></div> : null}
         {thread.isSuccess && messages.length === 0 && !stream ? (
           <div className="discussion-empty">
-            <p>你怎么看这张卡片？</p>
-            <p className="meta">可以问判断的依据，也可以说说你的读法。讨论会单独保存，卡片内容保持原样。</p>
+            <p>{answering ? '还有哪里想弄明白？' : '你怎么看这张卡片？'}</p>
+            <p className="meta">{answering ? '可以接着刚才的回答问，原问题和引文会一起带上。' : '可以问判断的依据，也可以说说你的读法。讨论会单独保存，卡片内容保持原样。'}</p>
           </div>
         ) : null}
         {messages.map((message) => (
-          <MessageRow key={message.id} message={message} onJump={(ref, index) => jump(message.id, ref, index)} footer={message.id === lastAi?.id && !stream ? disputeFooter : undefined} />
+          <MessageRow key={message.id} message={message} onJump={(ref, index) => jump(message.id, ref, index)} footer={!answering && message.id === lastAi?.id && !stream ? disputeFooter : undefined} />
         ))}
         {stream && (stream.status === 'streaming' || stream.text) ? (
           <MessageRow streaming={stream.status === 'streaming'} pending={stream.text ? undefined : stream.thinking ? '正在思考…' : '正在回复…'} message={{ id: 'live', role: 'ai', authorModel: stream.model || null, content: stream.text || '', refs: [], status: 'interrupted', at: new Date().toISOString() }} />
@@ -191,7 +192,7 @@ export function DiscussionPanel({ node, bookId, onBack, onConclude }: Discussion
       <div className="composer">
         {showLatest && <button type="button" className="discussion-latest" title="回到最新消息" aria-label="回到最新消息"
           onClick={() => { latest(); input.current?.focus(); }}><Icon name="arrowDown" /></button>}
-        <QuickChips nodeId={node.id} compact disabled={streaming && stream.awaitingSave} />
+        {!answering && <QuickChips nodeId={node.id} compact disabled={streaming && stream.awaitingSave} />}
         <div className="chat-form">
           <textarea
             ref={input}
@@ -199,7 +200,7 @@ export function DiscussionPanel({ node, bookId, onBack, onConclude }: Discussion
             rows={2}
             value={text}
             readOnly={streaming && stream.awaitingSave}
-            placeholder="说说你的看法…"
+            placeholder={answering ? '继续追问…' : '说说你的看法…'}
             aria-label="讨论输入"
             aria-invalid={tooLong}
             data-testid="composer-input"
@@ -208,7 +209,7 @@ export function DiscussionPanel({ node, bookId, onBack, onConclude }: Discussion
           />
           <div className="chat-toolbar">
             <button type="button" className="chat-tool" onClick={onConclude} data-testid="open-conclusion">整理为我的结论</button>
-            {thread.data?.threadId && messages.length > 0 && <button type="button" className="chat-tool" onClick={() => openMethodEditor({ source: { kind: 'thread', id: thread.data!.threadId! } })} data-testid="discussion-save-method">存为方法</button>}
+            {!answering && thread.data?.threadId && messages.length > 0 && <button type="button" className="chat-tool" onClick={() => openMethodEditor({ source: { kind: 'thread', id: thread.data!.threadId! } })} data-testid="discussion-save-method">存为方法</button>}
             {streaming
               ? <SendButton stopping onClick={() => { stop(node.id); input.current?.focus(); }} data-testid="discussion-stop" />
               : <SendButton onClick={submit} disabled={settling || !text.trim() || tooLong} data-testid="composer-send" />}

@@ -40,7 +40,7 @@ function str(value: unknown): string {
   return typeof value === 'string' ? value : value === undefined || value === null ? '' : String(value);
 }
 
-export function buildTimeline(calls: ToolCallRecord[], inflight: InflightCall[], graph: RunGraphResponse | undefined, chapters: ChapterRow[]): TimelineRow[] {
+export function buildTimeline(calls: ToolCallRecord[], inflight: InflightCall[], graph: RunGraphResponse | undefined, chapters: ChapterRow[], asking = false): TimelineRow[] {
   const titles = new Map((graph?.nodes ?? []).map((node) => [node.id, node.title]));
   const edges = new Map((graph?.edges ?? []).map((edge) => [edge.id, edge]));
   const chapterByOrdinal = new Map(chapters.map((chapter) => [chapter.ordinal, chapter]));
@@ -71,6 +71,7 @@ export function buildTimeline(calls: ToolCallRecord[], inflight: InflightCall[],
       }
       case 'create_node': {
         const nodeId = typeof result.nodeId === 'string' ? result.nodeId : undefined;
+        if (asking) return { ...base, toolLabel: '回答问题', summary: str(args.title) || call.error || '回答', chip: call.ok ? { text: '已保存', tone: 'ok' } : { text: '未保存', tone: 'danger' }, ...(nodeId ? { nodeId } : {}) };
         return { ...base, summary: str(args.title) || (nodeId ? titles.get(nodeId) : undefined) || (call.ok ? '卡片' : call.error ?? '卡片'), chip: call.ok ? { text: '+1 卡片', tone: 'ok' } : { text: '未创建', tone: 'danger' }, ...(nodeId ? { nodeId } : {}) };
       }
       case 'create_edge': {
@@ -97,7 +98,7 @@ export function buildTimeline(calls: ToolCallRecord[], inflight: InflightCall[],
       seq: Number.MAX_SAFE_INTEGER,
       at: null,
       tool: call.tool,
-      toolLabel: TOOL_LABEL[call.tool] ?? call.tool,
+      toolLabel: asking && call.tool === 'create_node' ? '回答问题' : TOOL_LABEL[call.tool] ?? call.tool,
       summary: call.tool === 'create_node' ? str(args.title) : call.tool === 'read_blocks' && typeof args.chapter === 'number' ? `第 ${args.chapter} 章 §${str(args.from)}–§${str(args.to)}` : '',
       chip: { text: '进行中', tone: 'accent' },
       running: true,

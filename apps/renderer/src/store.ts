@@ -27,7 +27,7 @@ export interface PendingRun {
   lensVersion?: number;
   chapterFrom?: number;
   chapterTo?: number;
-  /** 自由提问的预填问题（从阅读器选区发起时带上选中的原文） */
+  /** 自由提问的预填问题，阅读器的选段独立于问题传递。 */
   question?: string;
   /** 说明这次分析从哪来，例如「方法 · 失控开场」 */
   reason: string;

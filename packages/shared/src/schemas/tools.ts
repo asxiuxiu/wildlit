@@ -98,6 +98,13 @@ export const CreateNodeInputSchema = z.object({
 });
 export type CreateNodeInput = z.infer<typeof CreateNodeInputSchema>;
 
+/** 一句话足够时可以省略补充说明，原文仍需逐字核对。 */
+export const ReadingAnswerInputSchema = z.object({
+  title: z.string().trim().min(2).max(40),
+  summary: z.string().trim().max(600).optional(),
+  evidence: z.array(EvidenceInputSchema).min(1).max(2),
+});
+
 export const CreateNodeOutputSchema = z.union([
   z.object({
     ok: z.literal(true),

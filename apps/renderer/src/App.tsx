@@ -4,6 +4,8 @@ import { useEffect, useRef } from 'react';
 import { AnalysisDock, AnalysisInspector } from './analysis/AnalysisSlots';
 import { AnalysisIndex } from './analysis/AnalysisIndex';
 import { AnalysisPage } from './analysis/AnalysisPage';
+import { useActiveRun } from './analysis/useActiveRun';
+import { useRunDetail } from './graph/data';
 import { OutlinePage } from './analysis/OutlinePage';
 import { Collection } from './collection/Collection';
 import { HomePage } from './planning/HomePage';
@@ -34,6 +36,10 @@ export function App() {
   const setCurrentChapter = useUi((state) => state.setCurrentChapter);
   const { settings } = useSettings();
   const evidenceFocus = useGraphUi((state) => state.evidenceFocus);
+  const { runId } = useActiveRun();
+  const run = useRunDetail(runId).data;
+  const asking = !!run?.question;
+  const inspectAnswer = useGraphUi(state => asking && !!state.selection && run.nodes.some(node => node.id === state.selection));
   const booted = useRef(false);
   const workspace = useWorkspaceStatus();
 
@@ -70,7 +76,7 @@ export function App() {
   const sidebar = reading ? (close: () => void) => <Sidebar onSelect={close} /> : analysis ? (close: () => void) => <AnalysisIndex onSelect={close} /> : methods ? () => <MethodFilters /> : undefined;
   const inspector = view.kind === 'reader' && evidenceFocus ? <EvidencePanel /> : reading ? <Inspector /> : analysis ? <AnalysisInspector /> : methods ? <DraftsPanel /> : methodEdit ? <SuggestionPanel {...(methodEdit.source ? { source: methodEdit.source } : {})} {...(methodEdit.draftId ? { draftId: methodEdit.draftId } : {})} /> : undefined;
   return (
-    <Shell sidebar={sidebar} inspector={inspector} dock={analysis ? <AnalysisDock /> : undefined} layout={analysis ? 'analysis' : methods || methodEdit ? 'method' : 'reader'}>
+    <Shell sidebar={sidebar} inspector={asking && !inspectAnswer ? undefined : inspector} dock={analysis ? <AnalysisDock /> : undefined} layout={asking ? 'answer' : analysis ? 'analysis' : methods || methodEdit ? 'method' : 'reader'}>
       {view.kind === 'studio' && <StudioPage key={[view.purpose,view.id,view.planId,view.target,view.sources?.[0]?.id].join('/')} view={view} />}
       {view.kind === 'collection' && <Collection id={view.id} back={view.back} />}
       {view.kind === 'home' && <HomePage />}

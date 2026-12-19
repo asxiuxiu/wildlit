@@ -8,13 +8,15 @@ import { createScope } from '../src/agent/harness/scope';
 import { readBlocks } from '../src/agent/tools/readBlocks';
 import { listChapters } from '../src/agent/tools/listChapters';
 import { createNode } from '../src/agent/tools/createNode';
-import { parseToolInput } from '../src/agent/tools/definitions';
+import { answerToolDefinitions, parseToolInput } from '../src/agent/tools/definitions';
 import { ANGLE_LIMIT, angleRule, buildFullPrompt, buildLensPrompt } from '../src/agent/harness/prompt';
 import { LensSpecSchema } from '@inkframe/core';
 import golden3 from '../../core/src/lens/builtins/golden3.json';
 import scenes from '../../core/src/lens/builtins/scenes.json';
 import ask from '../../core/src/lens/builtins/ask.json';
-import { startRun } from '../src/agent/harness/run';
+import { runHarness, startRun } from '../src/agent/harness/run';
+import { buildRunGraph } from '../src/services/graph';
+import type { ToolDefinition } from '../src/providers/chat';
 import type { ToolContext } from '../src/agent/tools/context';
 
 const cleanups: Array<() => void> = [];
@@ -173,22 +175,83 @@ describe('章纲与场景、自由提问', () => {
     expect(prompt).toContain('goal: string, obstacle: string, turn: string, result: string, aftermath: string');
   });
 
-  it('自由提问把读者的问题写进镜头段与每个角度', () => {
+  it.each(['quick', 'deep'] as const)('自由提问 · %s 只答读者的问题，选段单独核对，不套用写作角度', depth => {
     const lens = LensSpecSchema.parse(ask);
-    const full = buildFullPrompt({ lens, bookTitle: '书', chapterFrom: 1, chapterTo: 1, totalChars: 100, question: '这段日常为什么不水？' });
-    expect(full.messages[0]!.content).toContain('读者的问题：这段日常为什么不水？');
-    expect(full.messages[0]!.content).toContain('回答：读者的问题「这段日常为什么不水？」的一个方面');
-    expect(full.messages[2]!.content).toContain('发现节点 2–4 个');
+    const question = '三会转是什么意思啊？';
+    const selection = { chapter: 1, paragraph: 34, quote: '“三会传”\n有人点了这曲。' };
+    const full = buildFullPrompt({ lens, bookTitle: '书', chapterFrom: 1, chapterTo: 1, totalChars: 100, depth, question, selection });
+    expect(full.messages[0]!.content).toContain(JSON.stringify(question));
+    expect(full.messages[0]!.content).toContain(JSON.stringify(selection.quote));
+    expect(full.messages[0]!.content).toContain('第 34 段起');
+    expect(full.system).toContain('若有错字或误读');
+    expect(full.system).toContain('书外背景');
+    expect(full.system).toContain('不能据此断定现实中不存在或由作者虚构');
+    expect(answerToolDefinitions(depth).some(tool => tool.name === 'request_scope_expand')).toBe(depth === 'deep');
+    expect(full.messages[2]!.content).toContain('只保存一份完整回答');
+    expect(JSON.stringify(full)).not.toMatch(/结构图|create_edge|mechanism|attrs|角度|2–4 个|3–6 个/);
   });
 
-  it('自由提问没有问题时拒绝启动；问题跟着运行保存', async () => {
+  it('回答校验引文长度，模型多传的类型和旧属性不会写入回答', () => {
+    const answer = { title: '声音的来源', summary: '这里没有交代它的具体形状。', attrs: { mechanism: '旧字段' }, type: 'scene' };
+    const save = (quote: string) => parseToolInput('create_node', JSON.stringify({ ...answer, evidence: [{ quote }] }), {}, true);
+    expect(save('太短').ok).toBe(false);
+    const parsed = save('远处传来骨笼的轻响，一下，又一下。');
+    expect(parsed).toMatchObject({ ok: true, input: { type: 'finding' } });
+    expect(parsed.ok && (parsed.input as { attrs: unknown }).attrs).toEqual({});
+  });
+
+  it('自由提问拒绝空问题和章节范围外的选段', async () => {
     const ctx = setup();
     const spec = LensSpecSchema.parse(ask);
     ctx.repos.lens.insert({ key: spec.key, version: spec.version, name: spec.name, spec: JSON.stringify(spec), builtin: true });
     ctx.repos.sources.insert({ id: 'src_test', name: '测试', protocol: 'openai-chat', baseUrl: 'http://127.0.0.1:9', models: [] });
-    const input = { bookId: ctx.bookId, lensKey: 'ask', lensVersion: 1, scope: ctx.scope, model: { sourceId: 'src_test', modelId: 'm' }, question: '  ' };
+    const input = { bookId: ctx.bookId, lensKey: 'ask', lensVersion: spec.version, scope: ctx.scope, model: { sourceId: 'src_test', modelId: 'm' }, question: '  ' };
     await expect(startRun(ctx.repos, input)).rejects.toThrow('QUESTION_REQUIRED');
-    const run = ctx.repos.runs.insert({ bookId: ctx.bookId, lensId: ctx.repos.lens.getByKey('ask', 1)!.id, lensVersion: 1, scope: JSON.stringify(ctx.scope), modelRef: '{}', question: '为什么不水' });
-    expect(ctx.repos.runs.get(run.id)!.question).toBe('为什么不水');
+    const scope = { ...ctx.scope, selection: { chapter: 3, quote: '骨笼' } };
+    await expect(startRun(ctx.repos, { ...input, scope, question: '这是什么？' })).rejects.toThrow('INVALID_SCOPE');
+    const outside = { ...scope, selection: { chapter: 1, paragraph: 999999, quote: '骨笼' } };
+    await expect(startRun(ctx.repos, { ...input, scope: outside, question: '这是什么？' })).rejects.toThrow('INVALID_SCOPE');
+  });
+
+  it.each([1, 2])('ask v%i 仅保存一次通过原文校验的回答，拒绝越权工具、重复回答和空结果', async version => {
+    const { repos, bookId } = setup(1);
+    const lens = LensSpecSchema.parse(version === 1
+      ? { ...ask, version, relationTypes: ['causes'], outputContract: { minNodes: 2, requireEachNodeType: true } }
+      : ask);
+    const { id: lensId } = repos.lens.insert({ key: lens.key, version, name: lens.name, spec: JSON.stringify(lens), builtin: true });
+    const scope = { bookId, chapterFrom: 1, chapterTo: 1, selection: { chapter: 1, quote: '骨笼' } };
+    const question = '骨笼指什么？';
+    const run = repos.runs.insert({ bookId, lensId, lensVersion: version, scope: JSON.stringify(scope), modelRef: '{}', question });
+    const answer = { name: 'create_node', input: { title: '是远处发出轻响的东西', ...(version === 1 ? { summary: '原文只提到声音，没有交代它究竟是什么。' } : {}), evidence: [{ quote: '像有人在数着什么。　　第1章 的第3段。' }] } };
+    const finish = { name: 'conclude', input: { summary: '原文未交代。' } };
+    const steps = [
+      [finish, { name: 'search_book', input: { query: '骨笼' } }, answer],
+      [{ name: 'read_blocks', input: { chapter: 1 } }],
+      [{ name: 'create_node', input: { ...answer.input, evidence: [{ quote: '这是一段并不存在于原文里的解释。' }] } }],
+      [answer, answer, { name: 'create_edge', input: {} }],
+      [finish],
+    ];
+    let tools: ToolDefinition[] = [];
+    await runHarness({
+      repos, runId: run.id, bookId, bookTitle: '测试书', lens, scope, model: { sourceId: 'source', modelId: 'test' },
+      provider: { baseUrl: 'http://127.0.0.1:9', protocol: 'openai-chat', apiKey: 'test' },
+      budget: { maxSteps: 6, maxChars: 50_000, maxTokensOut: 100_000 },
+      chat: async request => {
+        tools = request.tools;
+        const toolCalls = steps.shift()!.map((call, i) => ({ ...call, id: `call-${steps.length}-${i}` }));
+        return { text: '', toolCalls, usage: { tokensIn: 1, tokensOut: 1 } };
+      },
+    });
+    expect(repos.runs.get(run.id)).toMatchObject({ status: 'done', stopReason: null, question });
+    expect(tools.map(tool => tool.name)).toEqual(['read_blocks', 'create_node', 'conclude']);
+    expect(tools[1]!.inputSchema.required).toEqual(['title', 'evidence']);
+    const graph = buildRunGraph(repos, run.id)!;
+    expect(graph.nodes).toMatchObject([{ type: 'finding', typeQuestion: question, attrs: {}, summary: answer.input.summary ?? '' }]);
+    expect(graph.edges).toEqual([]);
+    expect(graph.evidence[graph.nodes[0]!.id]).toMatchObject([{ located: true, quote: answer.input.evidence[0]!.quote }]);
+    const results = repos.toolCalls.listByRun(run.id).map(call => JSON.parse(call.result!));
+    expect(results.map(result => result.reason ?? 'ok')).toEqual(['incomplete_output', 'UNKNOWN_TOOL', 'evidence_not_read', 'ok', 'unresolved_evidence', 'ok', 'already_answered', 'UNKNOWN_TOOL', 'ok']);
+    expect(results[5].note).toContain('直接调用 conclude');
+    expect(results[5].note).not.toContain('关系');
   });
 });

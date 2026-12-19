@@ -27,6 +27,7 @@ import { StaleBanner } from './StaleBanner';
 import { Term } from '../../components/Glossary';
 
 interface NodeInspectorProps {
+  answering?: boolean;
   graph: RunGraphResponse | undefined;
   model: ModelRef | null;
   lensId: string | undefined;
@@ -35,7 +36,7 @@ interface NodeInspectorProps {
   onCollapse: () => void;
 }
 
-export function NodeInspector({ graph, model, lensId, scope, loading, onCollapse }: NodeInspectorProps) {
+export function NodeInspector({ graph, model, lensId, scope, loading, onCollapse, answering = false }: NodeInspectorProps) {
   const selection = useGraphUi((state) => state.selection);
   const select = useGraphUi((state) => state.select);
   const evidenceIndex = useGraphUi((state) => state.evidenceIndex);
@@ -91,10 +92,11 @@ export function NodeInspector({ graph, model, lensId, scope, loading, onCollapse
     }
   };
 
+  const label = answering ? '回答详情' : '卡片详情';
   const head = (
     <div className="panel-head">
-      <span>卡片详情</span>
-      <button type="button" className="icon-button" onClick={onCollapse} aria-label="收起卡片详情"><Icon name="right" /></button>
+      <span>{label}</span>
+      <button type="button" className="icon-button" onClick={onCollapse} aria-label={'收起' + label}><Icon name="right" /></button>
     </div>
   );
 
@@ -137,13 +139,13 @@ export function NodeInspector({ graph, model, lensId, scope, loading, onCollapse
   return (
     <div className="inspector-content" data-testid="node-inspector">
       {head}
-      <div className="inspector-tabs" role="tablist" aria-label="卡片检查器">
+      <div className="inspector-tabs" role="tablist" aria-label={answering ? '回答操作' : '卡片检查器'}>
         {tabs.map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className="inspector-tab" onClick={() => setTab(key)} data-testid={`inspector-tab-${key}`}>{label}</button>
         ))}
       </div>
       {tab === 'discuss' ? (
-        <DiscussionPanel node={node} bookId={graph.bookId} onBack={() => setTab('detail')} onConclude={() => setWriting({})} />
+        <DiscussionPanel node={node} bookId={graph.bookId} answering={answering} onBack={() => setTab('detail')} onConclude={() => setWriting({})} />
       ) : (
         <>
           <div className="inspector-scroll" key={node.id}>
@@ -152,7 +154,7 @@ export function NodeInspector({ graph, model, lensId, scope, loading, onCollapse
               {header}
               {tab === 'detail' ? (
                 <>
-                  {editing ? <NodeEditor node={node} types={types} onDone={() => setEditing(false)} /> : <p className="inspector-summary">{node.summary || <span className="meta">（摘要为空）</span>}</p>}
+                  {editing ? <NodeEditor node={node} types={types} onDone={() => setEditing(false)} /> : (node.summary || !answering) && <p className="inspector-summary">{node.summary || <span className="meta">（摘要为空）</span>}</p>}
                   {!editing && attrs.length > 0 ? <dl className="attr-list">{attrs.map(({ key, name, text }) => <div key={key}><dt>{name}</dt><dd>{text}</dd></div>)}</dl> : null}
                   {!editing && <Capture kind="node" id={node.id} className="btn btn-sm" label="记下我的读法" />}
                   <ConclusionList node={node} onWrite={(item) => setWriting({ editing: item })} />
@@ -161,10 +163,10 @@ export function NodeInspector({ graph, model, lensId, scope, loading, onCollapse
                     <h3>证据 <span className="meta">{evidence.filter((item) => item.located).length}/{evidence.length} 已定位 · [ ] 切换</span></h3>
                     <EvidenceList evidence={evidence} current={current} onPick={pick} onJump={jump} onMismatch={(index) => setMismatch(evidence[index] ?? null)} />
                   </section>
-                  <section className="inspector-section">
+                  {(!answering || graph.nodes.length > 1) && <section className="inspector-section">
                     <h3>关系</h3>
                     <RelationList nodeId={node.id} edges={graph.edges} nodes={nodes} onSelect={select} editable={{ node, types }} />
-                  </section>
+                  </section>}
                   <section className="inspector-section">
                     <h3>来源</h3>
                     <SourceBlock node={node} model={model} />
@@ -180,7 +182,7 @@ export function NodeInspector({ graph, model, lensId, scope, loading, onCollapse
               {tab === 'revisions' ? <RevisionList node={node} typeLabel={typeLabel} relationLabel={relationLabel} /> : null}
             </div>
           </div>
-          {tab === 'detail' && !editing ? <QuickAskBar nodeId={node.id} /> : null}
+          {tab === 'detail' && !editing && !answering ? <QuickAskBar nodeId={node.id} /> : null}
         </>
       )}
       {mismatch ? <MismatchDialog evidence={mismatch} runId={graph.runId} onClose={() => setMismatch(null)} /> : null}

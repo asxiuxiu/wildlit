@@ -40,6 +40,8 @@ interface GraphUiState {
   setFilters: (filters: GraphFilters) => void;
   dockOpen: boolean;
   setDockOpen: (open: boolean) => void;
+  answerDockOpen: boolean;
+  setAnswerDockOpen: (open: boolean) => void;
   minimap: boolean;
   setMinimap: (on: boolean) => void;
   follow: boolean;
@@ -86,6 +88,8 @@ export const useGraphUi = create<GraphUiState>((set, get) => ({
   setFilters: (filters) => set({ filters }),
   dockOpen: window.localStorage.getItem('inkframe:graph:dock') !== '0',
   setDockOpen: (open) => { window.localStorage.setItem('inkframe:graph:dock', open ? '1' : '0'); set({ dockOpen: open }); },
+  answerDockOpen: false,
+  setAnswerDockOpen: (answerDockOpen) => set({ answerDockOpen }),
   minimap: window.localStorage.getItem('inkframe:graph:minimap') !== '0',
   setMinimap: (on) => { window.localStorage.setItem('inkframe:graph:minimap', on ? '1' : '0'); set({ minimap: on }); },
   follow: true,

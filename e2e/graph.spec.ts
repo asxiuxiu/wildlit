@@ -1,8 +1,9 @@
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { startFakeModel } from './fakeModel';
+import { captureWindow } from './helpers';
 
 const electronPath = require('electron') as unknown as string;
 const repoRoot = resolve(__dirname, '..');
@@ -45,12 +46,6 @@ async function api<T>(win: Page, method: string, path: string, body?: unknown): 
 async function ids(win: Page, prefix: string): Promise<string[]> {
   const values = await win.locator(`[data-testid^="${prefix}"]`).evaluateAll((elements, p) => elements.map((element) => element.getAttribute('data-testid')!.slice(p.length)), prefix);
   return values.sort();
-}
-
-/** 整窗截图：Electron 缩放后 page.screenshot 只截到左上角 */
-async function captureWindow(app: ElectronApplication, file: string): Promise<void> {
-  const data = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0]!.webContents.capturePage()).toPNG().toString('base64'));
-  writeFileSync(file, Buffer.from(data, 'base64'));
 }
 
 async function noHorizontalOverflow(win: Page): Promise<void> {
@@ -127,6 +122,9 @@ test('拆书结果：实时看图、三视图同一套节点、证据跳转与�
 
     // 三视图共享同一套节点 id（GRAPH-008）
     const flowIds = await ids(win, 'flow-node-');
+    await expect(win.getByTestId('view-tab-4')).toHaveCount(0);
+    await win.keyboard.press('4');
+    await expect(win.getByTestId('graph-canvas')).toBeVisible();
     await win.keyboard.press('1');
     await expect(win.getByTestId('structure-tree')).toBeVisible();
     await expect(win.locator('[data-testid^="tree-node-"]')).toHaveCount(flowIds.length);

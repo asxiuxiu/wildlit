@@ -20,7 +20,7 @@ const lens: LensSpec = {
   outputContract: { minNodes: 2, requireEachNodeType: true },
 };
 
-async function setup() {
+async function setup(spec = lens) {
   const dir = mkdtempSync(join(tmpdir(), 'inkframe-graph-'));
   const boot = bootstrap(dir);
   await new Promise<void>((done) => boot.server.listen(0, '127.0.0.1', () => done()));
@@ -29,9 +29,9 @@ async function setup() {
   const inspected = inspectFile(boot.ctx, { path: resolve(__dirname, '../../../fixtures/synthetic/utf8-5ch.txt'), charset: 'auto' });
   const { bookId } = commitInspection(boot.ctx, inspected.token, inspected.chapters);
   const repos = boot.ctx.repos;
-  repos.lens.insert({ key: lens.key, version: lens.version, name: lens.name, spec: JSON.stringify(lens), builtin: false });
+  repos.lens.insert({ key: spec.key, version: spec.version, name: spec.name, spec: JSON.stringify(spec), builtin: false });
   repos.sources.insert({ id: 'source', name: 'test', protocol: 'anthropic-chat', baseUrl: 'https://example.com', models: [] });
-  const run = repos.runs.insert({ bookId, lensId: repos.lens.getByKey('test', 1)!.id, lensVersion: 1, scope: JSON.stringify({ bookId, chapterFrom: 1, chapterTo: 1 }), modelRef: JSON.stringify({ sourceId: 'source', modelId: 'm' }) });
+  const run = repos.runs.insert({ bookId, lensId: repos.lens.getByKey(spec.key, spec.version)!.id, lensVersion: spec.version, scope: JSON.stringify({ bookId, chapterFrom: 1, chapterTo: 1 }), modelRef: JSON.stringify({ sourceId: 'source', modelId: 'm' }) });
   const get = async <T>(path: string, init?: RequestInit): Promise<{ status: number; data: T }> => {
     const response = await fetch(`${base}${path}`, { ...init, headers: { 'Content-Type': 'application/json', 'X-Inkframe-Token': boot.ctx.token } });
     const text = await response.text();
@@ -125,7 +125,34 @@ describe('图谱接口', () => {
     const created = context.repos.toolCalls.listByRun(context.runId).filter((call) => call.tool === 'create_node' && call.ok).map((call) => JSON.parse(call.result!) as { progress: { missing: string[] }; note: string });
     expect(created[0]!.progress.missing).toEqual(['protagonist_setup']);
     expect(created[1]!.progress.missing).toEqual([]);
-    expect(created[1]!.note).toContain('可以连接关系后 conclude');
+    expect(created[1]!.note).toContain('只在原文能说明直接关系时连线');
+    expect(created[1]!.note).toContain('满足输出要求即可 conclude');
+  });
+
+  it('允许独立发现时，进度反馈不会把可选角度标成缺项或催促连线', async () => {
+    const spec = { ...lens, relationTypes: [], outputContract: { minNodes: 1, requireEachNodeType: false } };
+    const { bookId, repos, runId } = await setup(spec);
+    const calls = [
+      { id: 'read', name: 'read_blocks', input: { chapter: 1 } },
+      { id: 'save', name: 'create_node', input: {
+        type: 'opening_mode', title: '从身体感受切入', summary: '醒来的第一刻他只知道嘴里的铁锈味。',
+        attrs: { mode: '危机切入', skipped: [] }, evidence: [{ quote: '像有人在数着什么。　　第1章 的第3段。' }],
+      } },
+      { id: 'finish', name: 'conclude', input: { summary: '从身体感受切入。' } },
+    ];
+    await runHarness({
+      repos, runId, bookId, bookTitle: '测试书', lens: spec,
+      scope: { bookId, chapterFrom: 1, chapterTo: 1 }, model: { sourceId: 'source', modelId: 'm' },
+      budget: { maxSteps: 3, maxChars: 50_000, maxTokensOut: 100_000 },
+      provider: { baseUrl: 'http://127.0.0.1:9', apiKey: 'test', protocol: 'anthropic-chat' },
+      chat: async () => ({ text: '', toolCalls: calls, usage: { tokensIn: 10, tokensOut: 5 } }),
+    });
+    expect(repos.runs.get(runId)).toMatchObject({ status: 'done', stopReason: null });
+    const stored = repos.toolCalls.listByRun(runId).find(call => call.tool === 'create_node')!;
+    const feedback = JSON.parse(stored.result!);
+    expect(feedback.progress.missing).toEqual([]);
+    expect(feedback.note).not.toMatch(/尚缺|连线|关系/);
+    expect(feedback.note).toContain('conclude');
   });
 
   it('SSE 回放：事件先落库，node 数在 run.end 时与图一致；after 续传不重不漏', async () => {

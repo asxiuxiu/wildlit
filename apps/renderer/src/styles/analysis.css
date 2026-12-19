@@ -116,7 +116,7 @@
 .state-tag[data-axis='validity'][data-value='fresh'], .state-tag[data-axis='evidence'][data-value='located'] { color: var(--if-success); }
 .state-tag[data-axis='incomplete'] { color: var(--if-text-2); padding: 0 5px; border-radius: 4px; background: var(--if-hover); }
 
-/* ── 场景流程画布 ── */
+/* ── 图谱画布 ── */
 .graph-canvas { position: relative; flex: 1; min-height: 0; outline: none; }
 .graph-canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--if-accent); }
 .graph-canvas .react-flow { background: var(--if-panel); }
@@ -230,6 +230,9 @@
 .index-item .index-text { min-width: 4.5em; }
 .index-run { display: flex; align-items: center; gap: 2px; container-type: inline-size; }
 .index-run .index-item { flex: 1; min-width: 0; }
+.index-run .index-item:has(.index-question, .index-quote) { height: auto; padding-block: 6px; }
+.index-question { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.index-quote { display: block; color: var(--if-text-2); overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
 @container (max-width: 280px) {
   .index-run .index-item { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 2px 6px; height: auto; padding: 6px; }
   .index-run .index-text { min-width: 0; }
