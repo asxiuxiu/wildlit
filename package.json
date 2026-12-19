@@ -28,6 +28,8 @@
     "test:e2e:ui": "playwright test --ui",
     "test:real": "vitest run --config vitest.real.config.ts && playwright test --config playwright.real.config.ts",
     "bench": "tsx bench/run.ts",
+    "eval:conversation": "vitest run packages/server/test/conversationBaseline.test.ts --mode conversation",
+    "eval:conversation:real": "vitest run --config vitest.real.config.ts packages/server/test/conversationBaseline.real.test.ts --mode conversation-real",
     "models": "node skills/inkframe-model-config/scripts/inkframe-models.mjs",
     "anchors": "node packages/cli/dist/main.js"
   },

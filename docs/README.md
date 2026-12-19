@@ -13,8 +13,9 @@
 | 问题 | 阅读入口 |
 | --- | --- |
 | 用了几年，象外还能想起一段看似无关的旧话吗？ | [长期记忆](design/LONG_TERM_MEMORY.md)讨论一次授权、少数排除、检索、撤回和万级库实验 |
-| 换模型以后，哪些体验可以保持一致？ | [模型适配与盲评](design/MODEL_ADAPTATION.md)区分协议能力、任务表现和产品底线 |
-| 下次最值得改什么，做到什么程度算有用？ | [路线图](ROADMAP.md)说明对照实验、结果判读与后续优先级 |
+| 换模型、按任务组合或请多个助手协作时，怎样保留同一条思路？ | [对话与模型方案](design/MODEL_ADAPTATION.md)说明哪些可切换、如何核对授权与成本 |
+| 一个人怎样评测中文对话？ | [样本来源与隐私](development/CONVERSATION_SAMPLES.md)、[12 组固定输入](development/CONVERSATION_CASES.md)和[复跑命令与首轮结果](development/CONVERSATION_BASELINE.md) |
+| 下次最值得改什么，做到什么程度算有用？ | [对话与记忆统一路线图](ROADMAP.md)说明对照实验、结果判读与后续优先级 |
 
 ## 实测与工程
 

@@ -17,6 +17,7 @@
 
 ## 后续设计与评测
 
+- [统一路线图](../ROADMAP.md)安排对话、记忆与模型协作的开发次序。[中文合成题](../development/CONVERSATION_SAMPLES.md)和[首轮回放](../development/CONVERSATION_BASELINE.md)区分找错材料、发错材料和回答误读。
 - [长期记忆](LONG_TERM_MEMORY.md)讨论一次授权现有和未来对话、个别排除与长期检索。仍在设计，现版需逐话题授权。
-- [模型适配](MODEL_ADAPTATION.md)区分已有通用约束和待验证的模型差异。对照[对话评审记录](../development/CONVERSATION_EVAL.md)，避免按少量样例调出固定答法。
+- [对话与模型方案](MODEL_ADAPTATION.md)讨论由模型自主接话、用户配置和跨模型分工。对照[对话评审记录](../development/CONVERSATION_EVAL.md)，避免按少量样例调出固定答法。
 - [工程与资料总览](../README.md)汇总后续开发、验证和维护入口。

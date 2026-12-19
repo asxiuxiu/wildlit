@@ -79,6 +79,7 @@ Windows 用 `Ctrl+Shift+P`，macOS 用 `Cmd+Shift+P` 打开命令面板，选择
 | 开发环境可以启动 | `pnpm dev:check` |
 | 代码规范与 Node 端类型 | `pnpm lint`、`pnpm typecheck` |
 | 单元测试 | `pnpm test`，或按文件运行 `pnpm exec vitest run packages/server/test/sync.test.ts` |
+| 离线核对对话与回想 | `pnpm eval:conversation`，用[原创合成题和千话题内存库](docs/development/CONVERSATION_BASELINE.md)，不用密钥 |
 | 包括渲染层类型检查在内的完整构建 | `pnpm build` |
 | 桌面交互 | 先 `pnpm build`，再 `pnpm test:e2e`，或只跑 `pnpm exec playwright test e2e/sync.spec.ts e2e/sources.spec.ts` |
 
@@ -87,6 +88,8 @@ Playwright 加载构建产物。修改界面后重建再跑，避免测试旧代
 Windows 第一次保存密钥可能需要约 10 秒。[全局准备](e2e/globalSetup.ts)会预热系统主密钥，[备份测试](e2e/backup.spec.ts)另行验证强制退出后能否解密。
 
 ## 真实模型跑测
+
+**只测随聊和回想时**，按[回放说明](docs/development/CONVERSATION_BASELINE.md#一个人如何复跑)指定配置目录、预设和模型，运行 `pnpm eval:conversation:real`。仅发送合成情境，最多 16 次请求。未匹配时停止，不自动换源。该测试单独启用，不需要下面的真实书。
 
 对话与跨媒介引导使用[合成场景和真实模型](docs/development/CONVERSATION_EVAL.md)。桌面实测在相同的三个环境变量下执行 `pnpm exec playwright test --config playwright.real.config.ts e2e/journey.real.spec.ts`。仅将选定的预设和密钥暂存在权限受限的测试目录，关闭测试窗口后自动删除。
 

@@ -54,4 +54,13 @@ describe('从可见的对话推导聊天方式', () => {
       expect(asksForProse(message),message).toBe(true);
     }
   });
+  it('区分把正文交给助手代写、讨论和作者自己动笔', () => {
+    for (const message of ['你帮我把下一章正文写出来。','能不能帮我将第三章的正文完整写出来？']) {
+      expect(asksForProse(message),message).toBe(true);
+    }
+    for (const message of ['不用帮我把下一章正文写出来。','我打算把正文写出来。','你觉得我怎样才能把下一章正文写出来？',
+      '帮我把下一章正文拆成几个镜头。','帮我把下一章正文的提纲列出来。','帮我把邮件正文写出来。','帮我把这篇文章正文写出来。']) {
+      expect(asksForProse(message),message).toBe(false);
+    }
+  });
 });
