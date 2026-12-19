@@ -9,7 +9,7 @@ function release(platform: 'win32' | 'darwin', arch: 'x64' | 'arm64') {
     prerelease: false,
     assets: [{
       name,
-      browser_download_url: `https://github.com/asxiuxiu/inkframe/releases/download/v1.2.3/${name}`,
+      browser_download_url: `https://github.com/asxiuxiu/wildlit/releases/download/v1.2.3/${name}`,
     }],
   };
 }
@@ -18,14 +18,14 @@ describe('desktop release assets', () => {
   it('uses the Windows installer and download URL', () => {
     expect(desktopRelease(release('win32', 'x64'), 'win32', 'x64')).toEqual({
       version: '1.2.3',
-      url: 'https://github.com/asxiuxiu/inkframe/releases/download/v1.2.3/InkFrame-1.2.3-windows-x64.exe',
+      url: 'https://github.com/asxiuxiu/wildlit/releases/download/v1.2.3/InkFrame-1.2.3-windows-x64.exe',
     });
   });
 
   it('uses the matching macOS disk image for the running architecture', () => {
     expect(desktopRelease(release('darwin', 'arm64'), 'darwin', 'arm64')).toEqual({
       version: '1.2.3',
-      url: 'https://github.com/asxiuxiu/inkframe/releases/download/v1.2.3/InkFrame-1.2.3-mac-arm64.dmg',
+      url: 'https://github.com/asxiuxiu/wildlit/releases/download/v1.2.3/InkFrame-1.2.3-mac-arm64.dmg',
     });
     expect(updateAssetName('1.2.3', 'darwin', 'arm64')).toBe('InkFrame-1.2.3-mac-arm64.zip');
   });

@@ -23,8 +23,8 @@ function setup(backup: () => Promise<void>) {
   if (!publisher || !existsSync(join(process.resourcesPath, 'app-update.yml'))) return null;
   const updaterModule = createRequire(join(process.resourcesPath, 'updater/index.js'))('electron-updater') as typeof import('electron-updater');
   const updater: AppUpdater = process.platform === 'win32'
-    ? new updaterModule.NsisUpdater({ provider: 'github', owner: 'asxiuxiu', repo: 'inkframe' })
-    : new updaterModule.MacUpdater({ provider: 'github', owner: 'asxiuxiu', repo: 'inkframe' });
+    ? new updaterModule.NsisUpdater({ provider: 'github', owner: 'asxiuxiu', repo: 'wildlit' })
+    : new updaterModule.MacUpdater({ provider: 'github', owner: 'asxiuxiu', repo: 'wildlit' });
   updater.autoDownload = false;
   updater.autoInstallOnAppQuit = false;
   updater.allowDowngrade = false;

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useWorkspaceStatus } from './WorkspacePages';
 
-const releases = 'https://github.com/asxiuxiu/inkframe/releases';
+const releases = 'https://github.com/asxiuxiu/wildlit/releases';
 
 export function useUpdateStatus() {
   return useQuery({

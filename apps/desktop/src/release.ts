@@ -22,7 +22,7 @@ export function desktopRelease(data: unknown, platform: NodeJS.Platform, arch: s
   const version = tag.slice(1);
   const releaseArch: ReleaseArch = arch === 'arm64' ? 'arm64' : 'x64';
   const name = downloadAssetName(version, platform, releaseArch);
-  const url = `https://github.com/asxiuxiu/inkframe/releases/download/${tag}/${name}`;
+  const url = `https://github.com/asxiuxiu/wildlit/releases/download/${tag}/${name}`;
   if (!Array.isArray(release?.assets) || !release.assets.some(asset => asset?.name === name && asset.browser_download_url === url)) return null;
   return { version, url };
 }

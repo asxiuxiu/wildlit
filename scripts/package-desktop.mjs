@@ -131,7 +131,7 @@ const files = await build({
     npmRebuild: false,
     executableName: preview ? 'WildlitPreview' : 'InkFrame',
     forceCodeSigning: signed,
-    publish: signed ? [{ provider: 'github', owner: 'asxiuxiu', repo: 'inkframe', releaseType: 'release' }] : null,
+    publish: signed ? [{ provider: 'github', owner: 'asxiuxiu', repo: 'wildlit', releaseType: 'release' }] : null,
     ...(requested === 'windows' ? {
       win: { icon: bundleIcon, signExecutable: signed, ...(signed ? { verifyUpdateCodeSignature: true, signtoolOptions: { publisherName: publisher } } : {}) },
       nsis: {
@@ -171,7 +171,7 @@ if (signed) {
   const file = metadata.files?.find((entry) => entry.url === artifact);
   const publisherMatches = requested === 'windows' ? [updateConfig.publisherName].flat().includes(publisher) : true;
   if (!publisherMatches || updateConfig.provider !== 'github'
-    || updateConfig.owner !== 'asxiuxiu' || updateConfig.repo !== 'inkframe' || metadata.version !== version
+    || updateConfig.owner !== 'asxiuxiu' || updateConfig.repo !== 'wildlit' || metadata.version !== version
     || !file || file.sha512 !== digest) {
     throw new Error('发布配置、安装包或更新清单不匹配。');
   }

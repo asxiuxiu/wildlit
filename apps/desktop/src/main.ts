@@ -428,7 +428,7 @@ ipcMain.handle('inkframe:show-item', (_event, target: unknown) => {
 
 // 仅在用户主动检查时联网。下载和安装留给系统浏览器与安装向导。
 ipcMain.handle('inkframe:check-update', async () => {
-  const response = await net.fetch('https://api.github.com/repos/asxiuxiu/inkframe/releases/latest', {
+  const response = await net.fetch('https://api.github.com/repos/asxiuxiu/wildlit/releases/latest', {
     signal: AbortSignal.timeout(8000), cache: 'no-store', credentials: 'omit',
   });
   if (response.status === 404) return null;

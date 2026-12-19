@@ -13,24 +13,30 @@ test('关于与更新：手动查询、拒绝不匹配的安装包、离线后�
     const brand = win.getByRole('button', { name: '返回首页', exact: true });
     await expect(brand).toHaveText('象外 WILDLIT');
     await expect(brand.locator('img')).toBeVisible();
+    await expect.poll(() => brand.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     await brand.click();
     await win.getByRole('button', { name: '书库', exact: true }).click();
     await expect(win.getByTestId('home')).toHaveCount(0);
     await expect(win.getByTestId('import-book')).toBeVisible();
-    await app.evaluate(({ net }) => {
+    await app.evaluate(({ net, ipcMain }) => {
+      ipcMain.removeHandler('inkframe:open-external');
+      ipcMain.handle('inkframe:open-external', () => false);
       let calls = 0;
-      net.fetch = async () => {
+      net.fetch = async input => {
+        if (input !== 'https://api.github.com/repos/asxiuxiu/wildlit/releases/latest') throw new Error('Unexpected release URL');
         calls++;
         if (calls === 1) throw new Error('offline');
         const name = process.platform === 'darwin'
-          ? 'InkFrame-1.10.0-mac-x64.dmg'
+          ? `InkFrame-1.10.0-mac-${process.arch}.dmg`
           : 'InkFrame-1.10.0-windows-x64.exe';
-        const url = `https://github.com/asxiuxiu/inkframe/releases/download/v1.10.0/${name}`;
+        const url = `https://github.com/asxiuxiu/wildlit/releases/download/v1.10.0/${name}`;
         return Response.json({ tag_name: 'v1.10.0', assets: [{ name, browser_download_url: calls === 2 ? url + '.other' : url }] });
       };
     });
     await win.getByRole('button', { name: '数据与设置' }).click();
     await win.getByRole('tab', { name: '关于与更新' }).click();
+    await win.getByRole('button', { name: '发布说明与校验文件' }).click();
+    await expect(win.getByRole('alert')).toContainText('https://github.com/asxiuxiu/wildlit/releases');
     const check = win.getByRole('button', { name: '检查更新' });
     await check.click();
     await expect(win.getByText(/暂时无法连接 GitHub/)).toBeVisible();

@@ -139,7 +139,7 @@ INKFRAME_CONFIG_DIR="$HOME/.inkframe/dev" pnpm test:real
 
 ## 桌面安装与发布
 
-当前优先本地开发，旧预览版已撤下。恢复正式发布后，使用者可在 [GitHub Releases](https://github.com/asxiuxiu/inkframe/releases) 下载 `InkFrame-<版本>-windows-x64.exe` 或 `InkFrame-<版本>-mac-x64.dmg`。安装包内含桌面应用、同架构后台 Node 和 SQLite。只记下、查看脉络、构思自查和阅读不需要模型。需要 AI 时在「设置 → AI 与模型」配置来源。
+当前优先本地开发，旧预览版已撤下。恢复正式发布后，使用者可在 [GitHub Releases](https://github.com/asxiuxiu/wildlit/releases) 下载 `InkFrame-<版本>-windows-x64.exe` 或 `InkFrame-<版本>-mac-x64.dmg`。安装包内含桌面应用、同架构后台 Node 和 SQLite。只记下、查看脉络、构思自查和阅读不需要模型。需要 AI 时在「设置 → AI 与模型」配置来源。
 
 发布构建使用 Node 24。Windows 安装包在 Windows x64 构建，macOS 安装包在同架构 macOS 构建。macOS x64 包可在 Apple 芯片 Mac 上通过 Rosetta 2 运行。
 
